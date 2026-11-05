@@ -25,14 +25,14 @@ public sealed class TimelinePrimitiveInstance : PrimitiveInstance, IDisposable
     private readonly CancellationTokenSource _presentationCancellation = new();
     private readonly SemaphoreSlim _notificationGate = new(1, 1);
     private int _resourcesDisposed;
-    private bool _skipRequested;
+    private volatile bool _skipRequested;
     private bool _skippable;
     private AnimationPlaybackInstance? _playback;
     private long _eventCycle;
     private long? _stopAfterCycle;
     private bool _catchUpDetached;
     private readonly TaskCompletionSource _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private Task _presentationTask = Task.CompletedTask;
+    private readonly TaskCompletionSource _skipEventsCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public override Task PresentationCompletion => _completion.Task;
 
     public TimelinePrimitiveInstance(IAnimationPresenter? animationPresenter, ILayerPresenter? layerPresenter,
@@ -98,7 +98,7 @@ public sealed class TimelinePrimitiveInstance : PrimitiveInstance, IDisposable
             return;
         }
 
-        _presentationTask = ObservePresentationAsync();
+        _ = ObservePresentationAsync();
         _playback.PresentationCompletion = PresentationCompletion;
     }
 
@@ -113,10 +113,9 @@ public sealed class TimelinePrimitiveInstance : PrimitiveInstance, IDisposable
             _presentationCancellation.Cancel();
         }
 
-        _animationPresenter?.CompleteAnimationImmediately(_timeline.PlaybackHandleId);
         if (_timeline.LoopMode != AnimationLoopMode.Once)
             BuiltinRuntimeActions.ApplyTimelineTerminalState(_runtime, _timeline);
-        _ = CompleteSkipAsync();
+        _ = CompleteSkipEventsAsync();
     }
 
     protected override void OnPlaybackModeChanged(PrimitiveInvocationMode mode)
@@ -149,11 +148,25 @@ public sealed class TimelinePrimitiveInstance : PrimitiveInstance, IDisposable
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(
                 _scopeCancellation,
                 _presentationCancellation.Token);
-            await NotifyEventsThroughFrameAsync(0, linked.Token).ConfigureAwait(false);
+            try { await NotifyEventsThroughFrameAsync(0, linked.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) when (_presentationCancellation.IsCancellationRequested && !_scopeCancellation.IsCancellationRequested) { }
             var result = _playback?.RequestedStop == AnimationStopMode.CompleteImmediately
                 ? new TimelinePlayResult { Outcome = AnimationOutcome.Skipped }
                 : await _animationPresenter!.PlayTimelineAsync(
-                    _timeline, linked.Token, elapsedFrames => NotifyPlaybackEventsAsync(elapsedFrames, linked.Token)).ConfigureAwait(false);
+                    _timeline, _scopeCancellation, async elapsedFrames =>
+                    {
+                        try { await NotifyPlaybackEventsAsync(elapsedFrames, linked.Token).ConfigureAwait(false); }
+                        catch (OperationCanceledException) when (_presentationCancellation.IsCancellationRequested && !_scopeCancellation.IsCancellationRequested) { }
+                        if (_skipRequested)
+                        {
+                            await _skipEventsCompleted.Task.ConfigureAwait(false);
+                            _animationPresenter.CompleteAnimationImmediately(_timeline.PlaybackHandleId);
+                        }
+                        else if (_catchUpDetached)
+                            _animationPresenter.CompleteAnimationImmediately(_timeline.PlaybackHandleId);
+                    }).ConfigureAwait(false);
+            if (_skipRequested && !_scopeCancellation.IsCancellationRequested)
+                await _skipEventsCompleted.Task.ConfigureAwait(false);
             if (result.Outcome != AnimationOutcome.Replaced && !_skipRequested && !_catchUpDetached && !_scopeCancellation.IsCancellationRequested &&
                 (_timeline.LoopMode == AnimationLoopMode.Once || _playback?.RequestedStop is not null || result.Outcome == AnimationOutcome.Skipped))
             {
@@ -168,13 +181,11 @@ public sealed class TimelinePrimitiveInstance : PrimitiveInstance, IDisposable
         { GameLog.Logger.Warning(error, "Animation timeline {PlaybackId} presentation failed", _timeline.PlaybackHandleId); }
         finally
         {
-            bool skipRequested;
             lock (_gate)
             {
                 _skippable = false;
-                skipRequested = _skipRequested;
             }
-            if (!skipRequested) FinishPlayback();
+            FinishPlayback();
         }
     }
 
@@ -184,15 +195,18 @@ public sealed class TimelinePrimitiveInstance : PrimitiveInstance, IDisposable
             await NotifyEventAsync(item, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task CompleteSkipAsync()
+    private async Task CompleteSkipEventsAsync()
     {
         try
         {
-            await _presentationTask.ConfigureAwait(false);
             await NotifyRemainingEventsAsync(_scopeCancellation).ConfigureAwait(false);
+            _animationPresenter?.CompleteAnimationImmediately(_timeline.PlaybackHandleId);
+            _skipEventsCompleted.TrySetResult();
         }
-        catch (OperationCanceledException) when (_scopeCancellation.IsCancellationRequested) { }
-        finally { FinishPlayback(); }
+        catch (OperationCanceledException) when (_scopeCancellation.IsCancellationRequested)
+        { _skipEventsCompleted.TrySetCanceled(_scopeCancellation); }
+        catch (Exception error)
+        { _skipEventsCompleted.TrySetException(error); }
     }
 
     private void FinishPlayback()

@@ -5,11 +5,78 @@ using GalNet.Contracts.Builtins.Scene;
 using GalNet.Core.Execution;
 using GalNet.Presentation.Abstractions.View;
 using GalNet.Rendering.Scene;
+using GalNet.Contracts.Builtins;
+using GalNet.Primitives.Builtins;
+using GalNet.Runtime.Runtime;
+using System.Text.Json;
 
 namespace GeneralTest.Presentation;
 
 public sealed class AvaloniaPresenterTests
 {
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task Skipping_transition_applies_events_and_terminal_frame_before_unblocking(bool beforeRegistration)
+    {
+        var state = new GamePresentationState();
+        state.SetLayer("old", new SceneLayerItem { HandleId = "old", Opacity = 1 });
+        var dispatcher = new ImmediateDispatcher();
+        using var animation = new AvaloniaAnimationPresenter(state, dispatcher);
+        var delayed = new DelayedTimelinePresenter(animation, beforeRegistration);
+        var layers = new AvaloniaLayerPresenter(state, new NoTextureLayerFactory(), dispatcher);
+        using var view = new GameRegistration().AddBuiltins(layerPresenter: layers, animationPresenter: delayed).BuildView();
+        var runtime = new GameRuntime(null, stateCatalog: view.StateCatalog);
+        var timeline = new TimelineDefinition
+        {
+            PlaybackHandleId = "transition", FrameRate = 60, DurationFrames = 60, Blocking = true, Skippable = true,
+            Tracks = [new() { HandleId = "new", Property = "opacity", Keys = [new() { Frame = 0, Value = 0 }, new() { Frame = 60, Value = 1 }] }],
+            Events = [TimelineEvent(0, BuiltinEntryIds.ShowColorLayer, new { handleId = "new", color = "#000000", transform = new { }, z = 1, opacity = 0 }),
+                TimelineEvent(60, BuiltinEntryIds.HideLayer, new { handleId = "old" })]
+        };
+        var instance = view.Dispatch(new("timeline.play", JsonSerializer.SerializeToElement(new { timeline })), runtime, default);
+        var completed = new TaskCompletionSource<(string[] Layers, double Opacity)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        instance.Completed += _ => completed.TrySetResult((state.Layers.Select(layer => layer.HandleId).ToArray(), state.Layers.Single().Opacity));
+        await delayed.Entered.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        if (!beforeRegistration)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            while (state.Layers.Single(layer => layer.HandleId == "new").Opacity < .1)
+                await Task.Delay(8, timeout.Token);
+        }
+        instance.Skip();
+        instance.Skip();
+        if (beforeRegistration) Assert.That(instance.IsCompleted, Is.False);
+        delayed.Release.TrySetResult();
+        await instance.PresentationCompletion.WaitAsync(TimeSpan.FromSeconds(3));
+        var atCompletion = await completed.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.Multiple(() =>
+        {
+            Assert.That(instance.IsCompleted, Is.True);
+            Assert.That(atCompletion.Layers, Is.EqualTo(new[] { "new" }));
+            Assert.That(atCompletion.Opacity, Is.EqualTo(1).Within(.001));
+        });
+    }
+
+    private static TimelineEventDefinition TimelineEvent(int frame, string type, object parameters) => new()
+    {
+        Frame = frame, Type = type,
+        Parameters = JsonSerializer.SerializeToElement(parameters).EnumerateObject().ToDictionary(item => item.Name, item => item.Value.Clone())
+    };
+
+    private sealed class DelayedTimelinePresenter(IAnimationPresenter inner, bool delay) : IAnimationPresenter
+    {
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task<AnimationOutcome> AnimateAsync(AnimationRequest request, CancellationToken cancellationToken) => inner.AnimateAsync(request, cancellationToken);
+        public async Task<TimelinePlayResult> PlayTimelineAsync(TimelineDefinition timeline, CancellationToken cancellationToken, Func<double, Task>? beforeFrame = null)
+        {
+            if (delay) { Entered.TrySetResult(); await Release.Task.WaitAsync(cancellationToken); }
+            var playback = inner.PlayTimelineAsync(timeline, cancellationToken, beforeFrame);
+            Entered.TrySetResult();
+            return await playback;
+        }
+        public bool CompleteAnimationImmediately(string playbackHandleId) => inner.CompleteAnimationImmediately(playbackHandleId);
+    }
     [Test]
     public void PresenterCollectionComposesRatherThanImplementsPresenterPorts()
     {

@@ -872,6 +872,7 @@ public class BuiltinPrimitiveInstanceTests
     private sealed class LoopingAnimationPresenter : IAnimationPresenter
     {
         private Func<double, Task>? _beforeFrame;
+        private readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public Task AdvanceFrameAsync(double frame) => _beforeFrame!(frame);
         public Task<AnimationOutcome> AnimateAsync(AnimationRequest request, CancellationToken cancellationToken) =>
             Task.FromResult(AnimationOutcome.Completed);
@@ -879,11 +880,11 @@ public class BuiltinPrimitiveInstanceTests
         public async Task<TimelinePlayResult> PlayTimelineAsync(TimelineDefinition timeline, CancellationToken cancellationToken, Func<double, Task>? beforeFrame = null)
         {
             _beforeFrame = beforeFrame;
-            await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
-            return new TimelinePlayResult { Outcome = AnimationOutcome.Completed };
+            await _stopped.Task.WaitAsync(cancellationToken);
+            return new TimelinePlayResult { Outcome = AnimationOutcome.Skipped };
         }
 
-        public bool CompleteAnimationImmediately(string playbackHandleId) => false;
+        public bool CompleteAnimationImmediately(string playbackHandleId) => _stopped.TrySetResult();
     }
 
     private sealed class RecordingEffectPresenter : IEffectPresenter
