@@ -61,6 +61,9 @@ jobs:
         with:
           ref: ${{ inputs.commit }}
           fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
@@ -68,7 +71,7 @@ jobs:
           cache-dependency-path: |
             global.json
             **/packages.lock*.json
-      - name: Build and validate NuGet consumers
+      - name: Build and validate NuGet packages and game template
         shell: pwsh
         env:
           RELEASE_TAG: ${{ inputs.tag }}

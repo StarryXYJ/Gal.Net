@@ -31,10 +31,15 @@ $packageValidation = $null
 if ($Target -in @('All', 'NuGet')) {
     & (Join-Path $PSScriptRoot 'Pack-NuGet.ps1') -Version $Version -OutputDirectory $nuget -WorkDirectory (Join-Path $work 'pack')
     if (!$?) { throw 'NuGet packing failed.' }
+    & python (Join-Path $repoRoot 'scripts/samples/build-dotnet-template.py') --version $Version --work-directory (Join-Path $work 'template-stage') --output-directory $nuget
+    if ($LASTEXITCODE -ne 0) { throw 'Template packing failed.' }
     if (!$SkipPackageValidation) {
         & (Join-Path $PSScriptRoot 'Test-NuGet.ps1') -Version $Version -PackageDirectory $nuget -WorkDirectory (Join-Path $work 'validation')
         if (!$?) { throw 'NuGet validation failed.' }
+        & python (Join-Path $repoRoot 'scripts/samples/test-dotnet-template.py') --package (Join-Path $nuget "GalNet.Templates.$Version.nupkg") --feed $nuget --work-directory (Join-Path $work 'template-validation')
+        if ($LASTEXITCODE -ne 0) { throw 'Template validation failed.' }
         $packageValidation = Get-Content (Join-Path $work 'validation/package-validation.json') -Raw | ConvertFrom-Json
+        $packageValidation | Add-Member -NotePropertyName templatePassed -NotePropertyValue $true
     }
 }
 $files = @(Get-ChildItem -LiteralPath $candidate -File -Recurse | Sort-Object FullName | ForEach-Object {

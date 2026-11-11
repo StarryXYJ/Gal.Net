@@ -38,6 +38,9 @@ $index.files = @(@{ path = '99.99.99/sentinel.txt'; sha256 = (Get-FileHash (Join
 $index['sourceCommit'] = (& git -C $repo rev-parse HEAD).Trim()
 $index | ConvertTo-Json -Depth 6 | Set-Content $indexPath
 Expect-Failure { & $pushScript -Index $indexPath -Destination GitHub } 'tag commit does not match'
+$index.packageValidation = @{ passed = $true }
+$index | ConvertTo-Json -Depth 6 | Set-Content $indexPath
+Expect-Failure { & $pushScript -Index $indexPath -Destination NuGet } 'Template validation is required'
 
 # Exercise the actual ancestry check in a disposable repository, without fetching or pushing.
 $refScript = Join-Path $repo 'scripts/ci/Test-ReleaseRef.ps1'
@@ -136,5 +139,5 @@ function Test-GitHubPayloadSet {
 }
 Test-GitHubPayloadSet
 if ($attempts.Count) { throw "Guard tests attempted external commands: $($attempts -join ', ')" }
-[ordered]@{ passed = $true; cases = 19; externalCommands = 0; releaseRefCases = 8; payloadCases = 4 } | ConvertTo-Json | Set-Content (Join-Path $OutputRoot 'guard-results.json')
-Write-Host 'Release guard tests passed (19 cases, no builds or uploads).'
+[ordered]@{ passed = $true; cases = 20; externalCommands = 0; releaseRefCases = 8; payloadCases = 4 } | ConvertTo-Json | Set-Content (Join-Path $OutputRoot 'guard-results.json')
+Write-Host 'Release guard tests passed (20 cases, no builds or uploads).'
