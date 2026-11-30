@@ -11,14 +11,20 @@ public sealed class PlayerSession : IDisposable
 {
     private readonly ISaveService _saves;
     private readonly Func<CancellationToken, Task> _clearStorage;
-    private bool _disposed;
+    private readonly Action? _releaseStorage;
+    private int _disposed;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
 
     public PlayerSession(ISaveService saves, PlayerVariableService variables, IGameProgressService progress,
         IGalleryDataSource galleryDataSource, Func<CancellationToken, Task> clearStorage)
+        : this(saves, variables, progress, galleryDataSource, clearStorage, null) { }
+
+    public PlayerSession(ISaveService saves, PlayerVariableService variables, IGameProgressService progress,
+        IGalleryDataSource galleryDataSource, Func<CancellationToken, Task> clearStorage, Action? releaseStorage)
     {
         _saves = saves; Variables = variables; Progress = progress;
         GalleryDataSource = galleryDataSource; _clearStorage = clearStorage;
+        _releaseStorage = releaseStorage;
     }
 
     public PlayerVariableService Variables { get; }
@@ -103,12 +109,12 @@ public sealed class PlayerSession : IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         var cleanup = new ResourceCleanup();
         cleanup.Run(() => (Progress as IDisposable)?.Dispose());
         cleanup.Run(Variables.Dispose);
         cleanup.Run(() => (_saves as IDisposable)?.Dispose());
+        if (_releaseStorage is not null) cleanup.Run(_releaseStorage);
         cleanup.ThrowIfFailed();
     }
 }

@@ -28,12 +28,14 @@ public partial class AvaloniaGameSession
                 "Asset {AssetStage} failed ({AssetFailure}): ID={AssetId}, Path={AssetPath}, Provider={AssetProvider}, SourceID={SourceAssetId}, Target={AssetTargetType}",
                 diagnostic.Stage, diagnostic.Kind, diagnostic.AssetId, diagnostic.Path, diagnostic.Provider, diagnostic.SourceAssetId, diagnostic.TargetType?.FullName);
             var options = _options.SelectProjectOptions(resources.Content.Configuration);
-            profileDirectory ??= Path.Combine(resources.GameDirectory, ".galnet");
+            var profile = _options.PlayerProfile;
+            profileDirectory = profile?.DirectoryPath ?? profileDirectory ?? Path.Combine(resources.GameDirectory, ".galnet");
             _options.ConfigureDecoders(resources.Assets);
             visuals = await AvaloniaGameResources.CreateAsync(resources.Assets,
                 _options.SelectTexturePreloads, _options.SelectEffectPrograms, cancellationToken).ConfigureAwait(false);
-            player = await FilePlayerSession.OpenAsync(profileDirectory, resources.Content.Gallery,
-                options.SaveSlotCount, cancellationToken).ConfigureAwait(false);
+            player = profile is null
+                ? await FilePlayerSession.OpenAsync(profileDirectory, resources.Content.Gallery, options.SaveSlotCount, cancellationToken).ConfigureAwait(false)
+                : await FilePlayerSession.OpenUsingProfileAsync(profile, resources.Content.Gallery, options.SaveSlotCount, cancellationToken).ConfigureAwait(false);
             gallery = await AssetGalleryResourceResolver.CreateAsync(resources.Assets,
                 resources.Content.Gallery, cancellationToken, resources.MediaFiles).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();

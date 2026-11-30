@@ -236,13 +236,14 @@ public static class SampleCustomization
     }
 
     public static AvaloniaGameHostOptions CreateHostOptions(Func<GalNet.Runtime.Engine.GameEngine, IDisposable>? attachRun = null,
-        Func<string, string>? screenshotDirectory = null) => new()
+        Func<string, string>? screenshotDirectory = null, GalNet.Storage.FileSystem.FilePlayerProfile? playerProfile = null) => new()
         {
             GameTitle = "GalNet CrossPlatform Sample",
             LaunchPolicy = GalNet.Storage.FileSystem.GameLaunchPolicy.FromAssembly(typeof(SampleCustomization).Assembly),
             NoGameMessage = "Usage: GalNet.Sample.CrossPlatform.Desktop <game-data-directory> [--profile <directory>]",
             CreateContentCatalogs = CreateContentCatalogs,
             AttachRun = attachRun,
+            PlayerProfile = playerProfile,
             Content = new GameContentLoadOptions
             {
                 Configurations = ProjectSchemas.Configurations,

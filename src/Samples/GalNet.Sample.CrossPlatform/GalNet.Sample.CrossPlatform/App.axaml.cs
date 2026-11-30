@@ -30,6 +30,7 @@ public partial class App : Application, IAsyncDisposable
     private readonly CancellationTokenSource _lifetime = new();
     private readonly SemaphoreSlim _composition = new(1, 1);
     private AvaloniaPlayerHost? _player;
+    private FilePlayerProfile? _profile;
     private ContentControl? _mount;
     private MainWindow? _window;
     private Task? _startup;
@@ -98,7 +99,12 @@ public partial class App : Application, IAsyncDisposable
                     TopLevel.GetTopLevel(_player.View) is not null && !await _player.ConfirmExitAsync()) { closing = false; return; }
                 try { await ShutdownAsync(); }
                 catch (Exception error) { Console.Error.WriteLine(error); }
-                finally { allowed = true; window.Close(); }
+                finally
+                {
+                    allowed = true;
+                    try { window.Close(); }
+                    finally { ReleaseProfile(); }
+                }
             };
         }
         else if (ApplicationLifetime is IActivityApplicationLifetime activity)
@@ -162,6 +168,7 @@ public partial class App : Application, IAsyncDisposable
     {
         _windowPlacement = new DesktopWindowPlacement(window, DesktopWindowPlacement.ReadFile(placementPath), placement =>
         {
+            if (_profile is null || Path.GetRelativePath(_profile.DirectoryPath, placementPath) != "window-placement.json") return;
             try { DesktopWindowPlacement.WriteFile(placementPath, placement); }
             catch (Exception error) { Log.Warning(error, "Could not save desktop window placement"); }
         });
@@ -243,9 +250,7 @@ public partial class App : Application, IAsyncDisposable
             GalNet.Diagnostics.StartupBenchmark.Complete(false);
 #endif
             if (opening is not null) await opening.DisposeAsync();
-            await ShutdownAsync();
-            if (_window is not null) _window.Close();
-            else ExitRequested?.Invoke();
+            await ExitStartupAsync();
         }
         catch (Exception error)
         {
@@ -264,7 +269,19 @@ public partial class App : Application, IAsyncDisposable
             if (!_stopping && generation == _generation && _mount is not null)
             {
                 _startupSurface = null;
-                _mount.Content = new TextBlock { Text = error.Message, TextWrapping = global::Avalonia.Media.TextWrapping.Wrap, Margin = new Thickness(24) };
+                var message = new TextBlock { Text = error.Message, TextWrapping = global::Avalonia.Media.TextWrapping.Wrap };
+                var failure = new StackPanel { Margin = new Thickness(24), Spacing = 12 };
+                failure.Children.Add(message);
+                if (error is PlayerProfileInUseException)
+                {
+                    message.Text = bootstrapText["ProfileInUse.Message"];
+                    var exit = new Button { Content = bootstrapText["ProfileCorrupt.Exit"] };
+                    exit.Click += async (_, _) => await ExitStartupAsync();
+                    failure.Children.Add(exit);
+                    _mount.Content = failure;
+                    exit.Focus();
+                }
+                else _mount.Content = failure;
             }
         }
     }
@@ -292,6 +309,13 @@ public partial class App : Application, IAsyncDisposable
     private async Task<PlayerLaunchPaths> PrepareEnvironmentAsync(AvaloniaPlayerLocalization text, OpeningSequence opening)
     {
         var paths = await PrepareLaunchAsync(_lifetime.Token);
+        var profileDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(paths.ProfileDirectory));
+        if (_profile?.DirectoryPath != profileDirectory)
+        {
+            var profile = await Task.Run(() => FilePlayerProfile.Acquire(profileDirectory), _lifetime.Token);
+            _profile?.Dispose();
+            _profile = profile;
+        }
         await StartupLocalization.ApplyProfileWithRecoveryAsync(text, paths.ProfileDirectory, _systemCulture.Name,
             token => ConfirmCorruptProfileAsync(text, token), _lifetime.Token);
         opening.SetProfileDirectory(paths.ProfileDirectory);
@@ -353,7 +377,7 @@ public partial class App : Application, IAsyncDisposable
             attachRun: AttachDebugRun,
 #endif
             screenshotDirectory: title =>
-            paths.ScreenshotDirectory ?? SampleScreenshotOutput.GetHostDirectory(title)), _lifetime.Token);
+            paths.ScreenshotDirectory ?? SampleScreenshotOutput.GetHostDirectory(title), playerProfile: _profile), _lifetime.Token);
         var player = _player = await AvaloniaPlayerHost.CreateAsync(options, services =>
         {
             SampleCustomization.ConfigureServices(services);
@@ -509,6 +533,19 @@ public partial class App : Application, IAsyncDisposable
 
     public Task ShutdownAsync() => _shutdown ??= ShutdownCoreAsync();
 
+    private async Task ExitStartupAsync()
+    {
+        await ShutdownAsync();
+        if (_window is not null) _window.Close();
+        else ExitRequested?.Invoke();
+    }
+
+    private void ReleaseProfile()
+    {
+        _profile?.Dispose();
+        _profile = null;
+    }
+
     public ValueTask DisposeAsync()
     {
         GC.SuppressFinalize(this);
@@ -524,6 +561,7 @@ public partial class App : Application, IAsyncDisposable
         try { await ReleasePlayerAsync(); }
         finally
         {
+            if (_window is null) ReleaseProfile();
             _composition.Release();
             _lifetime.Dispose();
         }

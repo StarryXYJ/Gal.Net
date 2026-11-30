@@ -2,6 +2,7 @@
   "ProfileCorrupt.Title": "Player data could not be read",
   "ProfileCorrupt.Message": "Your player settings and unlocked content could not be read. Continue with fresh player data? The original file will be kept as a backup in the profile folder. Save slots will remain available.",
   "ProfileCorrupt.Exit": "Exit",
+  "ProfileInUse.Message": "This player profile is already in use. Close the other game instance and try again.",
   "ProfileCorrupt.Continue": "Continue",
   "App.Title": "GalNet CrossPlatform Sample Player",
   "About.Description": "This sample hosts the same game content on desktop and mobile.",
