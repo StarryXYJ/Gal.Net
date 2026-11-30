@@ -1,0 +1,83 @@
+name: Resume release upload
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of the existing tagged release
+        required: true
+        type: string
+      run_id:
+        description: Original release workflow run ID
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  resume:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Validate inputs
+        shell: pwsh
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_RUN_ID: ${{ inputs.run_id }}
+        run: |
+          if ($env:RELEASE_VERSION -cnotmatch '^\d+\.\d+\.\d+(-preview\.\d+)?$') { throw 'Invalid release version.' }
+          if ($env:RELEASE_RUN_ID -notmatch '^\d+$') { throw 'Invalid release run ID.' }
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ inputs.version }}
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Check original run and release tag
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          RELEASE_RUN_ID: ${{ inputs.run_id }}
+        run: |
+          $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:RELEASE_RUN_ID" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read original run.' }
+          $tag = "v$env:RELEASE_VERSION"
+          $commit = (& git rev-parse "$tag^{commit}").Trim()
+          if ($LASTEXITCODE -ne 0 -or $run.path -ne '.github/workflows/release.yml' -or $run.event -ne 'push' -or $run.head_branch -cne $tag -or $run.head_sha -cne $commit) { throw 'Original run does not match this release tag.' }
+          git fetch --no-tags origin '+refs/heads/master:refs/remotes/origin/master'
+          if ($LASTEXITCODE -ne 0) { throw 'Could not fetch master.' }
+          ./scripts/ci/Test-ReleaseRef.ps1 -Tag $tag
+      - name: Download sealed release
+        uses: actions/download-artifact@v4
+        with:
+          name: release-sealed-${{ inputs.version }}
+          path: output/release/${{ inputs.version }}
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+      - name: Download upload journal
+        uses: actions/download-artifact@v4
+        with:
+          name: release-push-journal-${{ inputs.version }}
+          path: output/release
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+      - name: Resume verified upload
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          RELEASE_VERSION: ${{ inputs.version }}
+        run: |
+          ./scripts/release/Push.ps1 -Index "output/release/$env:RELEASE_VERSION/release-index.json"
+      - name: Preserve upload journal
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resumed-release-push-journal-${{ inputs.version }}
+          path: output/release/${{ inputs.version }}/push-state.json
+          retention-days: 30
+          if-no-files-found: warn
