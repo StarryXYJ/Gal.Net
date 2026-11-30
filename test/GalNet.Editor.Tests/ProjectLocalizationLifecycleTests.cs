@@ -103,8 +103,11 @@ public sealed partial class ProjectWorkspaceLifecycleTests
                 {
                     language.SelectedItem = editorSettings.AvailableCultures.Single(culture => culture.Name == locale);
                     window.UpdateLayout();
-                    Assert.That(settingsView.GetVisualDescendants().OfType<GalNet.Game.Controls.Forms.StructuredFieldEditor>()
-                        .Any(editor => editor.Context.Field.Id == "audioTracks"), Is.True);
+                    var audioSettings = panel.Sections.Single(section => section.AudioSettings is not null).AudioSettings;
+                    var audioView = settingsView.GetVisualDescendants().OfType<ProjectAudioSettingsView>()
+                        .Single(view => ReferenceEquals(view.DataContext, audioSettings));
+                    var audioSection = audioView.FindControl<Expander>("AudioSettings")!;
+                    Assert.That(audioSection.Header, Is.EqualTo(localization["Settings.Project.Audio.Title"]));
                     var expectedGain = gains[gainIndex++];
                     var tracks = project.Configuration.ReadDefaultOptions().AudioTracks;
                     tracks[0] = tracks[0] with { DefaultGain = (float)expectedGain };

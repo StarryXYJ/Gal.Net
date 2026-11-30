@@ -32,6 +32,7 @@ public sealed class GameInstallationTests
         Directory.CreateDirectory(Path.Combine(project, "Graph"));
         try
         {
+            GalNet.IntegrationTests.BuiltinVisualTestAssets.Install(project);
             var resourceTypes = BuiltinResourceTypes.CreateCatalog();
             var galleryTypes = BuiltinGalleryTypes.CreateCatalog(resourceTypes);
             var section = new ConfigurationSection<HostOptions>("host.options", [new("subtitleScale", new ValueDescriptor(typeof(double), allowNull: false)), new("slots", new ValueDescriptor(typeof(int), allowNull: false))]);

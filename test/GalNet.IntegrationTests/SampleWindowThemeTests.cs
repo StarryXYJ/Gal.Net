@@ -126,14 +126,18 @@ public sealed class SampleWindowThemeTests
                 player.CompleteStartup();
                 window.UpdateLayout();
                 var title = window.GetVisualDescendants().OfType<TextBlock>()
-                    .Single(control => control.Text == host.Services.GetRequiredService<TitlePageViewModel>().GameTitle);
+                    .Single(control => control.Name == "GameTitleText");
+                Assert.That(title.Text, Is.Not.Empty);
                 var titleBrush = (ISolidColorBrush)title.Foreground!;
                 Capture(window, "Sample-TitleBeforeExit");
                 var confirmation = player.ConfirmExitAsync();
                 Assert.That(player.ConfirmExitAsync(), Is.SameAs(confirmation));
                 var cancel = player.FindControl<Button>("CancelExitButton")!;
                 var content = player.FindControl<Grid>("PlayerContent")!;
-                Assert.That(content.IsEnabled, Is.False);
+                var modal = player.FindControl<Grid>("ExitConfirmation")!;
+                Assert.That(modal.IsVisible, Is.True);
+                Assert.That(content.Classes, Does.Contain("modal-background"));
+                Assert.That(content.IsEnabled, Is.True);
                 Assert.That(cancel.IsFocused, Is.True);
                 window.UpdateLayout();
                 Capture(window, "Sample-ExitConfirmation");
@@ -149,6 +153,8 @@ public sealed class SampleWindowThemeTests
                 window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
                 window.KeyRelease(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
                 Assert.That(await confirmation, Is.False);
+                Assert.That(modal.IsVisible, Is.False);
+                Assert.That(content.Classes, Does.Not.Contain("modal-background"));
                 Assert.That(content.IsEnabled, Is.True);
                 confirmation = player.ConfirmExitAsync();
                 player.FindControl<Button>("ConfirmExitButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

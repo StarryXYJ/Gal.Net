@@ -11,6 +11,7 @@ using GalNet.Core.Compilation;
 using GalNet.Core.Entry;
 using GalNet.Core.Graph;
 using GalNet.Core.Primitives;
+using GalNet.Core.Runtime;
 using GalNet.Core.Serialization;
 using GalNet.Presentation.Abstractions.Execution;
 using GalNet.Presentation.Abstractions.View;
@@ -64,7 +65,7 @@ public class ModularSaveRestoreTests
             }
             var snapshot = await saves.LoadAsync(0);
             Assert.That(snapshot, Is.Not.Null);
-            Assert.That(snapshot!.Version, Is.EqualTo(5));
+            Assert.That(snapshot!.Version, Is.EqualTo(GameSnapshot.CurrentFormatVersion));
             await using var restored = new GameEngine(graph, view);
             await restored.RestoreFromAsync(snapshot);
             await using var restoration = new StateRestoreSession(view);

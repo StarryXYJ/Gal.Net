@@ -91,7 +91,8 @@ public sealed partial class ProjectWorkspaceLifecycleTests
                 var toolbar = view.FindControl<WrapPanel>("DebugToolbar")!;
                 var launch = view.FindControl<Button>("LaunchDebugApp")!;
                 var stop = view.FindControl<Button>("StopDebugGame")!;
-                Assert.That(toolbar.GetVisualDescendants().OfType<Button>().Count(), Is.EqualTo(11));
+                var hotReloadButton = view.FindControl<Button>("HotReloadContent")!;
+                Assert.That(hotReloadButton.Command, Is.SameAs(panel.HotReloadCommand));
                 Assert.That(launch.Content, Is.TypeOf<PathIcon>());
                 Assert.That(ToolTip.GetTip(launch), Is.Not.Null);
                 Assert.That(stop.IsEffectivelyEnabled, Is.True);

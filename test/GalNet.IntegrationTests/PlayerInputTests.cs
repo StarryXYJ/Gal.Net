@@ -266,7 +266,7 @@ public sealed class PlayerInputTests
     [TestCase("Classic")]
 
 
-    public async Task BindingFieldsHaveARealButtonTemplateAndForegroundHoverFeedback(string theme)
+    public async Task BindingFieldsHaveARealButtonTemplateAndBackgroundHoverFeedback(string theme)
     {
         await Ui(async () =>
         {
@@ -290,15 +290,18 @@ public sealed class PlayerInputTests
                 Assert.That(capture.GetVisualDescendants().OfType<ContentPresenter>().Any(presenter => presenter.BorderThickness.Left > 0), Is.True);
                 Assert.That(panel.GetVisualDescendants().OfType<Border>().Any(border => border.Classes.Contains("player-setting-row")), Is.False);
                 var point = capture.TranslatePoint(new(capture.Bounds.Width / 2, capture.Bounds.Height / 2), window)!.Value;
-                var before = ((global::Avalonia.Media.ISolidColorBrush)capture.Foreground!).Color;
+                var before = ((global::Avalonia.Media.ISolidColorBrush)capture.Background!).Color;
+                var foreground = ((global::Avalonia.Media.ISolidColorBrush)capture.Foreground!).Color;
                 window.MouseMove(point);
                 Assert.That(capture.IsPointerOver, Is.True);
-                Assert.That(((global::Avalonia.Media.ISolidColorBrush)capture.Foreground!).Color, Is.Not.EqualTo(before));
-                Assert.That(root.TryFindResource("GalNet.Brush.PrimaryHover", out var hover), Is.True);
-                Assert.That(((global::Avalonia.Media.ISolidColorBrush)capture.Foreground!).Color,
-                    Is.EqualTo(((global::Avalonia.Media.ISolidColorBrush)hover!).Color));
+                Assert.That(((global::Avalonia.Media.ISolidColorBrush)capture.Background!).Color, Is.Not.EqualTo(before));
+                Assert.That(root.TryFindResource("GalNet.Brush.ControlHover", out var hover), Is.True);
+                var hoverColor = ((global::Avalonia.Media.ISolidColorBrush)hover!).Color;
+                Assert.That(((global::Avalonia.Media.ISolidColorBrush)capture.Background!).Color, Is.EqualTo(hoverColor));
+                var presenter = capture.GetVisualDescendants().OfType<ContentPresenter>().First();
+                Assert.That(((global::Avalonia.Media.ISolidColorBrush)presenter.Background!).Color, Is.EqualTo(hoverColor));
                 Assert.That(((global::Avalonia.Media.ISolidColorBrush)capture.GetVisualDescendants().OfType<TextBlock>().First().Foreground!).Color,
-                    Is.EqualTo(((global::Avalonia.Media.ISolidColorBrush)hover!).Color), "The rendered label must change, not just the button property.");
+                    Is.EqualTo(foreground), "The rendered label keeps its foreground on hover.");
                 var directory = Environment.GetEnvironmentVariable("GALNET_THEME_CAPTURE_DIR");
                 if (!string.IsNullOrWhiteSpace(directory))
                 {
