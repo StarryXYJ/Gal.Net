@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using GalNet.Contracts.Builtins.Gallery;
 using GalNet.Core.Variable;
 
@@ -95,5 +96,27 @@ public sealed class FilePlayerSessionTests
         await recovered.Progress.FlushAsync(token);
         await using var reloadedProgress = new FileGameProgressService(_directory);
         Assert.That(reloadedProgress.IsRead("chapter", "line"), Is.True);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task ContinueSkipsTheNewestSlotWhenItsFullSnapshotCannotBeRead(bool corruptCheckpoint)
+    {
+        var token = TestContext.CurrentContext.CancellationToken;
+        using var player = await FilePlayerSession.OpenAsync(_directory, GalleryCatalog.Empty, maxSlots: 1, cancellationToken: token);
+        var resumeDirectory = Path.Combine(_directory, "resume");
+        using var checkpoint = new FileSaveService(resumeDirectory, 1);
+        await player.SaveAsync(0, new() { NodeId = "readable" }, token);
+        await checkpoint.SaveAsync(0, new() { Snapshot = new() { NodeId = "checkpoint" } }, token);
+
+        var path = Path.Combine(corruptCheckpoint ? resumeDirectory : _directory, "saves", "slot-000.json");
+        var stored = JsonNode.Parse(await File.ReadAllTextAsync(path, token))!.AsObject();
+        stored["Timestamp"] = JsonValue.Create(DateTimeOffset.UtcNow.AddMinutes(1));
+        stored["Snapshot"]!["Attachments"] = new JsonArray();
+        await File.WriteAllTextAsync(path, stored.ToJsonString(), token);
+
+        var info = corruptCheckpoint ? await checkpoint.GetSlotInfoAsync(0, token) : await player.GetSlotInfoAsync(0, token);
+        Assert.That(info!.IsCorrupt, Is.False);
+        Assert.That((await player.LoadLatestAsync(checkpoint, token)).NodeId, Is.EqualTo(corruptCheckpoint ? "readable" : "checkpoint"));
     }
 }

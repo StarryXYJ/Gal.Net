@@ -181,15 +181,8 @@ public partial class AvaloniaGameSession : ObservableObject, ISavePreviewSource,
     public Task PrepareContinueAsync(CancellationToken cancellationToken = default) =>
         _session.PrepareFromAsync(LoadLatestWithCheckpointAsync, cancellationToken);
 
-    private async Task<GameSnapshot> LoadLatestWithCheckpointAsync(CancellationToken token)
-    {
-        var checkpoint = _resumeStore is null ? null : await _resumeStore.GetSlotInfoAsync(0, token);
-        var latest = _saveSlots.Where(slot => !slot.IsEmpty && !slot.IsCorrupt).MaxBy(slot => slot.Timestamp);
-        if (checkpoint is { IsCorrupt: false } && checkpoint.Timestamp != default &&
-            (latest is null || checkpoint.Timestamp > latest.Timestamp))
-            return await _resumeStore!.LoadAsync(0, token) ?? throw new InvalidDataException("The resume checkpoint is unavailable.");
-        return await _saveSession!.LoadLatestAsync(token);
-    }
+    private Task<GameSnapshot> LoadLatestWithCheckpointAsync(CancellationToken token) =>
+        _saveSession!.LoadLatestAsync(_resumeStore, token);
 
     /// <summary>Backgrounding returns to title; Continue restores a durable stable checkpoint without overwriting player slots.</summary>
     public async Task SuspendAsync(CancellationToken cancellationToken = default)

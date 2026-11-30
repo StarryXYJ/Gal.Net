@@ -83,13 +83,20 @@ public sealed class PlayerSession : IDisposable
         _saves is ISaveSlotInfoSource source ? await source.GetSlotInfoAsync(slotIndex, cancellationToken)
             : (await _saves.ListSlotsAsync(cancellationToken)).FirstOrDefault(slot => slot.SlotIndex == slotIndex);
 
-    public async Task<GameSnapshot> LoadLatestAsync(CancellationToken cancellationToken = default)
+    public Task<GameSnapshot> LoadLatestAsync(CancellationToken cancellationToken = default) =>
+        LoadLatestAsync(null, cancellationToken);
+
+    public async Task<GameSnapshot> LoadLatestAsync(ISaveService? checkpoints, CancellationToken cancellationToken)
     {
-        var slots = await ListSlotsAsync(cancellationToken);
-        var slot = slots.Where(slot => slot.Timestamp != default && !slot.IsCorrupt)
-            .OrderByDescending(slot => slot.Timestamp).FirstOrDefault()
-            ?? throw new InvalidOperationException("There is no valid save to continue.");
-        return await LoadRequiredAsync(slot.SlotIndex, cancellationToken);
+        var slots = (await ListSlotsAsync(cancellationToken)).Select(slot => (Slot: slot, Store: _saves));
+        if (checkpoints is not null)
+            slots = slots.Concat((await checkpoints.ListSlotsAsync(cancellationToken)).Select(slot => (Slot: slot, Store: checkpoints)));
+        foreach (var (slot, store) in slots.Where(candidate => candidate.Slot.Timestamp != default && !candidate.Slot.IsCorrupt)
+                     .OrderByDescending(candidate => candidate.Slot.Timestamp))
+        {
+            if (await store.LoadAsync(slot.SlotIndex, cancellationToken) is { } snapshot) return snapshot;
+        }
+        throw new InvalidOperationException("There is no valid save to continue.");
     }
 
     public async Task<GameSnapshot> LoadRequiredAsync(int slotIndex, CancellationToken cancellationToken = default) =>
