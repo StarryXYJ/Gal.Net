@@ -83,6 +83,8 @@ jobs:
           if ((Get-FileHash -LiteralPath $font -Algorithm SHA256).Hash -ne 'A3041811A78C361B1DE50F953C805E0244951C21C5BD412F7232EF0D899AF0DA') { throw 'Unexpected test font hash.' }
           Copy-Item -LiteralPath $font -Destination 'C:/Windows/Fonts/NotoSansSC-CI.ttf'
           New-ItemProperty -Path 'HKLM:/SOFTWARE/Microsoft/Windows NT/CurrentVersion/Fonts' -Name 'Noto Sans SC (TrueType)' -Value 'NotoSansSC-CI.ttf' -PropertyType String -Force | Out-Null
+          Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public static class CiFont { [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] public static extern int AddFontResource(string path); }'
+          if ([CiFont]::AddFontResource('C:\Windows\Fonts\NotoSansSC-CI.ttf') -lt 1) { throw 'Could not activate the test font.' }
       - name: Verify application publish guards
         run: python scripts/ci/test-application-publish.py
       - name: Run shared local CI entry

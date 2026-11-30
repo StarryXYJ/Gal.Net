@@ -318,5 +318,6 @@ public sealed class ScreenshotEntryTests
 public static class ScreenshotTestApplication
 {
     public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<Application>().UseSkia()
+        .With(GameTypography.CreateFontManagerOptions())
         .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
 }
