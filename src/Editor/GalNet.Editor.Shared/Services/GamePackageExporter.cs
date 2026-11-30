@@ -20,6 +20,7 @@ public static class GamePackageExporter
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web) { WriteIndented = true };
     private static readonly JsonSerializerOptions CompactOptions = new(JsonSerializerDefaults.Web);
+    private static readonly SemaphoreSlim PackagePublication = new(1, 1);
     private sealed record Payload(string Path, string StagedPath, string Sha256, long Size)
     {
         public GalpakFileEntry Entry => new(Path, Sha256, Size);
@@ -78,7 +79,8 @@ public static class GamePackageExporter
             ProjectContentBuilder.ValidateOutputPath(source, output);
             Directory.CreateDirectory(output);
             stage = Path.Combine(output, ".content-" + Guid.NewGuid().ToString("N"));
-            var target = Path.Combine(output, SafeName(projectName) + ".galpak");
+            var name = SafeName(projectName);
+            var target = Path.Combine(output, name + ".galpak");
             temporary = target + ".export-" + Guid.NewGuid().ToString("N") + ".tmp";
             var prepared = await PrepareAsync(projectId, projectName, source, stage, resourceTypes, galleryTypes, entryCatalog, configurations, cancellationToken);
             var payloads = prepared.Base.Concat(prepared.Stories).ToArray();
@@ -97,15 +99,54 @@ public static class GamePackageExporter
                     zip.CreateEntry("pak/" + directory + "/");
             }
             await VerifyZipAsync(temporary, payloads, resourceTypes, cancellationToken);
-            await File.WriteAllBytesAsync(Path.Combine(output, SafeName(projectName) + ".layout.json"), prepared.Layout, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            await FilePublication.MoveFileAsync(temporary, target, overwrite: true, cancellationToken).ConfigureAwait(false);
+            var stagedLayout = Path.Combine(stage, ".export-layout.json");
+            await File.WriteAllBytesAsync(stagedLayout, prepared.Layout, cancellationToken);
+            await PublishPackageAsync(temporary, target, stagedLayout, Path.Combine(output, name + ".layout.json"), cancellationToken).ConfigureAwait(false);
             temporary = null;
             return GamePackageExportResult.Succeeded(target);
         }
         catch (OperationCanceledException) { return GamePackageExportResult.Failed("Export canceled."); }
         catch (Exception error) when (ExportError(error)) { return GamePackageExportResult.Failed(error.Message); }
-        finally { Cleanup(stage); if (temporary is not null && File.Exists(temporary)) File.Delete(temporary); }
+        finally { Cleanup(stage); CleanupFile(temporary); }
+    }
+
+    private static async Task PublishPackageAsync(string package, string target, string stagedLayout, string layout,
+        CancellationToken cancellationToken)
+    {
+        var backup = package + ".layout.bak";
+        var keepBackup = false;
+        await PackagePublication.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var hadLayout = File.Exists(layout);
+            if (hadLayout) File.Copy(layout, backup);
+            await FilePublication.MoveFileAsync(stagedLayout, layout, overwrite: true, cancellationToken).ConfigureAwait(false);
+            try
+            {
+                await FilePublication.MoveFileAsync(package, target, overwrite: true, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception publicationError)
+            {
+                try
+                {
+                    if (hadLayout) await FilePublication.MoveFileAsync(backup, layout, overwrite: true).ConfigureAwait(false);
+                    else File.Delete(layout);
+                }
+                catch (Exception restoreError)
+                {
+                    keepBackup = hadLayout;
+                    var recovery = hadLayout ? $" The previous report is available at '{backup}'." : "";
+                    throw new IOException($"The package could not be published and its layout report could not be restored.{recovery}",
+                        new AggregateException(publicationError, restoreError));
+                }
+                throw;
+            }
+        }
+        finally
+        {
+            if (!keepBackup) CleanupFile(backup);
+            PackagePublication.Release();
+        }
     }
 
     private static async Task<Prepared> PrepareAsync(string projectId, string projectName, string source, string stage,
@@ -305,7 +346,21 @@ public static class GamePackageExporter
     private static bool ExportError(Exception error) => error is IOException or UnauthorizedAccessException or InvalidDataException or JsonException or InvalidOperationException or ArgumentException or KeyNotFoundException;
     private static string Safe(string root, string relative) => FileSystemPaths.ResolveRelativeFile(root, relative);
     private static string SafeName(string name) => string.Concat(name.Select(character => Path.GetInvalidFileNameChars().Contains(character) ? '_' : character));
-    private static void Cleanup(string? directory) { if (directory is not null && Directory.Exists(directory)) Directory.Delete(directory, true); }
+    private static void Cleanup(string? directory)
+    {
+        if (directory is null) return;
+        try { if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        { Serilog.Log.Warning(error, "Could not clean up export directory {Path}", directory); }
+    }
+
+    private static void CleanupFile(string? path)
+    {
+        if (path is null) return;
+        try { File.Delete(path); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        { Serilog.Log.Warning(error, "Could not clean up export file {Path}", path); }
+    }
 }
 
 public sealed record GamePackageExportResult(bool Success, string? PackagePath, string? Error)

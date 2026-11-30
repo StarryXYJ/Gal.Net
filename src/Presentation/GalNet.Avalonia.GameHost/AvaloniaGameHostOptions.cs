@@ -17,6 +17,10 @@ public sealed class AvaloniaGameHostOptions
     public GalNet.Storage.FileSystem.GameLaunchPolicy LaunchPolicy { get; init; } =
         GalNet.Storage.FileSystem.GameLaunchPolicy.FromAssembly(System.Reflection.Assembly.GetEntryAssembly() ?? typeof(AvaloniaGameHostOptions).Assembly);
     public GameContentLoadOptions Content { get; init; } = new();
+    /// <summary>Profile lease held by the application across player host restarts.</summary>
+    public GalNet.Storage.FileSystem.FilePlayerProfile? PlayerProfile { get; init; }
+    /// <summary>Lets the application confirm backing up and resetting a corrupt read progress file.</summary>
+    public Func<GalNet.Storage.FileSystem.CorruptReadProgressException, CancellationToken, Task<bool>>? ConfirmReadProgressRecoveryAsync { get; init; }
     public Func<ProjectConfiguration, AvaloniaProjectOptions> SelectProjectOptions { get; init; } = _ => new();
     /// <summary>Applies project orientation after player display preferences have been restored.</summary>
     public Func<ProjectOrientationPolicy, ProjectDefaultOrientation, CancellationToken, Task> ApplyProjectOrientationAsync { get; init; } =

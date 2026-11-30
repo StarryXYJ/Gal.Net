@@ -82,9 +82,9 @@ public sealed class SampleLocalizationTests
         {
             PlayerTextExtension.Resolve = localization.GetString;
             var text = new PlayerTextBlock { Key = "Settings.SaveFailed" };
-            Assert.That(text.Text, Does.Contain("could not save"));
+            Assert.That(text.Text, Does.Contain("could not be saved"));
             localization.ApplyCulture("zh-CN");
-            Assert.That(text.Text, Does.Contain("保存失败"));
+            Assert.That(text.Text, Does.Contain("无法保存"));
             text.Key = "Settings.OutOfRange";
             Assert.That(text.Text, Does.Contain("允许范围"));
             text.Key = null;

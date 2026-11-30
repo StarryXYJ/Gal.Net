@@ -31,7 +31,7 @@ public sealed class FileSaveServiceTests
     }
 
     [Test]
-    public async Task LegacyPreviewRemainsReadableAndOverwritePublishesNewPair()
+    public async Task LegacyUnicodeSaveAndPreviewRemainReadableAndOverwritePublishesNewPair()
     {
         var directory = CreateProfileDirectory();
         try
@@ -42,7 +42,7 @@ public sealed class FileSaveServiceTests
             var path = Path.Combine(directory, "saves", "slot-000.json");
             var json = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(path))!.AsObject();
             json.Remove("PreviewFile");
-            await File.WriteAllTextAsync(path, json.ToJsonString());
+            await File.WriteAllTextAsync(path, json.ToJsonString(), System.Text.Encoding.Unicode);
             File.Move(old.PreviewImage!, Path.Combine(directory, "saves", "slot-000.png"));
             Assert.That(await File.ReadAllBytesAsync((await saves.GetSlotInfoAsync(0)).PreviewImage!), Is.EqualTo(new byte[] { 1 }));
             await saves.SaveAsync(0, new SaveRequest { Snapshot = new GameSnapshot { NodeId = "new" }, PreviewImage = [2] });

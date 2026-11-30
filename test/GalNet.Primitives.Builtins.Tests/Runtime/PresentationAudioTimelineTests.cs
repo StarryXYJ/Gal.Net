@@ -99,11 +99,20 @@ public sealed class PresentationAudioTimelineTests
         public Task<AnimationOutcome> AnimateAsync(AnimationRequest request, CancellationToken cancellationToken) => Task.FromResult(AnimationOutcome.Completed);
         public async Task<TimelinePlayResult> PlayTimelineAsync(TimelineDefinition timeline, CancellationToken cancellationToken, Func<double, Task>? beforeFrame = null)
         {
-            if (WaitAtStart) await Task.Delay(Timeout.Infinite, cancellationToken);
+            if (WaitAtStart)
+            {
+                while (!Completed)
+                {
+                    await beforeFrame!(0);
+                    if (!Completed) await Task.Delay(8, cancellationToken);
+                }
+                return new() { Outcome = AnimationOutcome.Skipped };
+            }
             foreach (var frame in new[] { 0, 30, 60 }) { await beforeFrame!(frame); Sample?.Invoke(frame); }
             return new() { Outcome = AnimationOutcome.Completed };
         }
-        public bool CompleteAnimationImmediately(string playbackHandleId) => true;
+        private volatile bool Completed;
+        public bool CompleteAnimationImmediately(string playbackHandleId) { Completed = true; return true; }
     }
     private sealed class Host : IAudioPlaybackHost
     {

@@ -94,6 +94,25 @@ public sealed class ExportPreparationTests
         Assert.That(Directory.GetDirectories(_root, ".*.build-*"), Is.Empty);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task FailedPackagePublicationRestoresThePreviousLayout(bool hasPreviousLayout)
+    {
+        var types = BuiltinResourceTypes.CreateCatalog();
+        var gallery = BuiltinGalleryTypes.CreateCatalog(types);
+        var packages = Path.Combine(_root, "packages");
+        var blocked = Directory.CreateDirectory(Path.Combine(packages, "Game.galpak")).FullName;
+        var layout = Path.Combine(packages, "Game.layout.json");
+        if (hasPreviousLayout) await File.WriteAllTextAsync(layout, "previous layout");
+
+        var result = await GamePackageExporter.ExportAsync("id", "Game", Project, packages, types, gallery, _entries);
+
+        Assert.That(result.Success, Is.False);
+        Assert.That(Directory.GetDirectories(packages), Is.EqualTo(new[] { blocked }));
+        Assert.That(Directory.GetFiles(packages), Is.EqualTo(hasPreviousLayout ? new[] { layout } : Array.Empty<string>()));
+        if (hasPreviousLayout) Assert.That(await File.ReadAllTextAsync(layout), Is.EqualTo("previous layout"));
+    }
+
     [Test]
     public async Task SingleGraphAndGroupsAreAddressableWithoutLooseRuntimeStoryFiles()
     {

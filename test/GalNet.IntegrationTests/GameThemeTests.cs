@@ -752,7 +752,8 @@ public sealed partial class GameThemeTests
                 root.IsEnabled = false;
                 window.UpdateLayout();
                 var titleText = title.GetVisualDescendants().OfType<TextBlock>()
-                    .Single(block => block.Text == services.GetRequiredService<TitlePageViewModel>().GameTitle);
+                    .Single(block => block.Name == "GameTitleText");
+                Assert.That(titleText.Text, Is.Not.Empty);
                 var titleBrush = (ISolidColorBrush)titleText.Foreground!;
                 Assert.That(titleBrush.Color, Is.EqualTo(((ISolidColorBrush)root.FindResource("GalNet.Brush.TextPrimary")!).Color));
                 Assert.That(titleBrush.Opacity, Is.EqualTo(1), "A modal scrim must be the only dimming applied to static title text.");

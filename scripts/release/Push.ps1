@@ -9,6 +9,7 @@ $root = Split-Path $Index -Parent
 $release = Get-Content -LiteralPath $Index -Raw | ConvertFrom-Json
 if ($release.schemaVersion -notin @(1, 2) -or $release.dirty -or !$release.tag -or $release.tag -cne "v$($release.version)") { throw 'Push requires a clean, exact-tag release index.' }
 if ($release.packageValidationSkipped -or ($Destination -contains 'NuGet' -and !$release.packageValidation.passed)) { throw 'NuGet consumer validation is required.' }
+if ($Destination -contains 'NuGet' -and !$release.packageValidation.templatePassed) { throw 'Template validation is required.' }
 if ($Destination -contains 'NuGet' -and !$env:NUGET_API_KEY) { throw 'NUGET_API_KEY is required (a short-lived Trusted Publishing key is supported).' }
 $remote = (& git -C $repoRoot remote get-url origin).Trim()
 if ($remote -notmatch 'github\.com[:/](?<repository>[^/]+/[^/]+?)(?:\.git)?$') { throw 'Push currently requires a github.com origin remote.' }
@@ -25,6 +26,14 @@ foreach ($file in $release.files) {
 $tagCommit = & git -C $repoRoot rev-parse --verify "$($release.tag)^{commit}" 2>$null
 if ($LASTEXITCODE -ne 0 -or $tagCommit -cne $release.sourceCommit) { throw 'Release tag commit does not match the sealed source commit.' }
 $assets = @($release.files | Where-Object { $_.path.StartsWith('assets/') } | ForEach-Object { $paths[$_.path] })
+if ($Destination -contains 'NuGet') {
+    $mapping = Get-Content (Join-Path $repoRoot 'packaging/packages.json') -Raw | ConvertFrom-Json -AsHashtable
+    $packageIds = @($mapping.Keys) + @('GalNet.Templates')
+    foreach ($id in $packageIds) {
+        $relative = "nuget/$id.$($release.version).nupkg"
+        if (!$paths.ContainsKey($relative)) { throw "Missing $relative" }
+    }
+}
 if ($Destination -contains 'GitHub') {
     if ($release.schemaVersion -eq 1 -and $assets.Count -ne 7) { throw 'Expected seven verified R2R/Contracts release ZIPs.' }
     if ($release.schemaVersion -eq 2) {
@@ -60,8 +69,7 @@ if ($Destination -contains 'GitHub' -and $state.completed -notcontains 'github-d
     Save-PushStep 'github-draft'
 }
 if ($Destination -contains 'NuGet') {
-    $mapping = Get-Content (Join-Path $repoRoot 'packaging/packages.json') -Raw | ConvertFrom-Json -AsHashtable
-    foreach ($id in $mapping.Keys) {
+    foreach ($id in $packageIds) {
         $step = "nuget-$id"
         if ($state.completed -contains $step) { continue }
         $relative = "nuget/$id.$($release.version).nupkg"

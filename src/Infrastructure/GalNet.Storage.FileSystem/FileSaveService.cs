@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using GalNet.Core.Runtime;
 using GalNet.Core.Serialization;
 using GalNet.Runtime.Persistence;
@@ -135,10 +136,10 @@ public sealed class FileSaveService : ISaveService, ISaveSlotNamingService, ISav
         if (!File.Exists(path)) return new SaveSlotInfo { SlotIndex = slot, IsQuickSave = quick };
         try
         {
-            var json = await File.ReadAllTextAsync(path, ct).ConfigureAwait(false);
-            var stored = JsonCodec.Deserialize<StoredSave>(json, JsonOptions);
-            if (stored?.Version != FormatVersion || stored.Snapshot is null) throw new InvalidDataException();
-            var preview = PreviewPath(stored, slot, quick);
+            var stored = await ReadMetadataAsync(path, ct).ConfigureAwait(false);
+            if (stored?.Version != FormatVersion || stored.Snapshot?.States.ValueKind != JsonValueKind.Object)
+                throw new InvalidDataException();
+            var preview = PreviewPath(stored.PreviewFile, slot, quick);
             return new SaveSlotInfo { SlotIndex = slot, IsQuickSave = quick, Timestamp = stored.Timestamp.LocalDateTime, Description = stored.Description, PreviewImage = preview is not null && File.Exists(preview) ? preview : null };
         }
         catch (OperationCanceledException) { throw; }
@@ -160,11 +161,10 @@ public sealed class FileSaveService : ISaveService, ISaveSlotNamingService, ISav
     private string GetPath(int slot, bool quick) => Path.Combine(_root, quick ? "quick.json" : $"slot-{slot:D3}.json");
     private string GetPreviewPath(int slot, bool quick) => Path.Combine(_root, quick ? "quick.png" : $"slot-{slot:D3}.png");
 
-    private string? PreviewPath(StoredSave stored, int slot, bool quick)
+    private string? PreviewPath(string? name, int slot, bool quick)
     {
-        if (stored.PreviewFile is null) return GetPreviewPath(slot, quick); // Existing saves.
+        if (name is null) return GetPreviewPath(slot, quick); // Existing saves.
         var prefix = quick ? "quick-" : $"slot-{slot:D3}-";
-        var name = stored.PreviewFile;
         return name.StartsWith(prefix, StringComparison.Ordinal) && name.EndsWith(".png", StringComparison.Ordinal) &&
             name.Length == prefix.Length + 32 + 4 && Guid.TryParseExact(name.Substring(prefix.Length, 32), "N", out _)
             ? Path.Combine(_root, name) : null;
@@ -175,10 +175,24 @@ public sealed class FileSaveService : ISaveService, ISaveSlotNamingService, ISav
         if (!File.Exists(path)) return null;
         try
         {
-            var stored = JsonCodec.Deserialize<StoredSave>(await File.ReadAllTextAsync(path, ct), JsonOptions);
-            return stored is null ? null : PreviewPath(stored, slot, quick);
+            var stored = await ReadMetadataAsync(path, ct).ConfigureAwait(false);
+            return stored is null ? null : PreviewPath(stored.PreviewFile, slot, quick);
         }
         catch (JsonException) { return null; }
+    }
+
+    private static async Task<StoredSaveListEntry?> ReadMetadataAsync(string path, CancellationToken ct)
+    {
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete,
+            bufferSize: 4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        try { return await JsonCodec.DeserializeAsync<StoredSaveListEntry>(stream, JsonOptions, ct).ConfigureAwait(false); }
+        catch (JsonException)
+        {
+            // Retain the original text reader's support for saves with a Unicode byte-order mark.
+            stream.Position = 0;
+            using var reader = new StreamReader(stream, leaveOpen: true);
+            return JsonCodec.Deserialize<StoredSaveListEntry>(await reader.ReadToEndAsync(ct).ConfigureAwait(false), JsonOptions);
+        }
     }
 
     private static void TryDelete(string? path)
@@ -204,12 +218,27 @@ public sealed class FileSaveService : ISaveService, ISaveSlotNamingService, ISav
         GC.SuppressFinalize(this);
     }
 
-    internal sealed class StoredSave
+    internal class StoredSaveMetadata
     {
         public int Version { get; set; }
         public DateTimeOffset Timestamp { get; set; }
         public string? Description { get; set; }
-        public GameSnapshot? Snapshot { get; set; }
         public string? PreviewFile { get; set; }
+    }
+
+    internal sealed class StoredSave : StoredSaveMetadata
+    {
+        public GameSnapshot? Snapshot { get; set; }
+    }
+
+    internal sealed class StoredSaveListEntry : StoredSaveMetadata
+    {
+        public StoredSnapshotMetadata? Snapshot { get; set; }
+    }
+
+    internal sealed class StoredSnapshotMetadata
+    {
+        [JsonRequired]
+        public JsonElement States { get; set; }
     }
 }

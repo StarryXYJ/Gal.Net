@@ -42,6 +42,7 @@ public sealed class LocalFileProvider : IAssetProvider, IDisposable
 
     public bool Exists(string archiveName) => Directory.Exists(_assetsRoot);
 
+    // Archive opening stays independent of the caller's synchronization context.
     public IArchive OpenArchive(string archiveName) =>
         OpenArchiveAsync(archiveName).GetAwaiter().GetResult();
 
@@ -79,7 +80,7 @@ public sealed class LocalFileProvider : IAssetProvider, IDisposable
 
             if (cached is not null)
             {
-                var prepared = await CreateArchiveAsync(cached, ct);
+                var prepared = await CreateArchiveAsync(cached, ct).ConfigureAwait(false);
                 lock (_cacheLock)
                 {
                     if (!_disposed && cached.Version == _cacheVersion) return prepared;
@@ -91,7 +92,7 @@ public sealed class LocalFileProvider : IAssetProvider, IDisposable
 
             try
             {
-                var scan = await scanTask!.WaitAsync(ct);
+                var scan = await scanTask!.WaitAsync(ct).ConfigureAwait(false);
                 lock (_cacheLock)
                 {
                     ObjectDisposedException.ThrowIf(_disposed, this);
@@ -153,7 +154,7 @@ public sealed class LocalFileProvider : IAssetProvider, IDisposable
 
     private async Task<IArchive> CreateArchiveAsync(ScanResult snapshot, CancellationToken ct)
     {
-        var files = await LocalAssetCompiler.CompileAsync(snapshot.Files, snapshot.Directories, _resourceTypes, ct);
+        var files = await LocalAssetCompiler.CompileAsync(snapshot.Files, snapshot.Directories, _resourceTypes, ct).ConfigureAwait(false);
         return new DevArchive(_assetsRoot, files.ToList(), files.ToDictionary(file => AssetPathHelper.Normalize(file.Path), file => file.Id, StringComparer.OrdinalIgnoreCase));
     }
 

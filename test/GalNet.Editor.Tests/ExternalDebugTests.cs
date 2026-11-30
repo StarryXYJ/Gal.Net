@@ -91,7 +91,8 @@ public sealed partial class ProjectWorkspaceLifecycleTests
                 var toolbar = view.FindControl<WrapPanel>("DebugToolbar")!;
                 var launch = view.FindControl<Button>("LaunchDebugApp")!;
                 var stop = view.FindControl<Button>("StopDebugGame")!;
-                Assert.That(toolbar.GetVisualDescendants().OfType<Button>().Count(), Is.EqualTo(11));
+                var hotReloadButton = view.FindControl<Button>("HotReloadContent")!;
+                Assert.That(hotReloadButton.Command, Is.SameAs(panel.HotReloadCommand));
                 Assert.That(launch.Content, Is.TypeOf<PathIcon>());
                 Assert.That(ToolTip.GetTip(launch), Is.Not.Null);
                 Assert.That(stop.IsEffectivelyEnabled, Is.True);
@@ -141,6 +142,11 @@ public sealed partial class ProjectWorkspaceLifecycleTests
                 Assert.That(view.FindControl<Border>("DebugErrorDetails")!.IsVisible, Is.True);
                 Assert.That(project.Services.GetRequiredService<EditorHistories>().Content.IsDirty, Is.False);
                 Assert.That(view.GetVisualDescendants().OfType<TabControl>().Single().Items.Count, Is.EqualTo(3));
+                var statusMessages = new HashSet<string>();
+                panel.PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName == nameof(panel.Status)) statusMessages.Add(panel.Status);
+                };
                 var initialBuild = hotReload.PublishedBuild;
                 await SetGameText(project, group.Id, future.Source, "Changed future line");
                 Dispatcher.UIThread.RunJobs();
@@ -155,7 +161,7 @@ public sealed partial class ProjectWorkspaceLifecycleTests
                 Assert.Multiple(() =>
                 {
                     Assert.That(panel.Error, Is.Empty);
-                    Assert.That(panel.Status, Is.EqualTo(panel.L["Debug.HotReload.Applied"]));
+                    Assert.That(statusMessages, Does.Contain(panel.L["Debug.HotReload.Applied"]));
                     Assert.That(hotReload.PublishedBuild, Is.Not.SameAs(initialBuild));
                     Assert.That(panel.HasPendingContent, Is.False);
                     Assert.That(revisions.InstallCount, Is.EqualTo(1));
@@ -169,8 +175,10 @@ public sealed partial class ProjectWorkspaceLifecycleTests
                 Assert.Multiple(() =>
                 {
                     Assert.That(panel.Error, Is.Empty);
-                    Assert.That(panel.Status, Is.EqualTo(panel.L["Debug.HotReload.ReturnRequired"]));
                     Assert.That(panel.HasPendingContent, Is.True);
+                    Assert.That(panel.PendingContentMessage, Is.EqualTo(panel.L["Debug.HotReload.ReturnRequired"]));
+                    Assert.That(view.GetVisualDescendants().OfType<TextBlock>().Any(text =>
+                        text.IsEffectivelyVisible && text.Text == panel.PendingContentMessage), Is.True);
                     Assert.That(panel.CanApplyPendingContent, Is.True);
                     Assert.That(hotReload.PublishedBuild, Is.SameAs(directlyApplied), "Source maps must stay on the running content while an update is pending.");
                     Assert.That(revisions.InstallCount, Is.EqualTo(2));

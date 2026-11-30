@@ -28,6 +28,7 @@ public sealed class BundledGameInstallerTests
         File.WriteAllText(Path.Combine(Source, "settings.json"), JsonSerializer.Serialize(new DefaultProjectOptions
         { TargetLocale = I18nLocale.EnUs, AvailableLocales = [I18nLocale.EnUs] }.ToConfiguration()));
         File.WriteAllText(Path.Combine(Source, "I18n/en-US/main.json"), """{"line":"first"}""");
+        BuiltinVisualTestAssets.Install(Source);
     }
 
     [TearDown] public void Cleanup() => Directory.Delete(_root, true);

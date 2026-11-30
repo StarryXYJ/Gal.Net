@@ -35,6 +35,7 @@ public sealed class PackedDocumentTests
         Put(Source, "I18n/zh/main.json", """{"line":"父语言"}""");
         Put(Source, "I18n/External/en-US/private.json", "broken external author file must not enter the package");
         Put(Source, "I18n/en-US/README.txt", "Author notes are not runtime text sources.");
+        BuiltinVisualTestAssets.Install(Source);
     }
 
     [TearDown] public void Cleanup() => Directory.Delete(_root, true);
