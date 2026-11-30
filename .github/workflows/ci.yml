@@ -73,6 +73,16 @@ jobs:
           cache-dependency-path: |
             global.json
             **/packages.lock*.json
+      - name: Install Chinese font for typography tests
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force output/ci-font | Out-Null
+          $font = 'output/ci-font/NotoSansSC.ttf'
+          $url = 'https://raw.githubusercontent.com/google/fonts/a85815a42757630ce188fdad368c2dfc444d4773/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf'
+          Invoke-WebRequest -Uri $url -OutFile $font
+          if ((Get-FileHash -LiteralPath $font -Algorithm SHA256).Hash -ne 'A3041811A78C361B1DE50F953C805E0244951C21C5BD412F7232EF0D899AF0DA') { throw 'Unexpected test font hash.' }
+          Copy-Item -LiteralPath $font -Destination 'C:/Windows/Fonts/NotoSansSC-CI.ttf'
+          New-ItemProperty -Path 'HKLM:/SOFTWARE/Microsoft/Windows NT/CurrentVersion/Fonts' -Name 'Noto Sans SC (TrueType)' -Value 'NotoSansSC-CI.ttf' -PropertyType String -Force | Out-Null
       - name: Verify application publish guards
         run: python scripts/ci/test-application-publish.py
       - name: Run shared local CI entry
