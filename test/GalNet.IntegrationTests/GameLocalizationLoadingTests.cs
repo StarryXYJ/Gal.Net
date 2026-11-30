@@ -66,24 +66,24 @@ public sealed class GameLocalizationLoadingTests
     [Test]
     public void ExternalSourcesAreSortedAndInvalidFilesDoNotPreventLoading()
     {
-        var external = Path.Combine(_root, "I18n", "External", "en-US");
-        Directory.CreateDirectory(Path.Combine(external, "nested"));
-        File.WriteAllText(Path.Combine(external, "a.json"), """{"line":"first"}""");
-        File.WriteAllText(Path.Combine(external, "b.json"), "{broken");
-        File.WriteAllText(Path.Combine(external, "c.json"), """{"line":1}""");
-        File.WriteAllText(Path.Combine(external, "nested", "z.json"), """{"line":"last"}""");
+        var external = Path.Combine(_root, "I18n", "External");
+        Directory.CreateDirectory(external);
+        File.WriteAllText(Path.Combine(external, "ja-JP.json"), """{"line":"日本語"}""");
+        File.WriteAllText(Path.Combine(external, "de-DE.json"), "{broken");
+        File.WriteAllText(Path.Combine(external, "fr-FR.json"), """{"line":1}""");
+        File.WriteAllText(Path.Combine(external, "en-US.json"), """{"line":"external"}""");
         var loaded = GameLocalizationLoader.Load(_root, new());
         Assert.That(loaded.ExternalSources.Select(source => source.RelativePath),
-            Is.EqualTo(new[] { "External/en-US/a.json", "External/en-US/nested/z.json" }));
+            Is.EqualTo(new[] { "External/en-US.json", "External/ja-JP.json" }));
         Assert.That(loaded.Diagnostics, Has.Count.EqualTo(2));
         using var resolver = new AvaloniaPlayerLocalization(new CultureService());
         resolver.AttachGame(new GameContent { Graph = new(), Localization = loaded });
         resolver.ApplyCulture("en-US");
-        Assert.That(resolver.Resolve("line"), Is.EqualTo("last"));
+        Assert.That(resolver.Resolve("line"), Is.EqualTo("external"));
     }
 
     [Test]
-    public void RootCultureFileLoadsAlongsideLegacyExternalDirectories()
+    public void RootCultureFileLoadsAndLegacyExternalDirectoriesAreIgnored()
     {
         var external = Path.Combine(_root, "I18n", "External");
         Directory.CreateDirectory(Path.Combine(external, "ja-JP"));
@@ -96,7 +96,7 @@ public sealed class GameLocalizationLoadingTests
         resolver.AttachGame(new GameContent { Graph = new(), Localization = loaded });
         resolver.ApplyCulture("ja-JP");
         Assert.That(resolver.Resolve("line"), Is.EqualTo("日本語"));
-        Assert.That(resolver.Resolve("legacy"), Is.EqualTo("旧形式"));
+        Assert.That(resolver.Resolve("legacy"), Is.EqualTo("legacy"));
         Assert.That(resolver.Resolve("empty"), Is.Empty);
     }
 

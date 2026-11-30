@@ -32,7 +32,7 @@ effect.apply、SpeedLines/Impact 预设的 parameters 按所选 shader metadata 
 
 Timeline 根、轨道、关键帧与事件复用 Timeline DTO 的共享 schema，Editor.Shared 补充 editorId/editorTangents 作者 metadata；兼容既有大小写不敏感成员和枚举编码。事件 parameters 通过当前项目 Entry catalog 的字段解析，事件中的 effect.apply 继续使用所选 shader metadata，资产发现与场景查询共用同一入口。运行结构检查和事件 allow-list 仍归原契约；未知事件参数/成员与其他尚未关联的 JSON 继续报告未覆盖。
 
-已知 shader 的参数对象是开放的：渲染器只消费声明成员，切换后保留的旧参数或其他额外 JSON 都是合法附加数据，不产生 field.unknown/field.opaque，也不导致引用分析不完整。扫描通过 OpenObject 和原子 JSON 附加值契约保留这些数据，不猜测其内部的文本/角色引用；该规则同样适用于 Timeline 中的 shader 参数。声明成员的类型/范围及重复成员仍诊断。未知 shader 不推定开放结构，普通 DTO、音效和 legacy catalog 的封闭校验不受影响。
+已知 shader 的参数对象是开放的。渲染器只消费声明成员，切换后保留的旧参数或其他额外 JSON 都是合法附加数据，不产生 field.unknown/field.opaque，也不导致引用分析不完整。扫描通过 OpenObject 和原子 JSON 附加值契约保留这些数据，不猜测其内部的文本/角色引用。该规则同样适用于 Timeline 中的 shader 参数。声明成员的类型、范围及重复成员仍有诊断。未知 shader 不推定开放结构。普通 DTO、音效和宿主效果目录使用封闭校验。
 
 引用的 LocationKey 使用逻辑位置区分同一外层字符串中的多个叶值，Rewrite 使用类型化路径产生新参数快照并保留编码。角色引用比较/替换、文本草稿/复制写入以及本地化来源显示已接入该位置；旧公开 Pointer Set 入口保留，新的引用回写不再以外层 Pointer 猜测内部地址。
 
@@ -130,11 +130,11 @@ Localization Dock 为项目级单实例，可通过视图菜单打开。左侧�
 
 ## 模板、导出与导入
 
-面板提供当前分类/全部分类、单目标语言的 JSON 模板导出；勾选“运行文本”则输出已定义直接译文的平铺 key→string JSON，缺译不写入，显式空串保留。勾选通用模板时禁用语言与运行文本选项，导出 version 2、`targetLocale: null`、各行 `translation: null`，不要求添加目标语言；译者填写目标语言后可导入或通过 CLI 转换。External 不进入作者交换来源。模板是 UTF-8 JSON；version 1 的指定语言格式如下：
+面板提供当前分类或全部分类的单目标语言 JSON 模板导出。勾选“运行文本”会输出已定义直接译文的平铺 key→string JSON，缺译不写入，显式空串保留。勾选通用模板时禁用语言与运行文本选项，导出的 `targetLocale` 和各行 `translation` 为 `null`。译者填写目标语言后可导入或通过 CLI 转换。External 不进入作者交换来源。两种结构化模板均使用 UTF-8 JSON，版本号为 2。
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "projectId": "0123456789abcdef0123456789abcdef",
   "sourceLocale": "zh-CN",
   "targetLocale": "en-US",
@@ -153,7 +153,7 @@ projectId 来自 Graph/localization-authoring.json 的 exchangeProjectId，不�
 
 导出先提交有效作者草稿，选择取消则不启动；目标须在项目目录外且不得经过目录链接，先写临时文件再原子替换，避免覆盖受管理作者来源或产生半个文件。文件中的 key 是机器身份，表格和导入预览不显示它。
 
-导入接受上述 version 1 模板、已填写目标语言的 version 2 通用模板，或单语言平铺 JSON（key→string/null）。模板核对项目 GUID、开发语言、支持的目标语言、版本、重复属性/行及原文指纹自洽；平铺 JSON 使用面板所选语言，没有原文证据。导入仅写开发语言以外的已支持语言，不隐式添加语言或改原文。单文件最多 8 MiB、100000 行，拒绝其他 JSON 值类型。
+导入接受已指定目标语言的 v2 模板和单语言平铺 JSON（key→string/null）。模板核对项目 GUID、开发语言、支持的目标语言、版本、重复属性/行及原文指纹自洽；平铺 JSON 使用面板所选语言，没有原文证据。导入仅写开发语言以外的已支持语言，不隐式添加语言或改原文。单文件最多 8 MiB、100000 行，拒绝其他 JSON 值类型。
 
 预览按稳定 key 匹配，显示当前开发原文、待写译文和状态；原模板原文可在提示中查看。未知 key 不可选；null 跳过；空串默认不选，选入后仍须显式允许清空。未变值默认不选。原文已变化的模板译文可选择应用，并按旧指纹标待复核；平铺输入或缺原文时复核状态未知。行顺序和 context 只供阅读，不用于身份匹配，角色改 ID 不改变姓名文本 key。
 

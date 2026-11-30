@@ -30,26 +30,36 @@ public sealed class FileSaveServiceTests
         finally { DeleteProfileDirectory(directory); }
     }
 
-    [Test]
-    public async Task LegacyUnicodeSaveAndPreviewRemainReadableAndOverwritePublishesNewPair()
+    [TestCase("utf16")]
+    [TestCase("missing-preview")]
+    [TestCase("null-preview")]
+    public async Task UnsupportedEncodingOrInvalidPreviewFieldRejectsSaveAndAllowsOverwrite(string format)
     {
         var directory = CreateProfileDirectory();
         try
         {
             using var saves = new FileSaveService(directory);
             await saves.SaveAsync(0, new SaveRequest { Snapshot = new GameSnapshot { NodeId = "old" }, PreviewImage = [1] });
-            var old = await saves.GetSlotInfoAsync(0);
             var path = Path.Combine(directory, "saves", "slot-000.json");
-            var json = System.Text.Json.Nodes.JsonNode.Parse(await File.ReadAllTextAsync(path))!.AsObject();
-            json.Remove("PreviewFile");
-            await File.WriteAllTextAsync(path, json.ToJsonString(), System.Text.Encoding.Unicode);
-            File.Move(old.PreviewImage!, Path.Combine(directory, "saves", "slot-000.png"));
-            Assert.That(await File.ReadAllBytesAsync((await saves.GetSlotInfoAsync(0)).PreviewImage!), Is.EqualTo(new byte[] { 1 }));
+            var json = await File.ReadAllTextAsync(path);
+            if (format == "utf16")
+                await File.WriteAllTextAsync(path, json, System.Text.Encoding.Unicode);
+            else
+            {
+                var document = System.Text.Json.Nodes.JsonNode.Parse(json)!.AsObject();
+                if (format == "missing-preview")
+                    Assert.That(document.Remove("PreviewFile"), Is.True);
+                else
+                    document["PreviewFile"] = null;
+                await File.WriteAllTextAsync(path, document.ToJsonString());
+            }
+            Assert.That((await saves.GetSlotInfoAsync(0)).IsCorrupt, Is.True);
+            Assert.That(await saves.LoadAsync(0), Is.Null);
+            Assert.CatchAsync(() => saves.RenameAsync(0, "invalid"));
             await saves.SaveAsync(0, new SaveRequest { Snapshot = new GameSnapshot { NodeId = "new" }, PreviewImage = [2] });
             var current = await saves.GetSlotInfoAsync(0);
             Assert.That((await saves.LoadAsync(0))!.NodeId, Is.EqualTo("new"));
             Assert.That(await File.ReadAllBytesAsync(current.PreviewImage!), Is.EqualTo(new byte[] { 2 }));
-            Assert.That(File.Exists(Path.Combine(directory, "saves", "slot-000.png")), Is.False);
             await saves.SaveAsync(0, new SaveRequest { Snapshot = new GameSnapshot { NodeId = "without-preview" } });
             Assert.That((await saves.GetSlotInfoAsync(0)).PreviewImage, Is.Null);
             Assert.That((await saves.LoadAsync(0))!.NodeId, Is.EqualTo("without-preview"));

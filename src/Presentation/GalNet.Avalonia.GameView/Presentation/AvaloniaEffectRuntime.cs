@@ -14,7 +14,6 @@ public sealed class AvaloniaEffectRuntime : IDisposable, IEffectPresenter
     private readonly IAssetManager? _assets;
     private bool _disposed;
     private readonly ConcurrentDictionary<string, long> _preparations = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, ITextureEffectFactory> _textureFactories;
     private readonly Dictionary<string, ITextureEffectFactory> _programFactories = new(StringComparer.Ordinal);
     private readonly SkiaShaderEffectProgramResolver? _programs;
     private readonly Dictionary<string, SceneEffectInstance> _textureInstances = new(StringComparer.Ordinal);
@@ -26,10 +25,9 @@ public sealed class AvaloniaEffectRuntime : IDisposable, IEffectPresenter
     public AvaloniaEffectRuntime(GamePresentationState page, SkiaShaderEffectProgramResolver? programs = null, IAssetManager? assets = null)
     {
         _page = page;
-        _textureFactories = DiscoverTextureFactories().ToDictionary(factory => factory.Definition.Id, StringComparer.OrdinalIgnoreCase);
         _programs = programs;
         _assets = assets;
-        Catalog = new EffectCatalog(_textureFactories.Values.Select(factory => factory.Definition));
+        Catalog = CreateDefaultCatalog();
     }
 
     public static IEffectCatalog CreateDefaultCatalog() => new EffectCatalog(DiscoverTextureFactories().Select(factory => factory.Definition));
@@ -44,42 +42,32 @@ public sealed class AvaloniaEffectRuntime : IDisposable, IEffectPresenter
         if (string.IsNullOrWhiteSpace(request.InstanceId)) return;
         if (request.EnsureOnly && await AvaloniaUiDispatcher.Instance.InvokeAsync(() => Task.FromResult(_textureInstances.ContainsKey(request.InstanceId)))) return;
         var generation = _preparations.AddOrUpdate(request.InstanceId, 1, static (_, value) => value + 1);
-        if (!string.IsNullOrWhiteSpace(request.ProgramResource))
+        if (string.IsNullOrWhiteSpace(request.ProgramResource))
         {
-            ShaderTextureBindings? textures = null;
-            try
-            {
-                var stage = string.IsNullOrWhiteSpace(request.TargetHandleId) ? EffectStage.ScenePost : EffectStage.Layer;
-                var factory = await GetProgramFactoryAsync(request.ProgramResource, stage, cancellationToken);
-                textures = await LoadTexturesAsync(request, cancellationToken);
-                await UiDispatcher.InvokeAsync(() =>
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    if (_disposed || _preparations.GetValueOrDefault(request.InstanceId) != generation) return;
-                    StartTextureEffect(request, factory, textures);
-                    textures = null; // The published instance now owns the leases.
-                });
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-            catch (Exception error)
-            {
-                if (_reportedProgramFailures.Add(request.ProgramResource))
-                    System.Diagnostics.Trace.TraceWarning("Shader program '{0}' could not be applied; using identity rendering. {1}", request.ProgramResource, error.Message);
-            }
-            finally { textures?.Dispose(); }
+            System.Diagnostics.Trace.TraceWarning("Effect '{0}' requires a project shader program.", request.Id);
             return;
         }
-        foreach (var diagnostic in Catalog.Validate(request.Id, request.TargetHandleId, request.Parameters))
-            System.Diagnostics.Trace.TraceWarning("Effect diagnostic: {0}", diagnostic);
-        if (_textureFactories.TryGetValue(request.Id, out var textureFactory))
+        ShaderTextureBindings? textures = null;
+        try
         {
+            var stage = string.IsNullOrWhiteSpace(request.TargetHandleId) ? EffectStage.ScenePost : EffectStage.Layer;
+            var factory = await GetProgramFactoryAsync(request.ProgramResource, stage, cancellationToken);
+            textures = await LoadTexturesAsync(request, cancellationToken);
             await UiDispatcher.InvokeAsync(() =>
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!_disposed && _preparations.GetValueOrDefault(request.InstanceId) == generation) StartTextureEffect(request, textureFactory);
+                if (_disposed || _preparations.GetValueOrDefault(request.InstanceId) != generation) return;
+                StartTextureEffect(request, factory, textures);
+                textures = null; // The published instance now owns the leases.
             });
-            return;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception error)
+        {
+            if (_reportedProgramFailures.Add(request.ProgramResource))
+                System.Diagnostics.Trace.TraceWarning("Shader program '{0}' could not be applied; using identity rendering. {1}", request.ProgramResource, error.Message);
+        }
+        finally { textures?.Dispose(); }
     }
 
     public Task StopEffectAsync(string instanceId, CancellationToken cancellationToken)
@@ -102,7 +90,7 @@ public sealed class AvaloniaEffectRuntime : IDisposable, IEffectPresenter
         _programs?.Dispose();
     }
 
-    private void StartTextureEffect(EffectRequest request, ITextureEffectFactory factory, ShaderTextureBindings? textures = null)
+    private void StartTextureEffect(EffectRequest request, ITextureEffectFactory factory, ShaderTextureBindings? textures)
     {
         StopTextureEffect(request.InstanceId);
         var instance = new SceneEffectInstance(request.InstanceId, factory, request.TargetHandleId, request.Order, request.Parameters, Interlocked.Increment(ref _nextTextureEffectInsertionOrder), textures);

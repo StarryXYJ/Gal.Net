@@ -19,7 +19,7 @@
 | layer.show / showColor | 按 handle 创建或替换来源，提供 Core 的变换/不透明度能力和可知初值；show 的有效 flipbook 另提供索引能力 |
 | layer.hide / move / replace | 按层语义删除、更新变换、替换资源，保留实例身份 |
 | particle.play / stop | 使用纯粒子定义解码和 Core 声明的 float 能力，创建/删除目标 |
-| effect.apply / stop | 创建/删除效果目标，保留 Core progress，并从 program metadata 或 legacy catalog 增补支持的标量能力 |
+| effect.apply / stop | 创建/删除效果目标，保留 Core progress，并从 program metadata 或宿主效果目录增补支持的标量能力 |
 | video.play / stop | 视频可能自然结束，创建后仅标可能存在；停止移除层候选 |
 | animation.animate | 保留场景对象存在性，清除相关对象的唯一数值；额外提供可定位的播放候选 |
 | animation.stop | 立即完成时移除播放候选；本轮结束后停止只保留可能候选，不推测当前显示值 |
@@ -38,7 +38,7 @@ Move/Replace 保留已创建对象的 flipbook 能力，重新 Show 静态层移
 
 ## 效果能力与资源快照
 
-非空 program 使用 shader 注释的 Contracts.Builtins `ShaderEffectMetadataParser` 声明，优先于 legacy id；空 program 才使用宿主 `IEffectCatalog`。两种来源均检查目标 stage。Contracts.Builtins `ShaderEffectAnimationProperties` 与渲染器共用转换，只增补 animatable 的 Float/Integer 标量，不把 bool、颜色、向量或纹理臆造为 float 轨道。
+指定 program 时，通过 Contracts.Builtins `ShaderEffectMetadataParser` 读取 shader 注释声明。未指定 program 时，通过宿主 `IEffectCatalog` 按效果 ID 查询。两种来源均检查目标 stage。Contracts.Builtins `ShaderEffectAnimationProperties` 与渲染器共用转换，只增补 animatable 的 Float/Integer 标量，不把 bool、颜色、向量或纹理臆造为 float 轨道。
 
 标量初值优先取 parameters 中的有限数值，其次取 metadata 默认值或 0，再按声明范围夹取。无效静态值保留属性能力但不发布唯一初值；重复参数同样保守处理。Core 自带的 progress 仍单独保留：EffectRequest 已提供初值 0，先于 shader 静态值/默认值；metadata 声明同名属性时使用与 Core 0..1 的共同范围，不能共同接受 0 时不显示可写初值。
 

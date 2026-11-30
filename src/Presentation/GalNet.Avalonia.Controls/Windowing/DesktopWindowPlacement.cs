@@ -41,7 +41,7 @@ public sealed class DesktopWindowPlacement
 
     public static Size? GetNormalSize(Window window) => Placements.TryGetValue(window, out var placement) ? placement._normalSize : null;
 
-    // Placement wins over legacy preset sizes; legacy sizes remain the first-run fallback.
+    // Use the caller's default size until a placement has been saved.
     public static bool RestoreDisplayPreferences(Window window, Size fallback)
     {
         if (Placements.TryGetValue(window, out var placement))

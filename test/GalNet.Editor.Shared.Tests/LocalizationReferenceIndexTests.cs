@@ -45,10 +45,10 @@ public sealed class LocalizationReferenceIndexTests
         var index = new LocalizationReferenceIndex(document, Builtins(), []);
         Assert.That(index.Complete, Is.True); Assert.That(index.Issues, Is.Empty);
         Assert.That(JsonSerializer.Serialize(document), Is.EqualTo(original));
-        entry.Parameters["transform"] = JsonSerializer.SerializeToElement("""{"X":2,"extension":{"caption":"unknown"}}""");
+        entry.Parameters["transform"] = JsonSerializer.SerializeToElement(new { X = 2, extension = new { caption = "unknown" } });
         var unknown = new LocalizationReferenceIndex(document, Builtins(), []).Issues.Single();
         Assert.That(unknown.Code, Is.EqualTo("field.unknown")); Assert.That(unknown.EntryId, Is.EqualTo("layer"));
-        Assert.That(unknown.JsonPointer, Is.EqualTo("/transform"), "An outer JSON Pointer cannot address inside a string.");
+        Assert.That(unknown.JsonPointer, Is.EqualTo("/transform/extension"));
         Assert.That(unknown.Path!.ToLogicalPointer(), Is.EqualTo("/transform/extension"));
         entry.Parameters["transform"] = JsonSerializer.SerializeToElement(new { X = "bad" });
         Assert.That(new LocalizationReferenceIndex(document, Builtins(), []).Issues.Single().Code, Is.EqualTo("value.type"));

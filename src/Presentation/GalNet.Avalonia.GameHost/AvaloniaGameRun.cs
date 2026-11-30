@@ -133,14 +133,12 @@ internal sealed class AvaloniaGameRun : IGameRun, IParameterizedGameRun
         _run.InitializeSaveVariablesAsync(variables, cancellationToken);
     public Task ValidateSnapshotAsync(GameSnapshot snapshot, CancellationToken cancellationToken)
     {
-        snapshot = DialogueHistoryJournal.PrepareSnapshot(snapshot);
         DialogueHistoryJournal.Validate(snapshot);
         return _run.ValidateSnapshotAsync(snapshot, cancellationToken);
     }
 
     public async Task PrepareAsync(GameSnapshot? snapshot, CancellationToken cancellationToken)
     {
-        if (snapshot is not null) snapshot = DialogueHistoryJournal.PrepareSnapshot(snapshot);
         _presentation.History.Restore(snapshot);
         await _run.PrepareAsync(snapshot, cancellationToken);
         _runBinding = _attachRun?.Invoke(_engine);

@@ -33,7 +33,7 @@ public sealed class PackedDocumentTests
         Put(Source, "I18n/en-US/a.json", """{"line":"first","character":{"guide":{"name":"Guide"}},"fallback":"Default","empty":""}""");
         Put(Source, "I18n/en-US/groups/z.json", """{"line":"last"}""");
         Put(Source, "I18n/zh/main.json", """{"line":"父语言"}""");
-        Put(Source, "I18n/External/en-US/private.json", "broken external author file must not enter the package");
+        Put(Source, "I18n/External/en-US.json", "broken external author file must not enter the package");
         Put(Source, "I18n/en-US/README.txt", "Author notes are not runtime text sources.");
         BuiltinVisualTestAssets.Install(Source);
     }
@@ -117,18 +117,18 @@ public sealed class PackedDocumentTests
     public async Task ExternalFilesPartiallyOverrideAddCulturesAndSkipInvalidSources()
     {
         await Export();
-        Put(Installed, "I18n/en-US/a.json", """{"line":"external first"}""");
-        Put(Installed, "I18n/en-US/z.json", """{"line":"external last"}""");
-        Put(Installed, "I18n/fr-FR/main.json", """{"line":"Bonjour"}""");
+        Put(Installed, "I18n/en-US.json", """{"line":"external"}""");
+        Put(Installed, "I18n/en-US/z.json", """{"line":"ignored"}""");
+        Put(Installed, "I18n/fr-FR.json", """{"line":"Bonjour"}""");
         Put(Installed, "I18n/ja-JP.json", """{"line":"こんにちは"}""");
-        Put(Installed, "I18n/en-US/broken.json", "broken JSON");
-        Put(Installed, "I18n/en-US/nonstring.json", """{"line":7}""");
+        Put(Installed, "I18n/de-DE.json", "broken JSON");
+        Put(Installed, "I18n/es-ES.json", """{"line":7}""");
         var content = await Load();
         Assert.That(content.Localization.Diagnostics, Has.Count.EqualTo(2));
         Assert.That(content.Localization.Sources, Has.Count.EqualTo(2));
         var culture = CultureInfo.GetCultureInfo("en-US");
         var resolver = content.Localization.CreateResolver(() => culture);
-        Assert.That(resolver.Resolve("line"), Is.EqualTo("external last"));
+        Assert.That(resolver.Resolve("line"), Is.EqualTo("external"));
         Assert.That(resolver.Resolve("fallback"), Is.EqualTo("Default"));
         culture = CultureInfo.GetCultureInfo("fr-FR");
         Assert.That(resolver.Resolve("line"), Is.EqualTo("Bonjour"));
@@ -157,7 +157,7 @@ public sealed class PackedDocumentTests
         documents[PackedGameDocuments.InstallationPath] = JsonSerializer.SerializeToUtf8Bytes(game.Installation with
         { Files = game.Installation.Files.Select(file => file.Path == "localization.pak" ? updated : file).ToArray() }, JsonOptions);
         File.WriteAllBytes(gamePath, PackedGameDocuments.Build(game.Manifest.ProjectId, game.Manifest.BuildId, documents));
-        Put(Installed, "I18n/en-US/complete.json", """{"line":"external cannot repair built-in content"}""");
+        Put(Installed, "I18n/en-US.json", """{"line":"external cannot repair built-in content"}""");
         var error = Assert.ThrowsAsync<InvalidDataException>(async () => await Load());
         Assert.That(error!.Message, Does.Contain("missing required localization key 'line'"));
     }
@@ -209,9 +209,9 @@ public sealed class PackedDocumentTests
         ZipFile.ExtractToDirectory(result.PackagePath!, extracted);
         foreach (var directory in PackedGameDocuments.ExtensionDirectories(descriptor.BuildId))
             Assert.That(Directory.Exists(Path.Combine(extracted, "pak", directory)), Is.True, directory);
-        Put(installed, "I18n/en-US/community.json", """{"line":"preserved"}""");
+        Put(installed, "I18n/en-US.json", """{"line":"preserved"}""");
         Assert.That(await GalpakInstaller.InstallAsync(result.PackagePath!), Is.EqualTo(installed));
-        Assert.That(File.ReadAllText(Path.Combine(installed, "I18n/en-US/community.json")), Does.Contain("preserved"));
+        Assert.That(File.ReadAllText(Path.Combine(installed, "I18n/en-US.json")), Does.Contain("preserved"));
         var installedGame = Path.Combine(installed, "game.pak");
         var originalGame = File.ReadAllBytes(installedGame);
         var damagedGame = originalGame.ToArray();

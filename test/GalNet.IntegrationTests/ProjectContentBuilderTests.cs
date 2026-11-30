@@ -78,8 +78,8 @@ public sealed class ProjectContentBuilderTests
     {
         await WriteProjectAsync("groups/opening.rawgalgroup", "opening");
         await File.WriteAllTextAsync(Path.Combine(_root, "I18n/zh-CN/opening.json"), """{"character.guide.name":"向导"}""");
-        Directory.CreateDirectory(Path.Combine(_root, "I18n/External/zh-CN"));
-        await File.WriteAllTextAsync(Path.Combine(_root, "I18n/External/zh-CN/extra.json"), """{"group.opening.entry.line.content":"external"}""");
+        Directory.CreateDirectory(Path.Combine(_root, "I18n/External"));
+        await File.WriteAllTextAsync(Path.Combine(_root, "I18n/External/zh-CN.json"), """{"group.opening.entry.line.content":"external"}""");
         var output = Path.Combine(_root, "Output"); Directory.CreateDirectory(output); await File.WriteAllTextAsync(Path.Combine(output, "sentinel.txt"), "keep");
         var failure = Assert.ThrowsAsync<InvalidDataException>(() => new ProjectContentBuilder(new TargetProfileEntryCatalog(BuiltinSchemas.CreateAllModules())).BuildAsync(_root, output));
         Assert.That(failure!.Message, Does.Contain("Unresolved reference")); Assert.That(File.ReadAllText(Path.Combine(output, "sentinel.txt")), Is.EqualTo("keep"));

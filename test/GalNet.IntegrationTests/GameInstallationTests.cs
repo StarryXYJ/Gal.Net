@@ -56,8 +56,8 @@ public sealed class GameInstallationTests
             using (var sourceAssets = new AssetManager(development.CreateAssetProviders(resourceTypes)))
                 Assert.That((await sourceAssets.GetFileAsync("hero"))?.Path, Is.EqualTo("hero.png"));
 
-            Directory.CreateDirectory(Path.Combine(project, "I18n", "External", "en-US"));
-            await File.WriteAllTextAsync(Path.Combine(project, "I18n", "External", "en-US", "private.json"), "{}");
+            Directory.CreateDirectory(Path.Combine(project, "I18n", "External"));
+            await File.WriteAllTextAsync(Path.Combine(project, "I18n", "External", "en-US.json"), "{}");
             var export = await GamePackageExporter.ExportAsync("project", "Sample", project, output, resourceTypes, galleryTypes, catalog, configurations);
             Assert.That(export.Success, Is.True, export.Error);
             using (var packageZip = ZipFile.OpenRead(export.PackagePath!))
@@ -144,10 +144,9 @@ public sealed class GameInstallationTests
             var files = BuildContentFiles(BuiltinResourceTypes.CreateCatalog());
             await CreatePackageAsync(package, files);
             var installed = await GalpakInstaller.InstallAsync(package);
-            var external = Path.Combine(installed, "I18n", "en-US");
-            Assert.That(Directory.Exists(Path.GetDirectoryName(external)), Is.True);
-            Directory.CreateDirectory(external);
-            var translation = Path.Combine(external, "third-party.json");
+            var external = Path.Combine(installed, "I18n");
+            Assert.That(Directory.Exists(external), Is.True);
+            var translation = Path.Combine(external, "en-US.json");
             await File.WriteAllTextAsync(translation, """{"line":"preserved"}""");
             Assert.That(await GalpakInstaller.InstallAsync(package), Is.EqualTo(installed));
             await CreatePackageAsync(package, files.Append(("settings.json", """{"version":1,"sections":{"test":{"version":1,"data":{}}}}"""u8.ToArray())).ToArray());

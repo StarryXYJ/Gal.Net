@@ -23,7 +23,7 @@ namespace GeneralTest.Runtime;
 public sealed class DialogueHistoryTests
 {
     [Test]
-    public async Task HostCanOpenAnOlderSaveWithoutInventingHistoricalTextOrRelaxingOtherStateValidation()
+    public async Task HostRejectsSaveWithoutTheDialogueHistoryState()
     {
         using var registration = new GameRegistration();
         registration.AddBuiltins(dialoguePresenter: new ImmediateText());
@@ -32,15 +32,10 @@ public sealed class DialogueHistoryTests
         var runtime = new GameRuntime(null, "main", stateCatalog: view.StateCatalog);
         var older = runtime.CreateSnapshot();
         older.States.Remove(DialogueHistoryJournal.StateId);
-        var prepared = DialogueHistoryJournal.PrepareSnapshot(older);
-        Assert.That(older.States.ContainsKey(DialogueHistoryJournal.StateId), Is.False);
-        var restored = GameState.Restore(view.StateCatalog, prepared.States);
-        Assert.That(restored.Table<DialogueHistoryCursor>().Values, Is.Empty);
         var journal = new DialogueHistoryJournal();
-        journal.Restore(prepared);
-        Assert.That(journal.Lines, Is.Empty);
-        prepared.States.Remove("builtin.audio.tracks");
-        Assert.That(() => GameState.Restore(view.StateCatalog, prepared.States), Throws.TypeOf<InvalidDataException>());
+        Assert.That(() => DialogueHistoryJournal.PrepareSnapshot(older), Throws.TypeOf<InvalidDataException>());
+        Assert.That(() => journal.Restore(older), Throws.TypeOf<InvalidDataException>());
+        Assert.That(() => GameState.Restore(view.StateCatalog, older.States), Throws.TypeOf<InvalidDataException>());
     }
     [Test]
     public async Task CheckpointFlushesPresentedTextEvenIfItsPresentationContinuationHasNotRun()

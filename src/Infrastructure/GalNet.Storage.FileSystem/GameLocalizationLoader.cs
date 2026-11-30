@@ -131,7 +131,7 @@ public static class GameLocalizationLoader
         try
         {
             RejectLink(root);
-            var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
+            var options = new EnumerationOptions { AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
             foreach (var path in Directory.EnumerateFiles(root, "*.json", options)
                          .OrderBy(path => Path.GetRelativePath(root, path).Replace('\\', '/'), StringComparer.Ordinal))
             {
@@ -139,7 +139,7 @@ public static class GameLocalizationLoader
                 var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
                 try
                 {
-                    var cultureName = relative.Contains('/') ? relative.Split('/')[0] : Path.GetFileNameWithoutExtension(relative);
+                    var cultureName = Path.GetFileNameWithoutExtension(relative);
                     var culture = CultureInfo.GetCultureInfo(cultureName);
                     if (culture.Name.Length == 0) throw new InvalidDataException("External JSON requires a named culture.");
                     var json = File.ReadAllText(path);

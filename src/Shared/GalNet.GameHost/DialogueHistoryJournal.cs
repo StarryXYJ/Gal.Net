@@ -53,14 +53,11 @@ public sealed class DialogueHistoryJournal
 
     public static void Validate(GameSnapshot snapshot) => _ = Decode(snapshot);
 
-    /// <summary>Older host saves had no history module. They start an empty journal; other state contracts remain strict.</summary>
+    /// <summary>Validates the dialogue history in the snapshot before restoring it.</summary>
     public static GameSnapshot PrepareSnapshot(GameSnapshot snapshot)
     {
-        if (snapshot.States.ContainsKey(StateId)) return snapshot;
-        if (snapshot.Attachments.ContainsKey(StateId)) throw new InvalidDataException("Dialogue history has no checkpoint cursor.");
-        var result = SnapshotCopy.Clone(snapshot);
-        result.States.Add(StateId, new(1, JsonSerializer.SerializeToElement(Array.Empty<DialogueHistoryCursor>(), HistoryJsonContext.Default.DialogueHistoryCursorArray)));
-        return result;
+        Validate(snapshot);
+        return snapshot;
     }
 
     public void Rewind(GameState state)
@@ -92,7 +89,8 @@ public sealed class DialogueHistoryJournal
 
     private static int ReadCount(GameSnapshot snapshot)
     {
-        if (!snapshot.States.TryGetValue(StateId, out var section)) return 0;
+        if (!snapshot.States.TryGetValue(StateId, out var section) || section is null)
+            throw new InvalidDataException("Dialogue history has no checkpoint cursor.");
         if (section.Version != 1) throw new InvalidDataException("Unsupported dialogue history cursor.");
         var cursors = JsonSerializer.Deserialize(section.Payload, HistoryJsonContext.Default.DialogueHistoryCursorArray)
             ?? throw new InvalidDataException("Invalid dialogue history cursor.");

@@ -25,6 +25,7 @@ internal static class BuiltinArgumentValidation
                 break;
             case BuiltinEntryIds.PlayVideo:
                 RequireText(type, arguments, "asset", "handleId");
+                ValidateLayerObjects(arguments);
                 var points = JsonCodec.Deserialize<double[]>(arguments.GetProperty("skipPoints"), JsonOptions)
                     ?? throw new InvalidDataException("video.play skipPoints must be an array.");
                 if (points.Any(point => !double.IsFinite(point) || point < 0) ||
@@ -44,6 +45,18 @@ internal static class BuiltinArgumentValidation
                     throw new InvalidDataException($"{type} requires 'parameters.particleTexture'.");
                 break;
         }
+    }
+
+    public static void ValidateLayerObjects(JsonElement arguments)
+    {
+        RequireOptionalObject(arguments, "transform");
+        RequireOptionalObject(arguments, "flipbook");
+    }
+
+    private static void RequireOptionalObject(JsonElement arguments, string name)
+    {
+        if (arguments.TryGetProperty(name, out var value) && value.ValueKind is not (JsonValueKind.Object or JsonValueKind.Null))
+            throw new InvalidDataException($"'{name}' must be a JSON object.");
     }
 
     private static void RequireText(string type, JsonElement arguments, params string[] names)

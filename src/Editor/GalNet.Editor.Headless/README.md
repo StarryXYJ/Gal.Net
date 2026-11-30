@@ -1,6 +1,6 @@
 # 项目工具 CLI
 
-`game inspect <content-directory>` 无需作者项目或契约，只读返回安装内容的 projectId、buildId 和分包描述。支持 game.pak 固定入口和旧 content.json；此命令读取描述，不执行全部资源载荷或游戏运行校验。
+`game inspect <content-directory>` 无需作者项目或契约，从 `game.pak` 读取 projectId、buildId 和分包描述。此命令只读取描述，不校验资源载荷或游戏运行。
 
 默认视觉资源可通过 `project visuals install <project> [--dry-run]` 显式补入；保留已有绑定与作者修改，需先部署当前项目契约。使用方式见[默认视觉库](../../../docs/manual/editor/default-visuals.md)。
 
