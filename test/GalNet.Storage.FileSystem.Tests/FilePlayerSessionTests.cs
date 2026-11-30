@@ -1,4 +1,5 @@
 using GalNet.Contracts.Builtins.Gallery;
+using GalNet.Core.Variable;
 
 namespace GalNet.Storage.FileSystem.Tests;
 
@@ -54,10 +55,45 @@ public sealed class FilePlayerSessionTests
         var token = TestContext.CurrentContext.CancellationToken;
         var progressPath = Path.Combine(_directory, "progress.json");
         await File.WriteAllTextAsync(progressPath, "{", token);
-        Assert.CatchAsync<System.Text.Json.JsonException>(async () =>
+        Assert.ThrowsAsync<CorruptReadProgressException>(async () =>
             await FilePlayerSession.OpenAsync(_directory, GalleryCatalog.Empty, cancellationToken: token));
 
         using var lease = FilePlayerProfile.Acquire(_directory);
         Assert.That(lease.DirectoryPath, Is.EqualTo(_directory));
+    }
+
+    [Test]
+    public async Task ProgressRecoveryPreservesSavesAndPlayerVariables()
+    {
+        var token = TestContext.CurrentContext.CancellationToken;
+        using (var first = await FilePlayerSession.OpenAsync(_directory, GalleryCatalog.Empty, cancellationToken: token))
+        {
+            await first.SaveAsync(0, new() { NodeId = "chapter" }, token);
+            var language = new Variable { Name = "player.language" };
+            language.SetValue("zh-CN");
+            await first.Variables.UpdatePlayerVariablesAsync(new Dictionary<string, Variable> { [language.Name] = language }, token);
+        }
+
+        const string damaged = "{\"version\":2,\"readEntries\":[";
+        var path = Path.Combine(_directory, "progress.json");
+        await File.WriteAllTextAsync(path, damaged, token);
+        Assert.ThrowsAsync<OperationCanceledException>(async () =>
+            await FilePlayerSession.OpenAsync(_directory, GalleryCatalog.Empty, 60, (_, _) => Task.FromResult(false), token));
+        Assert.That(await File.ReadAllTextAsync(path, token), Is.EqualTo(damaged));
+        Assert.That(Directory.EnumerateFiles(_directory, "progress.json.corrupt-*.bak"), Is.Empty);
+
+        using var recovered = await FilePlayerSession.OpenAsync(_directory, GalleryCatalog.Empty, 60, (error, _) =>
+        {
+            Assert.That(error.FilePath, Is.EqualTo(path));
+            return Task.FromResult(true);
+        }, token);
+        var backup = Directory.EnumerateFiles(_directory, "progress.json.corrupt-*.bak").Single();
+        Assert.That(await File.ReadAllTextAsync(backup, token), Is.EqualTo(damaged));
+        Assert.That((await recovered.LoadRequiredAsync(0, token)).NodeId, Is.EqualTo("chapter"));
+        Assert.That(recovered.Variables.GetSnapshot(VariableScope.Player)["player.language"].AsString(), Is.EqualTo("zh-CN"));
+        recovered.Progress.MarkRead("chapter", "line");
+        await recovered.Progress.FlushAsync(token);
+        await using var reloadedProgress = new FileGameProgressService(_directory);
+        Assert.That(reloadedProgress.IsRead("chapter", "line"), Is.True);
     }
 }

@@ -317,7 +317,7 @@ public partial class App : Application, IAsyncDisposable
             _profile = profile;
         }
         await StartupLocalization.ApplyProfileWithRecoveryAsync(text, paths.ProfileDirectory, _systemCulture.Name,
-            token => ConfirmCorruptProfileAsync(text, token), _lifetime.Token);
+            token => ConfirmProfileRecoveryAsync(text, "ProfileCorrupt", token), _lifetime.Token);
         opening.SetProfileDirectory(paths.ProfileDirectory);
         if (_window is not null && _windowPlacement is null)
         {
@@ -341,7 +341,7 @@ public partial class App : Application, IAsyncDisposable
         return paths;
     }
 
-    private async Task<bool> ConfirmCorruptProfileAsync(AvaloniaPlayerLocalization text, CancellationToken token)
+    private async Task<bool> ConfirmProfileRecoveryAsync(AvaloniaPlayerLocalization text, string messageKey, CancellationToken token)
     {
         var surface = _startupSurface ?? throw new InvalidOperationException("Startup surface is unavailable.");
         var choice = _corruptProfileChoice = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -354,9 +354,9 @@ public partial class App : Application, IAsyncDisposable
         buttons.Children.Add(cancel);
         buttons.Children.Add(proceed);
         var content = new StackPanel { Spacing = 20 };
-        content.Children.Add(new TextBlock { Text = text["ProfileCorrupt.Title"], FontSize = 20, FontWeight = global::Avalonia.Media.FontWeight.SemiBold,
+        content.Children.Add(new TextBlock { Text = text[messageKey + ".Title"], FontSize = 20, FontWeight = global::Avalonia.Media.FontWeight.SemiBold,
             Foreground = (global::Avalonia.Media.IBrush)surface.FindResource("GalNet.Brush.TextPrimary")! });
-        content.Children.Add(new TextBlock { Text = text["ProfileCorrupt.Message"], TextWrapping = global::Avalonia.Media.TextWrapping.Wrap,
+        content.Children.Add(new TextBlock { Text = text[messageKey + ".Message"], TextWrapping = global::Avalonia.Media.TextWrapping.Wrap,
             Foreground = (global::Avalonia.Media.IBrush)surface.FindResource("GalNet.Brush.TextSecondary")! });
         content.Children.Add(buttons);
         var dialog = new Grid { Background = global::Avalonia.Media.Brushes.Black, Opacity = 1 };
@@ -377,7 +377,8 @@ public partial class App : Application, IAsyncDisposable
             attachRun: AttachDebugRun,
 #endif
             screenshotDirectory: title =>
-            paths.ScreenshotDirectory ?? SampleScreenshotOutput.GetHostDirectory(title), playerProfile: _profile), _lifetime.Token);
+            paths.ScreenshotDirectory ?? SampleScreenshotOutput.GetHostDirectory(title), playerProfile: _profile,
+            confirmReadProgressRecovery: (_, token) => Dispatcher.UIThread.InvokeAsync(() => ConfirmProfileRecoveryAsync(text, "ProgressCorrupt", token))), _lifetime.Token);
         var player = _player = await AvaloniaPlayerHost.CreateAsync(options, services =>
         {
             SampleCustomization.ConfigureServices(services);

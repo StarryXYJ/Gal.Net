@@ -34,8 +34,10 @@ public partial class AvaloniaGameSession
             visuals = await AvaloniaGameResources.CreateAsync(resources.Assets,
                 _options.SelectTexturePreloads, _options.SelectEffectPrograms, cancellationToken).ConfigureAwait(false);
             player = profile is null
-                ? await FilePlayerSession.OpenAsync(profileDirectory, resources.Content.Gallery, options.SaveSlotCount, cancellationToken).ConfigureAwait(false)
-                : await FilePlayerSession.OpenUsingProfileAsync(profile, resources.Content.Gallery, options.SaveSlotCount, cancellationToken).ConfigureAwait(false);
+                ? await FilePlayerSession.OpenAsync(profileDirectory, resources.Content.Gallery, options.SaveSlotCount,
+                    _options.ConfirmReadProgressRecoveryAsync, cancellationToken).ConfigureAwait(false)
+                : await FilePlayerSession.OpenUsingProfileAsync(profile, resources.Content.Gallery, options.SaveSlotCount,
+                    _options.ConfirmReadProgressRecoveryAsync, cancellationToken).ConfigureAwait(false);
             gallery = await AssetGalleryResourceResolver.CreateAsync(resources.Assets,
                 resources.Content.Gallery, cancellationToken, resources.MediaFiles).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();

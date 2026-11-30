@@ -44,7 +44,11 @@ try
     var textResolver = content.Localization.CreateResolver(() => culture);
 
     using var player = await FilePlayerSession.OpenAsync(options.ProfileDirectory, content.Gallery,
-        content.Configuration.ReadDefaultOptions().SaveSlotCount);
+        content.Configuration.ReadDefaultOptions().SaveSlotCount, (error, _) =>
+        {
+            Console.Error.WriteLine($"{error.Message}. Backing up the file and continuing with fresh read progress.");
+            return Task.FromResult(true);
+        });
     var variables = player.Variables;
     var progress = player.Progress;
 

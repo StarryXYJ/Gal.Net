@@ -25,13 +25,25 @@ public sealed class FileGameProgressService : IGameProgressService, IDisposable,
         if (interval.TotalMilliseconds < 1 || interval.TotalMilliseconds > uint.MaxValue - 1)
             throw new ArgumentOutOfRangeException(nameof(flushInterval));
         _path = Path.Combine(profileDirectory, "progress.json");
-        var data = File.Exists(_path)
-            ? JsonCodec.Deserialize<ProgressData>(File.ReadAllText(_path), JsonOptions)
-                ?? throw new InvalidDataException("Read progress document is empty.")
-            : new() { Version = 2 };
-        if (data.Version != 2) throw new InvalidDataException($"Unsupported read progress version '{data.Version}'.");
-        _index = new ReadProgressIndex(data.ReadEntries.Select(ParseKey));
+        _index = ReadIndex(_path);
         _worker = Task.Run(() => RunPersistenceAsync(interval));
+    }
+
+    private static ReadProgressIndex ReadIndex(string path)
+    {
+        if (!File.Exists(path)) return new();
+        try
+        {
+            var data = JsonCodec.Deserialize<ProgressData>(File.ReadAllText(path), JsonOptions)
+                ?? throw new JsonException("Read progress document is empty.");
+            if (data.Version != 2) throw new InvalidDataException($"Unsupported read progress version '{data.Version}'.");
+            if (data.ReadEntries is null) throw new JsonException("Read progress entries are missing.");
+            return new ReadProgressIndex(data.ReadEntries.Select(ParseKey));
+        }
+        catch (JsonException error)
+        {
+            throw new CorruptReadProgressException(path, error);
+        }
     }
 
     public Exception? LastPersistenceError { get { lock (_sync) return _lastError; } }
@@ -125,9 +137,9 @@ public sealed class FileGameProgressService : IGameProgressService, IDisposable,
 
     private static ReadEntryId ParseKey(string key)
     {
-        var parts = JsonCodec.Deserialize<string[]>(key);
+        var parts = key is null ? null : JsonCodec.Deserialize<string[]>(key);
         return parts is { Length: 2 } && parts[0] is not null && parts[1] is not null
-            ? new(parts[0], parts[1]) : throw new InvalidDataException("Invalid read progress identity.");
+            ? new(parts[0], parts[1]) : throw new JsonException("Invalid read progress identity.");
     }
 
     internal sealed class ProgressData
@@ -135,4 +147,10 @@ public sealed class FileGameProgressService : IGameProgressService, IDisposable,
         public int Version { get; set; }
         public HashSet<string> ReadEntries { get; set; } = [];
     }
+}
+
+public sealed class CorruptReadProgressException(string path, JsonException innerException)
+    : IOException($"Read progress is invalid: {path}", innerException)
+{
+    public string FilePath { get; } = path;
 }

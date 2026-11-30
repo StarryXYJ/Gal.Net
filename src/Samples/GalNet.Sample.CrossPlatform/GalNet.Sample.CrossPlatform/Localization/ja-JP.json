@@ -3,6 +3,8 @@
   "ProfileCorrupt.Message": "設定と解放済みコンテンツを読み込めません。新しいプレイヤーデータで続行しますか？元のファイルはプロファイルフォルダーにバックアップされ、セーブデータは引き続き使用できます。",
   "ProfileCorrupt.Exit": "終了",
   "ProfileInUse.Message": "このプレイヤープロファイルは使用中です。もう一方のゲームを終了してから、もう一度お試しください。",
+  "ProgressCorrupt.Title": "既読データを読み込めません",
+  "ProgressCorrupt.Message": "既読データを初期化して続行しますか？元のファイルはバックアップされ、セーブデータ、設定、解放済みコンテンツは引き続き使用できます。",
   "ProfileCorrupt.Continue": "続行",
   "App.Title": "GalNet クロスプラットフォーム サンプルプレイヤー",
   "About.Description": "このサンプルは、デスクトップとモバイルで同じゲームコンテンツを再生します。",

@@ -225,9 +225,11 @@ public sealed class SampleOpeningTests
         finally { window.Close(); }
     });
 
-    [TestCase(false)]
-    [TestCase(true)]
-    public Task CorruptProfileDialogBlocksUntilTheChosenButtonIsClicked(bool proceed) => SampleUiTests.RunAsync(async () =>
+    [TestCase("ProfileCorrupt", false)]
+    [TestCase("ProfileCorrupt", true)]
+    [TestCase("ProgressCorrupt", false)]
+    [TestCase("ProgressCorrupt", true)]
+    public Task RecoveryDialogBlocksUntilTheChosenButtonIsClicked(string messageKey, bool proceed) => SampleUiTests.RunAsync(async () =>
     {
         await using var app = new App();
         using var localization = SampleCustomization.CreateLocalizationService();
@@ -240,9 +242,11 @@ public sealed class SampleOpeningTests
         window.Show();
         try
         {
-            var task = (Task<bool>)typeof(App).GetMethod("ConfirmCorruptProfileAsync", fields)!
-                .Invoke(app, [localization, CancellationToken.None])!;
+            var task = (Task<bool>)typeof(App).GetMethod("ConfirmProfileRecoveryAsync", fields)!
+                .Invoke(app, [localization, messageKey, CancellationToken.None])!;
             Assert.That(task.IsCompleted, Is.False);
+            Assert.That(surface.GetVisualDescendants().OfType<TextBlock>().Select(item => item.Text),
+                Does.Contain(localization[messageKey + ".Message"]));
             var label = localization[proceed ? "ProfileCorrupt.Continue" : "ProfileCorrupt.Exit"];
             var button = surface.GetVisualDescendants().OfType<Button>().Single(item => Equals(item.Content, label));
             button.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
