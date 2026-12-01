@@ -31,6 +31,15 @@ public sealed unsafe class MiniaudioDecoder : IAudioPcmDecoder
             return frames * 2;
         }
     }
+    /// <summary>Moves the decoder to a 48 kHz PCM frame; call from the decoder owner, not the output callback.</summary>
+    public void Seek(double seconds)
+    {
+        ObjectDisposedException.ThrowIf(_decoder == 0, this);
+        if (!double.IsFinite(seconds) || seconds < 0 || seconds > ulong.MaxValue / 48000d)
+            throw new ArgumentOutOfRangeException(nameof(seconds));
+        if (Native.gn_decoder_seek(_decoder, (ulong)(seconds * 48000)) != 0)
+            throw new InvalidDataException("miniaudio PCM seek failed.");
+    }
     public void Dispose() { if (_decoder != 0) { Native.gn_decoder_destroy(_decoder); _decoder = 0; } }
 }
 
@@ -134,7 +143,7 @@ internal static unsafe partial class Native
 #endif
     internal static void EnsureCompatible()
     {
-        if (gn_abi_version() != 2) throw new InvalidOperationException("The miniaudio native library must use GalNet ABI 2. Rebuild and deploy it with the managed adapter.");
+        if (gn_abi_version() != 3) throw new InvalidOperationException("The miniaudio native library must use GalNet ABI 3. Rebuild and deploy it with the managed adapter.");
     }
 
     [LibraryImport(Library)]
@@ -158,6 +167,9 @@ internal static unsafe partial class Native
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     internal static partial double gn_decoder_duration(nint decoder);
+    [LibraryImport(Library)]
+    [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
+    internal static partial int gn_decoder_seek(nint decoder, ulong frame);
     [LibraryImport(Library)]
     [UnmanagedCallConv(CallConvs = [typeof(CallConvCdecl)])]
     internal static partial void gn_decoder_destroy(nint decoder);

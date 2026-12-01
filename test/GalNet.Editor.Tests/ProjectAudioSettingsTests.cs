@@ -19,6 +19,26 @@ namespace GeneralTest.Editor;
 
 public sealed partial class ProjectWorkspaceLifecycleTests
 {
+    [Test]
+    public async Task PackagingVideoProfileUsesFourLocalizedChoicesAndDefaultsToFull()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EditorFormTestApplication).Assembly);
+        await session.Dispatch<bool>(async () =>
+        {
+            var configuration = new ProjectConfiguration();
+            var registry = EditorRegistry.CreateDefault();
+            using var editor = new ConfigurationSectionEditor(ContentPackagingOptions.Section, configuration, registry,
+                new EditorLocalizationService(), () => true, () => { }, _ => true);
+            var field = editor.Item.Fields.Single(item => item.Id == "videoProfile");
+            var binding = editor.Binding(field);
+            Assert.That(binding.Read().Json!.Value.GetString(), Is.EqualTo("full"));
+            Assert.That(binding.Options!.Select(option => option.Value.GetString()), Is.EqualTo(new[] { "none", "basic", "extended", "full" }));
+            Assert.That(await binding.CommitAsync(new(JsonSerializer.SerializeToElement("extended")), CancellationToken.None), Is.Null);
+            var candidate = configuration.Clone(); editor.Apply(candidate);
+            Assert.That(candidate.Read(ContentPackagingOptions.Section).VideoProfile, Is.EqualTo("extended"));
+            return true;
+        }, TestContext.CurrentContext.CancellationToken);
+    }
     private static IFieldBinding Setting(ProjectSettingsPanelViewModel panel, string id, string section = "galnet.project")
     {
         var form = panel.Sections.Single(item => item.Id == section);

@@ -18,6 +18,8 @@ Editor 的「导出游戏」提供「Galpak 游戏包」和「内容文件夹」
 
 项目设置的 `galnet.packaging` 提供 maxPakBytes（默认 128 MiB）、includeResources 和 declaredCompleteResources。阈值按未压缩编译资源字节计算，单个超大资源独占一片，不拆资源。includeResources 用于 UI、自定义代码等静态剧情外的根；未知/动态引用还需在 declaredCompleteResources 中确认已补全依赖（资源 ID 或 Group 节点 ID）。声明完整不会自动添加资源。
 
+同一设置中的「视频播放格式」用于手动选择无视频、基础、扩展或完整兼容；内容导出保存选择，合包时检查已选能力并选择相应原生载荷。格式组合和平台限制见[游戏分发](../publishing/game-distribution.md#视频播放格式)。
+
 布局报告为 galpak 旁的 `<项目>.layout.json`，目录导出内置于 game.pak 的 packaging-layout.json，可查看每个资源的归属、直接依赖及未打包项。已有 Gallery 和默认视觉程序绑定属于基础根。文本和人物完整保留在本体文档包，不单独做剧情语言补丁。封装复用压缩 JSON，不引入 BSON；封装不是加密。
 
 ## 资源补丁矩阵

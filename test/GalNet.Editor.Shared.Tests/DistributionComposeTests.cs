@@ -122,6 +122,194 @@ public sealed class DistributionComposeTests
         Assert.That(Directory.GetDirectories(Path.GetDirectoryName(Output)!, ".compose-*"), Is.Empty);
     }
 
+    [TestCase("basic")]
+    [TestCase("extended")]
+    public void RejectsUnavailableVideoProfilesWithoutPublishing(string profile)
+    {
+        var path = Path.Combine(Content, PackedGameDocuments.GameFileName);
+        SetVideoProfile(profile);
+        var original = File.ReadAllBytes(path);
+
+        var error = Assert.ThrowsAsync<InvalidDataException>(() => GameDistributionComposer.ComposeAsync(Runtime, Content, Output));
+        Assert.That(error!.Message, Does.Contain($"'{profile}' video profile"));
+        Assert.That(File.Exists(Output), Is.False);
+        Assert.That(File.ReadAllBytes(path), Is.EqualTo(original));
+    }
+
+    [TestCase("basic", "mp4-h264-aac.mp4", true)]
+    [TestCase("basic", "mp4-h264-silent.mp4", true)]
+    [TestCase("basic", "mp4-hevc-aac.mp4", false)]
+    [TestCase("basic", "mp4-h264-10bit.mp4", false)]
+    [TestCase("basic", "mp4-h264-aac-51.mp4", false)]
+    [TestCase("basic", "mp4-h264-interlaced.mp4", false)]
+    [TestCase("basic", "corrupt.mp4", false)]
+    [TestCase("extended", "mp4-hevc-aac.mp4", true)]
+    [TestCase("extended", "webm-vp9-opus.webm", true)]
+    [TestCase("extended", "webm-vp9-vorbis.webm", true)]
+    [TestCase("extended", "webm-vp8-vorbis.webm", true)]
+    [TestCase("extended", "mkv-h264-aac.mkv", true)]
+    [TestCase("extended", "mkv-h264-opus.mkv", true)]
+    [TestCase("extended", "webm-av1-opus.webm", true)]
+    [TestCase("extended", "webm-av1-10bit.webm", false)]
+    [TestCase("extended", "avi-mpeg4-mp3.avi", true)]
+    [TestCase("extended", "avi-mpeg4-pcm.avi", true)]
+    public async Task SelectedVideoProfileChecksTracksAndInstallsOnlyItsPayload(string profile, string name, bool supported)
+    {
+        if (!OperatingSystem.IsWindows()) Assert.Ignore("The current media probe is Windows x64.");
+        var repo = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (!File.Exists(Path.Combine(repo.FullName, "GalNet.slnx"))) repo = repo.Parent!;
+        var fixtures = Path.Combine(repo.FullName, "test/GalNet.Editor.Shared.Tests/Fixtures/VideoProfiles");
+        var profiles = Path.Combine(repo.FullName, "src/Samples/GalNet.Sample.CrossPlatform/VideoProfiles/win-x64");
+        Directory.CreateDirectory(Path.Combine(Runtime, "lib/video-profiles/win-x64"));
+        foreach (var item in new[] { "basic", "extended" })
+            File.Copy(Path.Combine(profiles, item + ".zip"), Path.Combine(Runtime, "lib/video-profiles/win-x64", item + ".zip"));
+        Directory.CreateDirectory(Path.Combine(Runtime, "lib/libvlc/win-x64"));
+        File.WriteAllText(Path.Combine(Runtime, "lib/libvlc/win-x64/full-sentinel"), "full");
+        await WriteRuntimeManifest();
+        Directory.CreateDirectory(Path.Combine(Source, "Assets"));
+        if (name == "corrupt.mp4") File.WriteAllBytes(Path.Combine(Source, "Assets", name), [0, 0, 0, 16, (byte)'f', (byte)'t', (byte)'y', (byte)'p', (byte)'i', (byte)'s', (byte)'o', (byte)'m']);
+        else File.Copy(Path.Combine(fixtures, name), Path.Combine(Source, "Assets", name));
+        File.WriteAllText(Path.Combine(Source, "Assets", name + ".meta"), """{"id":"test-video","type":"video"}""");
+        File.WriteAllText(Path.Combine(Source, "settings.json"), JsonSerializer.Serialize(new
+        {
+            version = 1,
+            sections = new Dictionary<string, object> { ["galnet.packaging"] = new { version = 1, data = new { videoProfile = profile, includeResources = new[] { "test-video" } } } }
+        }));
+        using var schema = ProjectSchemaContext.Load(Source);
+        var types = BuiltinResourceTypes.CreateCatalog();
+        var content = Path.Combine(_root, "video-content");
+        var exported = await GamePackageExporter.ExportDirectoryAsync("compose-project", "Compose", Source, content,
+            types, BuiltinGalleryTypes.CreateCatalog(types), schema.Catalog, schema.Configurations);
+        Assert.That(exported.Success, Is.True, exported.Error);
+        if (!supported)
+        {
+            var error = Assert.ThrowsAsync<InvalidDataException>(() => GameDistributionComposer.ComposeAsync(Runtime, content, Output));
+            Assert.That(error!.Message, Does.Contain(name).And.Contain(profile));
+            Assert.That(File.Exists(Output), Is.False);
+            return;
+        }
+        await GameDistributionComposer.ComposeAsync(Runtime, content, Output);
+        using var archive = ZipFile.OpenRead(Output);
+        Assert.That(archive.GetEntry("lib/libvlc/win-x64/libvlc.dll"), Is.Not.Null);
+        Assert.That(archive.GetEntry("lib/libvlc/win-x64/full-sentinel"), Is.Null);
+        Assert.That(archive.Entries.Any(entry => entry.FullName.StartsWith("lib/video-profiles/", StringComparison.OrdinalIgnoreCase)), Is.False);
+        Assert.That(File.Exists(Path.Combine(Runtime, "lib/libvlc/win-x64/full-sentinel")), Is.True);
+    }
+
+    [Test]
+    public async Task RejectsChangedProfileEvenWhenRuntimeManifestMatches()
+    {
+        var repo = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (!File.Exists(Path.Combine(repo.FullName, "GalNet.slnx"))) repo = repo.Parent!;
+        var path = Path.Combine(Runtime, "lib/video-profiles/win-x64/basic.zip");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.Copy(Path.Combine(repo.FullName, "src/Samples/GalNet.Sample.CrossPlatform/VideoProfiles/win-x64/basic.zip"), path);
+        File.AppendAllText(path, "modified");
+        await WriteRuntimeManifest();
+        SetVideoProfile("basic");
+        var error = Assert.ThrowsAsync<InvalidDataException>(() => GameDistributionComposer.ComposeAsync(Runtime, Content, Output));
+        Assert.That(error!.Message, Does.Contain("failed verification"));
+        Assert.That(File.Exists(Output), Is.False);
+    }
+
+    [Test]
+    public async Task FullProfileOmitsTheUnusedAlternatePayloads()
+    {
+        var path = Path.Combine(Runtime, "lib/video-profiles/win-x64/basic.zip");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "unused");
+        await WriteRuntimeManifest();
+        await GameDistributionComposer.ComposeAsync(Runtime, Content, Output);
+        using var archive = ZipFile.OpenRead(Output);
+        Assert.That(archive.GetEntry("lib/video-profiles/win-x64/basic.zip"), Is.Null);
+    }
+
+    [Test]
+    public async Task NoVideoProfileRemovesNativeVlcOnlyFromTheOutput()
+    {
+        var native = Path.Combine(Runtime, "lib/libvlc/win-x64/plugins");
+        Directory.CreateDirectory(native);
+        File.WriteAllText(Path.Combine(native, "plugin.dll"), "test payload");
+        await WriteRuntimeManifest();
+        SetVideoProfile("none");
+        await GameDistributionComposer.ComposeAsync(Runtime, Content, Output);
+        using var archive = ZipFile.OpenRead(Output);
+        Assert.That(archive.Entries.Any(entry => entry.FullName.StartsWith("lib/libvlc/", StringComparison.OrdinalIgnoreCase)), Is.False);
+        Assert.That(File.Exists(Path.Combine(native, "plugin.dll")), Is.True);
+    }
+
+    [Test]
+    public void NoVideoProfileRejectsUnverifiedResourcePatches()
+    {
+        SetVideoProfile("none");
+        var patches = Path.Combine(Content, "ResourcePatches");
+        Directory.CreateDirectory(patches);
+        File.WriteAllText(Path.Combine(patches, "patch.pak"), "unknown");
+        var error = Assert.ThrowsAsync<InvalidDataException>(() => GameDistributionComposer.ComposeAsync(Runtime, Content, Output));
+        Assert.That(error!.Message, Does.Contain("resource patches"));
+        Assert.That(File.Exists(Output), Is.False);
+    }
+
+    [Test]
+    public async Task NoVideoProfileRejectsLinuxUntilItsNativeLayoutIsSupported()
+    {
+        var runtime = await LinuxRuntime();
+        SetVideoProfile("none");
+        var target = Path.Combine(_root, "none.tar.gz");
+        var error = Assert.ThrowsAsync<InvalidDataException>(() => GameDistributionComposer.ComposeAsync(runtime, Content, target));
+        Assert.That(error!.Message, Does.Contain("win-x64"));
+        Assert.That(File.Exists(target), Is.False);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task NoVideoProfileRejectsIncludedVideoResource(bool omitTypeFromLayout)
+    {
+        const string videoId = "video-test";
+        Directory.CreateDirectory(Path.Combine(Source, "Assets"));
+        File.WriteAllText(Path.Combine(Source, "Assets/test.mp4"), "video bytes");
+        File.WriteAllText(Path.Combine(Source, "Assets/test.mp4.meta"), JsonSerializer.Serialize(new { id = videoId, type = "video" }));
+        File.WriteAllText(Path.Combine(Source, "settings.json"), JsonSerializer.Serialize(new
+        {
+            version = 1,
+            sections = new Dictionary<string, object> { ["galnet.packaging"] = new { version = 1, data = new { videoProfile = "none", includeResources = new[] { videoId } } } }
+        }));
+        using var schema = ProjectSchemaContext.Load(Source);
+        var types = BuiltinResourceTypes.CreateCatalog();
+        var content = Path.Combine(_root, "video-content");
+        var exported = await GamePackageExporter.ExportDirectoryAsync("compose-project", "Compose", Source, content,
+            types, BuiltinGalleryTypes.CreateCatalog(types), schema.Catalog, schema.Configurations);
+        Assert.That(exported.Success, Is.True, exported.Error);
+        if (omitTypeFromLayout)
+        {
+            var path = Path.Combine(content, PackedGameDocuments.GameFileName);
+            var packed = PackedGameDocuments.ReadGame(File.ReadAllBytes(path));
+            var documents = packed.Documents.Documents.ToDictionary();
+            var layout = JsonNode.Parse(packed.Documents.GetText("packaging-layout.json"))!;
+            var resources = layout["resources"]!.AsArray();
+            var video = resources.Single(item => item!["typeId"]!.GetValue<string>() == "video");
+            resources.Remove(video);
+            documents["packaging-layout.json"] = JsonSerializer.SerializeToUtf8Bytes(layout);
+            File.WriteAllBytes(path, PackedGameDocuments.Build(packed.Manifest.ProjectId, packed.Manifest.BuildId, documents));
+        }
+        var error = Assert.ThrowsAsync<InvalidDataException>(() => GameDistributionComposer.ComposeAsync(Runtime, content, Output));
+        Assert.That(error!.Message, Does.Contain(omitTypeFromLayout ? "resource layout" : "test.mp4"));
+        Assert.That(File.Exists(Output), Is.False);
+    }
+
+    private void SetVideoProfile(string profile)
+    {
+        var path = Path.Combine(Content, PackedGameDocuments.GameFileName);
+        var packed = PackedGameDocuments.ReadGame(File.ReadAllBytes(path));
+        var documents = packed.Documents.Documents.ToDictionary();
+        documents["settings.json"] = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            version = 1,
+            sections = new Dictionary<string, object> { ["galnet.packaging"] = new { version = 1, data = new { videoProfile = profile } } }
+        });
+        File.WriteAllBytes(path, PackedGameDocuments.Build(packed.Manifest.ProjectId, packed.Manifest.BuildId, documents));
+    }
+
     [TestCase("../escape")]
     [TestCase("Player.exe")]
     [TestCase("link")]

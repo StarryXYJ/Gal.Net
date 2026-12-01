@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using GalNet.Assets;
+using GalNet.Core.Assets;
 using GalNet.Core.Serialization;
 
 namespace GalNet.Storage.FileSystem;
@@ -95,6 +96,28 @@ public static partial class GameDistributionComposer
             var packed = PackedGameDocuments.ReadGame(await File.ReadAllBytesAsync(Path.Combine(preparedContent, PackedGameDocuments.GameFileName), cancellationToken));
             await VerifyContentAsync(preparedContent, packed, cancellationToken);
             VerifyContracts(game, layout, packed.Manifest);
+            using var settings = JsonDocument.Parse(packed.Documents.GetText("settings.json"));
+            var videoProfile = settings.RootElement.ValueKind == JsonValueKind.Object
+                && settings.RootElement.TryGetProperty("sections", out _)
+                ? (JsonSerializer.Deserialize<GalNet.Core.Configuration.ProjectConfiguration>(settings.RootElement, Options)
+                   ?? throw new InvalidDataException("Invalid project configuration in the game content."))
+                    .Read(GalNet.Core.Configuration.ContentPackagingOptions.Section).VideoProfile
+                : "full";
+            if (videoProfile != "full")
+            {
+                if (linux) throw new InvalidDataException("Video profiles other than full are currently supported only for win-x64 distributions.");
+                await VerifyVideosAsync(preparedContent, packed, videoProfile, stage, cancellationToken);
+                var nativeVideo = FileSystemPaths.ResolveRelativeFile(game, layout.ManagedDirectory + "/libvlc");
+                if (Directory.Exists(nativeVideo)) Directory.Delete(nativeVideo, recursive: true);
+                if (videoProfile != "none") await InstallVideoProfileAsync(game, layout, videoProfile, nativeVideo, cancellationToken);
+            }
+            var unusedProfiles = FileSystemPaths.ResolveRelativeFile(game, layout.ManagedDirectory + "/video-profiles");
+            if (Directory.Exists(unusedProfiles)) Directory.Delete(unusedProfiles, recursive: true);
+            if (videoProfile is "none" or "full")
+            {
+                var unusedNotices = FileSystemPaths.ResolveRelativeFile(game, layout.ManagedDirectory + "/video-profile-notices");
+                if (Directory.Exists(unusedNotices)) Directory.Delete(unusedNotices, recursive: true);
+            }
             await CopyTreeAsync(preparedContent, gameContent, cancellationToken);
             manifest["package"] = "Sample-Game";
             manifest["content"] = new JsonObject { ["projectId"] = packed.Manifest.ProjectId, ["buildId"] = packed.Manifest.BuildId };
@@ -114,6 +137,51 @@ public static partial class GameDistributionComposer
         {
             if (Directory.Exists(stage)) Directory.Delete(stage, recursive: true);
             if (File.Exists(temporary)) File.Delete(temporary);
+        }
+    }
+
+    private static async Task VerifyVideosAsync(string root, PackedGamePackage packed, string profile, string stage, CancellationToken ct)
+    {
+        if (Directory.Exists(Path.Combine(root, "ResourcePatches"))
+            && Directory.EnumerateFiles(Path.Combine(root, "ResourcePatches"))
+                .Any(path => path.EndsWith(".pak", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException($"The '{profile}' video profile cannot verify resource patches; remove them or select full compatibility.");
+        using var layout = JsonDocument.Parse(packed.Documents.GetText("packaging-layout.json"));
+        if (!layout.RootElement.TryGetProperty("resources", out var resources) || resources.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("Cannot verify video requirements without the resource layout.");
+        var types = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var resource in resources.EnumerateArray())
+        {
+            if (!resource.TryGetProperty("typeId", out var type) || type.ValueKind != JsonValueKind.String
+                || string.IsNullOrWhiteSpace(type.GetString()))
+                throw new InvalidDataException("Invalid resource type in the packaging layout.");
+            types.Add(type.GetString()!);
+        }
+        var builder = new ResourceTypeCatalogBuilder();
+        foreach (var type in types)
+            if (type == "image-variants") builder.Add<DependentAssetMeta>(type);
+            else builder.Add<AssetMeta>(type);
+        var catalog = builder.Build();
+        foreach (var part in packed.Manifest.BasePaks.Concat(packed.Manifest.Stories.SelectMany(story => story.Parts)))
+        {
+            ct.ThrowIfCancellationRequested();
+            var bytes = await File.ReadAllBytesAsync(FileSystemPaths.ResolveRelativeFile(root, part.Path), ct);
+            GalNet.Assets.Archive archive;
+            try { archive = GalNet.Assets.Archive.Deserialize("assets", bytes, catalog, ct); }
+            catch (KeyNotFoundException error)
+            {
+                throw new InvalidDataException("The resource layout does not describe all packaged resource types; video requirements cannot be verified.", error);
+            }
+            using (archive)
+            {
+                foreach (var video in archive.MetadataIndex.Where(item => item.TypeId == "video"))
+                {
+                    if (profile == "none")
+                        throw new InvalidDataException($"The no-video profile cannot include video resource '{video.Path}' ({video.Id}).");
+                    var file = archive.GetAsset(video.Id, ct) ?? throw new InvalidDataException($"Missing video resource '{video.Path}'.");
+                    await VerifyVideoFormatAsync(file.ReadAllBytes(), video.Path, profile, stage, ct);
+                }
+            }
         }
     }
 

@@ -13,6 +13,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <Content Include="../GalNet.Editor.Headless/VideoProbe/**/*" Link="VideoProbe/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' == 'win-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows')))" />
         <InternalsVisibleTo Include="GalNet.Editor.Tests" />
     <ProjectReference Include="../../Infrastructure/GalNet.Media.LibVlc/GalNet.Media.LibVlc.csproj" />
         <Folder Include="Models\" />

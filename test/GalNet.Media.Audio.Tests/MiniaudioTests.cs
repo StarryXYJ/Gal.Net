@@ -7,6 +7,98 @@ namespace GalNet.Media.Audio.Tests;
 public sealed class MiniaudioTests
 {
     [Test]
+    public void Decoder_seeks_in_wav_vorbis_flac_and_mp3_files()
+    {
+        using var wave = new WaveFile();
+        var repository = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (repository is not null && !File.Exists(System.IO.Path.Combine(repository.FullName, "GalNet.slnx"))) repository = repository.Parent;
+        Assert.That(repository, Is.Not.Null);
+        foreach (var path in new[] { wave.Path, System.IO.Path.Combine(AppContext.BaseDirectory, "Fixtures", "tone.ogg"),
+            System.IO.Path.Combine(AppContext.BaseDirectory, "Fixtures", "tone.flac"),
+            System.IO.Path.Combine(repository!.FullName, "GameTestCase", "Assets", "Audio", "bgm.mp3") })
+        {
+            using var decoder = new MiniaudioDecoder(path);
+            var buffer = new float[960];
+            decoder.Seek(decoder.DurationSeconds / 2);
+            var count = decoder.Read(buffer);
+            Assert.That(count, Is.GreaterThan(0), path);
+            Assert.That(buffer.Any(sample => MathF.Abs(sample) > .0001f), Is.True, path);
+            long remaining = count;
+            while ((count = decoder.Read(buffer)) > 0) remaining += count;
+            Assert.That(remaining / (2d * PcmMixer.SampleRate), Is.EqualTo(decoder.DurationSeconds / 2).Within(.08), path);
+            Assert.Throws<ArgumentOutOfRangeException>(() => decoder.Seek(-1));
+        }
+    }
+
+    [Test]
+    public async Task Preview_uses_consumed_position_and_retains_pause_through_seek_and_stop()
+    {
+        var output = new TestOutput();
+        using var player = new MiniaudioPreviewPlayer(output);
+        var path = System.IO.Path.Combine(AppContext.BaseDirectory, "Fixtures", "tone.ogg");
+        await player.PlayAsync(path, .5);
+        Assert.That(player.IsPlaying, Is.True);
+        Assert.That(player.PositionSeconds, Is.EqualTo(.5).Within(.001));
+        var samples = new float[4800];
+        output.Render(samples);
+        Assert.That(samples.Any(x => Math.Abs(x) > .0001), Is.True);
+        Assert.That(player.PositionSeconds, Is.EqualTo(.55).Within(.001));
+        player.Pause();
+        output.Render(samples);
+        Assert.That(samples.All(x => x == 0), Is.True);
+        Assert.That(player.PositionSeconds, Is.EqualTo(.55).Within(.001));
+        player.Resume();
+        await player.PlayAsync(path, 1);
+        Assert.That(player.PositionSeconds, Is.EqualTo(1).Within(.001));
+        player.Stop();
+        output.Render(samples);
+        Assert.That(samples.All(x => x == 0), Is.True);
+        Assert.That(player.IsPlaying, Is.False);
+    }
+
+    [Test]
+    public async Task Preview_stop_cancels_loading_and_a_new_request_can_play()
+    {
+        var output = new TestOutput();
+        using var player = new MiniaudioPreviewPlayer(output);
+        var path = System.IO.Path.Combine(AppContext.BaseDirectory, "Fixtures", "tone.ogg");
+        var loading = player.PlayAsync(path, 0);
+        player.Stop();
+        await loading;
+        Assert.That(player.IsPlaying, Is.False);
+        await player.PlayAsync(path, .5);
+        Assert.That(player.IsPlaying, Is.True);
+        Assert.That(player.PositionSeconds, Is.EqualTo(.5).Within(.001));
+    }
+
+    [Test]
+    public async Task Preview_reaches_end_and_can_recover_after_a_failed_load()
+    {
+        var output = new TestOutput();
+        using var player = new MiniaudioPreviewPlayer(output);
+        var path = System.IO.Path.Combine(AppContext.BaseDirectory, "Fixtures", "tone.ogg");
+        Assert.ThrowsAsync<InvalidDataException>(async () => await player.PlayAsync(path + ".missing", 0));
+        await player.PlayAsync(path, 0);
+        var samples = new float[4096];
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (!player.IsFinished)
+        {
+            timeout.Token.ThrowIfCancellationRequested();
+            output.Render(samples);
+            await Task.Delay(1, timeout.Token);
+        }
+        Assert.That(player.IsPlaying, Is.False);
+        Assert.That(player.PositionSeconds, Is.EqualTo(player.DurationSeconds).Within(.03));
+    }
+
+    private sealed class TestOutput : IAudioOutput
+    {
+        private AudioRenderCallback? _render;
+        public void Start(AudioRenderCallback render) => _render = render;
+        public void Render(Span<float> samples) => _render!(samples);
+        public void Dispose() => _render = null;
+    }
+    [Test]
     public void Vorbis_decoder_supports_unicode_files_and_reports_duration_for_natural_fade_out()
     {
         var path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "GalNet-混响-" + Guid.NewGuid().ToString("N") + ".ogg");

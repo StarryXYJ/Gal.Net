@@ -10,6 +10,10 @@
 *.yml text
 scripts/distribution/*.sh text eol=lf
 scripts/samples/*.sh text eol=lf
+src/Samples/GalNet.Sample.CrossPlatform/VideoProfiles/Notices/*.sh text eol=lf
+src/Samples/GalNet.Sample.CrossPlatform/VideoProfiles/Notices/*.patch text eol=lf -whitespace
+src/Editor/GalNet.Editor.Headless/VideoProbe/Notices/*.sh text eol=lf
+src/Editor/GalNet.Editor.Headless/VideoProbe/Notices/*.patch text eol=lf -whitespace
 
 *.ico binary
 *.png binary

@@ -4,6 +4,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Content Include="../../src/Editor/GalNet.Editor.Headless/VideoProbe/win-x64/*" Link="VideoProbe/win-x64/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/Editor/GalNet.Editor.DefaultContracts/GalNet.Editor.DefaultContracts.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/Editor/GalNet.Editor.Headless/GalNet.Editor.Headless.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../Fixtures/SchemaA/SchemaA.csproj" ReferenceOutputAssembly="false" />

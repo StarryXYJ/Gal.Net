@@ -4,5 +4,5 @@
     <ProjectReference Include="../../src/Infrastructure/GalNet.Media.Miniaudio/GalNet.Media.Miniaudio.csproj" />
     <ProjectReference Include="../../src/Shared/GalNet.Primitives.Builtins/GalNet.Primitives.Builtins.csproj" />
   </ItemGroup>
-  <ItemGroup><Content Include="Fixtures/tone.ogg" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
+  <ItemGroup><Content Include="Fixtures/tone.ogg;Fixtures/tone.flac" CopyToOutputDirectory="PreserveNewest" /></ItemGroup>
 </Project>

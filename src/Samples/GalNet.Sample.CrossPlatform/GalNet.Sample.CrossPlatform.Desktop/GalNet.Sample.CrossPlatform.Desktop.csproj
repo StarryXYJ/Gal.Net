@@ -23,5 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GalNet.Sample.CrossPlatform\GalNet.Sample.CrossPlatform.csproj" />
+    <Content Include="..\VideoProfiles\win-x64\*.zip" Link="video-profiles\win-x64\%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' == 'win-x64'" />
+    <Content Include="..\VideoProfiles\Notices\*" Link="video-profile-notices\%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' == 'win-x64'" />
   </ItemGroup>
 </Project>

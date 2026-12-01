@@ -12,8 +12,8 @@
 #define GN_API __attribute__((visibility("default")))
 #endif
 
-/* ABI 2 uses UTF-8 paths and a context-bearing, AOT-safe render callback. */
-GN_API int gn_abi_version(void) { return 2; }
+/* ABI 3 adds decoder seek to the UTF-8, context-bearing ABI. */
+GN_API int gn_abi_version(void) { return 3; }
 typedef void (*gn_render)(void*, float*, unsigned);
 typedef struct { ma_device device; gn_render render; void* context; } gn_device;
 static void gn_callback(ma_device* device, void* output, const void* input, ma_uint32 frames)
@@ -90,6 +90,10 @@ GN_API int gn_decoder_read(gn_decoder* decoder, float* output, unsigned frames)
 GN_API double gn_decoder_duration(gn_decoder* decoder)
 {
     return decoder->duration;
+}
+GN_API int gn_decoder_seek(gn_decoder* decoder, ma_uint64 frame)
+{
+    return decoder && ma_decoder_seek_to_pcm_frame(&decoder->decoder, frame) == MA_SUCCESS ? 0 : -1;
 }
 GN_API void gn_decoder_destroy(gn_decoder* decoder)
 {

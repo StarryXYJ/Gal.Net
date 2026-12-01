@@ -27,7 +27,8 @@ public sealed class AvaloniaPlayerHost : IAsyncDisposable
     {
         Dispatcher.UIThread.VerifyAccess();
         var registrations = new ServiceCollection();
-        registrations.AddScoped(_ => options)
+        registrations.AddScoped<IGalleryAudioBackend, MiniaudioGalleryAudioBackend>()
+            .AddScoped(_ => options)
             .AddScoped<AvaloniaGameSession>()
             .AddScoped<IGameSessionService>(services => services.GetRequiredService<AvaloniaGameSession>());
         configure(registrations);

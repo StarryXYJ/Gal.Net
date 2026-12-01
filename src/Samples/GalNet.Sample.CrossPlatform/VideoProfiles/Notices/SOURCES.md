@@ -1,0 +1,22 @@
+# Windows video profile source and notices
+
+The `basic` and `extended` profiles use VLC 3.0.23, FFmpeg 4.4.5 and zlib 1.3.1. The extended build additionally uses Opus 1.3, libogg 1.3.6 headers and dav1d 1.5.1. Their notices are included in this directory. VLC's `codec/opus_header.c` includes a separate Xiph BSD notice; it is reproduced in `Opus-header.txt`. The GPL `mono` and `deinterlace` plugins are not included. These libraries are independent of the GalNet MIT license.
+
+Corresponding upstream source archives and SHA-256:
+
+| Component | Source | SHA-256 |
+| --- | --- | --- |
+| VLC 3.0.23 | https://download.videolan.org/pub/videolan/vlc/3.0.23/vlc-3.0.23.tar.xz | `e891cae6aa3ccda69bf94173d5105cbc55c7a7d9b1d21b9b21666e69eff3e7e0` |
+| FFmpeg 4.4.5 | https://ffmpeg.org/releases/ffmpeg-4.4.5.tar.xz | `f9514e0d3515aee5a271283df71636e1d1ff7274b15853bcd84e144be416ab07` |
+| Opus 1.3 | https://archive.mozilla.org/pub/opus/opus-1.3.tar.gz | `4f3d69aefdf2dbaf9825408e452a8a414ffc60494c70633560700398820dc550` |
+| libogg 1.3.6 | https://downloads.xiph.org/releases/ogg/libogg-1.3.6.tar.xz | `5c8253428e181840cd20d41f3ca16557a9cc04bad4a3d04cce84808677fa1061` |
+| dav1d 1.5.1 | https://download.videolan.org/pub/videolan/dav1d/1.5.1/dav1d-1.5.1.tar.xz | `401813f1f89fa8fd4295805aa5284d9aed9bc7fc1fdbe554af4292f64cbabe21` |
+| zlib 1.3.1 | https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.xz | `38ef96b8dfe510d42707d9c781877914792541133e1870841463bfa73f883e32` |
+
+Apply the matching `basic-ffmpeg.patch` or `extended-ffmpeg.patch` to VLC's contrib rules before building FFmpeg. The build uses the VLC contrib FFmpeg patches, static FFmpeg libraries, disabled encoders, muxers, network and GPL options; VLC uses `--host=x86_64-w64-mingw32 --disable-nls --disable-lua --disable-sout --disable-vlc --disable-update-check --disable-dbus --disable-qt --disable-skins2 --disable-libass --enable-avcodec --enable-swscale --disable-debug`, with `--disable-avformat` for basic and `--enable-avformat` for extended. Extended additionally links the VLC Opus and dav1d modules. The builds used GCC 13-win32 and MinGW binutils 2.45.90; this toolchain needed `-lsynchronization`. The archives contain only the selected runtime modules, not every module produced by VLC's build.
+
+The initial basic archive combines the basic core and decoding modules with the VLC adjust, equalizer, logo, marquee, simple/trivial channel mixer, subtitle decoder and subtitle demuxer modules from the extended build of the same VLC version. The rebuild script instead produces all selected modules in the matching profile build; it provides a functionally tested source route, not a byte-for-byte recreation of that mixed archive.
+
+`rebuild.sh` applies the corresponding patch to a verified upstream source archive and builds the selected profile into a new work directory. It requires the MinGW toolchain, GNU make, autotools, pkg-config, Meson, Ninja and NASM. Its output is not guaranteed to be byte-identical: replacing the packaged archive requires updating the corresponding hash in the compose tool and running the media and packaging tests again.
+
+These notices and source details must accompany a redistributed profile. Preserve the LGPL requirements to provide corresponding source and permit modification and relinking of the LGPL components; audit the final distribution and its complete dependencies before redistribution.

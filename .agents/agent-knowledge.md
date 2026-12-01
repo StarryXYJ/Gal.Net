@@ -1,5 +1,8 @@
 # GalNet Agent Knowledge
-- [音乐鉴赏依赖 LibVLC](lessons/L-20261201-02-gallery-audio-uses-libvlc.md)：剧情音频走 miniaudio，但 Gallery 的音乐播放/时长探测走 LibVLC；H.264/AAC-only 实验导致 MP3 鉴赏失败，完整库对照通过。
+- Windows x64 视频档位：项目设置显式选择 none/basic/extended/full，合包验证 PAK 中的视频轨与固定 hash 的载荷，旧项目默认 full；完整组合、动态媒体/隔行限制及许可资料见 [实现总结](../features/F-20261201-01-libvlc-profiles/summary.md)。
+- [VLC 插件许可独立核对](lessons/L-20261201-04-vlc-plugin-license-is-independent.md)：FFmpeg 禁用 GPL 不覆盖 VLC 插件；实验 mono 插件及去隔行模块引用 GPL 代码，须逐项核对闭包及静态依赖。
+- [AV1 配置与实际播放](lessons/L-20261201-03-av1-decoder-config-is-not-playback.md)：FFmpeg 4.4 列出 AV1 不代表禁用硬解时可解码；实验中音频结束但视频零帧，须逐格式验证实际画面。
+- [音乐鉴赏后端历史](lessons/L-20261201-02-gallery-audio-uses-libvlc.md)：迁移前 LibVLC 精简破坏 MP3 鉴赏；现由宿主注入 miniaudio 预览，需覆盖时长、跳转、播放和资源生命周期。
 - [VLC 3.0 的 MinGW 同步链接](lessons/L-20261201-01-mingw-waitonaddress-link.md)：Ubuntu 26.04 交叉工具链需为实验构建显式链接 synchronization；仅验证越过链接，完整运行待验。
 - [嵌套 Expander 的路由事件](lessons/L-20261103-08-nested-expander-routed-events.md)：子项 Expanded/Collapsed 会冒泡；普通嵌套列表绑定 IsExpanded，父级不能据此无条件重建子树。音频明暗主题展开回归已验证。
 - [列表 Enter 的 tunnel 路由](lessons/L-20261103-07-list-enter-tunnel-routing.md)：ListBox 可能先处理 Enter；导航需在 tunnel 阶段处理并排除行内按钮，验证实际点击/按键而非只调命令。
