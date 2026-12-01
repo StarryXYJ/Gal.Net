@@ -2,17 +2,29 @@ using Avalonia.Controls;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
+using System.Diagnostics.CodeAnalysis;
 
 namespace GalNet.Avalonia.Themes;
 
 /// <summary>Complete semantic player colors, independent of the page layout.</summary>
-public sealed class GamePalette(Uri source)
+public sealed class GamePalette
 {
-    public static GamePalette Ocean { get; } = Builtin("Ocean");
-    public static GamePalette Rose { get; } = Builtin("Rose");
-    public static GamePalette Mono { get; } = Builtin("Mono");
+    public static GamePalette Ocean { get; } = Builtin("Ocean", () => new Palettes.OceanPalette());
+    public static GamePalette Rose { get; } = Builtin("Rose", () => new Palettes.RosePalette());
+    public static GamePalette Mono { get; } = Builtin("Mono", () => new Palettes.MonoPalette());
 
-    public Uri Source { get; } = source ?? throw new ArgumentNullException(nameof(source));
+    private readonly Func<IResourceProvider> _createResources;
+
+    [RequiresUnreferencedCode("URI-based palettes load resources dynamically. Use a compiled resource factory for Native AOT.")]
+    public GamePalette(Uri source) : this(source, () => new ResourceInclude(source) { Source = source }) { }
+
+    public GamePalette(Uri source, Func<IResourceProvider> createResources)
+    {
+        Source = source ?? throw new ArgumentNullException(nameof(source));
+        _createResources = createResources ?? throw new ArgumentNullException(nameof(createResources));
+    }
+
+    public Uri Source { get; }
 
     public static IReadOnlyList<string> RequiredBrushes { get; } = Array.AsReadOnly(new[]
     {
@@ -23,7 +35,7 @@ public sealed class GamePalette(Uri source)
 
     public IResourceProvider CreateResources()
     {
-        var resources = new ResourceInclude(Source) { Source = Source };
+        var resources = _createResources();
         foreach (var name in RequiredBrushes)
         {
             var key = $"GalNet.Brush.{name}";
@@ -33,7 +45,8 @@ public sealed class GamePalette(Uri source)
         return resources;
     }
 
-    private static GamePalette Builtin(string name) => new(new Uri($"avares://GalNet.Avalonia.Themes/Palettes/{name}.axaml"));
+    private static GamePalette Builtin(string name, Func<IResourceProvider> createResources) =>
+        new(new Uri($"avares://GalNet.Avalonia.Themes/Palettes/{name}.axaml"), createResources);
     public global::Avalonia.Themes.Fluent.ColorPaletteResources CreateFluentPalette()
     {
         var resources = CreateResources();

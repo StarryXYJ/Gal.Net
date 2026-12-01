@@ -1,0 +1,3 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="GalNet.Avalonia.Themes.Palettes.MonoPalette">
+  <ResourceDictionary.MergedDictionaries><ResourceInclude Source="avares://GalNet.Avalonia.Themes/Palettes/Mono.axaml" /></ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

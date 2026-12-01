@@ -32,6 +32,8 @@ OncePerProfile 使用 profile 下 `opening-pages.txt` 保存已处理 ID，展�
 
 `SampleCustomization` 集中注册页面、加载/返回回调、配色、本地化、契约和执行模块。`AddAvaloniaGameView` 只注册明确列出的页面和机制；普通页面的一条 VM→View 映射会自动注册两者的 Scoped 服务，不要求完整的固定页面列表。Gallery 另按 `cg/audio/video/scene` 等精确内容类型注册；缺失类型由项目诊断页显示。配色、尺寸及默认样式分别由 PlayerPalette、项目 Styles/Dimensions.axaml 和 Styles/Player.axaml 提供。
 
+内置 `GamePalette` 使用编译期引用的资源。自定义配色若需要兼容 Native AOT，可使用 `new GamePalette(source, createResources)`，由工厂每次返回新的、已编译的资源字典；单 URI 构造函数继续支持动态资源加载，但不适合裁剪和 Native AOT。
+
 游戏布局映射也用于场景重播：主游戏保持 scoped 控件，重播新建同一映射类型，并向构造函数注入独立 `GamePresentationState`/项目游戏 VM；导航等其他服务仍借用当前 scope。自定义视图应通过这两个构造依赖或 Presentation/DataContext 读取本次状态，不应缓存主游戏状态作为全局单例。
 
 直接接入宿主时，调用 `AvaloniaPlayerHost.CreateAsync(options, configure)`，注册 `IPlayerApplication` 提供根表面与启动/返回策略。Sample 的 `Views.PlayerView` 继承无页面布局的 `PlayerSurface` 行为基类，加载项目 XAML 后调用 `InitializeSurface()`；保留命名控件以复用确认取消、焦点恢复、输入屏蔽及公告清理。平台项目负责窗口或单视图挂载及生命周期，宿主负责 scope 和会话释放。
