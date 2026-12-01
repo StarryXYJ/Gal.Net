@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
@@ -29,7 +30,10 @@ public sealed class CrossPlatformWindowChromeTests
         await session.Dispatch<bool>(() =>
         {
             var semi = new Semi.Avalonia.SemiTheme();
-            var ursa = new Ursa.Themes.Semi.UrsaSemiTheme();
+            var ursa = new StyleInclude(new Uri("avares://GalNet.Sample.CrossPlatform/"))
+            {
+                Source = new Uri("avares://GalNet.Sample.CrossPlatform/Styles/UrsaPlayerTheme.axaml")
+            };
             Application.Current!.Styles.Add(semi);
             Application.Current.Styles.Add(ursa);
             var window = new GalNet.Sample.CrossPlatform.Views.MainWindow
@@ -45,6 +49,12 @@ public sealed class CrossPlatformWindowChromeTests
                 Assert.That(window.ExtendClientAreaToDecorationsHint, Is.True);
                 Assert.That(window.WindowDecorations, Is.EqualTo(WindowDecorations.Full));
                 Assert.That(window.WindowDecorationsTheme, Is.Not.Null);
+                Assert.That(window.FindResource(typeof(Pagination)), Is.InstanceOf<ControlTheme>());
+                Assert.That(window.FindResource(typeof(Skeleton)), Is.InstanceOf<ControlTheme>());
+                Assert.That(window.FindResource(typeof(UrsaView)), Is.InstanceOf<ControlTheme>());
+                Assert.That(window.FindResource(typeof(OverlayDialogHost)), Is.InstanceOf<ControlTheme>());
+                Assert.That(window.FindResource(typeof(CustomDialogControl)), Is.InstanceOf<ControlTheme>());
+                Assert.That(window.FindResource("STRING_PAGINATION_JUMP_TO"), Is.EqualTo("跳至"));
                 Assert.That(window.IsMinimizeButtonVisible && window.IsRestoreButtonVisible && window.IsCloseButtonVisible, Is.True);
                 var titleBar = window.GetVisualDescendants().OfType<TitleBar>().Single();
                 Assert.That(WindowDecorationProperties.GetElementRole(titleBar), Is.EqualTo(WindowDecorationsElementRole.TitleBar));

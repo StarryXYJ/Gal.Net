@@ -15,7 +15,7 @@
 
     <Application.Styles>
         <semi:SemiTheme />
-        <semi:UrsaSemiTheme />
+        <StyleInclude Source="/Styles/UrsaPlayerTheme.axaml" />
         <Style Selector=":is(Window)">
             <Setter Property="FontFamily" Value="{x:Static typography:GameTypography.UiFontFamily}" />
         </Style>

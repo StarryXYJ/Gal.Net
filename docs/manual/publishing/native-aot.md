@@ -2,13 +2,13 @@
 
 ## AOT 当前状态
 
-Editor 仅发布 R2R。桌面 Sample NativeAOT 尚未通过严格链接和运行验收；`-SampleMode Aot/Both` 会明确失败，不回退为 R2R。可复现试编译：
+Editor 仅发布 R2R。CrossPlatform Player 已在 Windows x64 的一次试编译中通过将最终 ILLink/ILC 警告视为错误的 NativeAOT 链接，并完成基础档 VLC 测试内容的窗口启动和日志初探；该试编译包含工作区中其他尚未提交的 AOT 准备改动，完整功能与正式发行流程尚未验收。`-SampleMode Aot/Both` 仍会明确失败，不回退为 R2R。可复现试编译：
 
 ```powershell
 # 旧 Sample 的专属 AOT 探针已退役；当前 CrossPlatform 尚未完成桌面 NativeAOT 验收。
 ```
 
-该诊断构建隔离 RID/AOT 恢复图，不改日常锁文件，最终 ILC/ILLink 警告按错误处理。目前已发现 JSON、反射绑定、主题资源、DI 与第三方裁剪问题。Headless 的 AOT 自检仍见 [NativeAOT 手册](native-aot.md)，不能据此宣称桌面玩家已支持。
+该诊断构建最终 ILLink/ILC 警告按错误处理。Player 使用仅排除未使用的 EnumSelector、Ursa NumericUpDown 和 RangeSlider 模板的 Ursa 主题索引；调整 Ursa 版本时需检查主题资源及 AOT 链接。Headless 的 AOT 自检仍见下文，不能据此宣称完整桌面玩家已支持。
 
 NativeAOT 是可执行宿主的发布选项，不需要独立 AOT 项目。当前复用 `GalNet.Sample.Headless` 验证引擎后端；普通构建仍使用 JIT。SDK 在 NativeAOT 发布时默认关闭反射 JSON。
 
