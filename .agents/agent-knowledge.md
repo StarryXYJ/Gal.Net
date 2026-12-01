@@ -1,4 +1,6 @@
 # GalNet Agent Knowledge
+- [音乐鉴赏依赖 LibVLC](lessons/L-20261201-02-gallery-audio-uses-libvlc.md)：剧情音频走 miniaudio，但 Gallery 的音乐播放/时长探测走 LibVLC；H.264/AAC-only 实验导致 MP3 鉴赏失败，完整库对照通过。
+- [VLC 3.0 的 MinGW 同步链接](lessons/L-20261201-01-mingw-waitonaddress-link.md)：Ubuntu 26.04 交叉工具链需为实验构建显式链接 synchronization；仅验证越过链接，完整运行待验。
 - [嵌套 Expander 的路由事件](lessons/L-20261103-08-nested-expander-routed-events.md)：子项 Expanded/Collapsed 会冒泡；普通嵌套列表绑定 IsExpanded，父级不能据此无条件重建子树。音频明暗主题展开回归已验证。
 - [列表 Enter 的 tunnel 路由](lessons/L-20261103-07-list-enter-tunnel-routing.md)：ListBox 可能先处理 Enter；导航需在 tunnel 阶段处理并排除行内按钮，验证实际点击/按键而非只调命令。
 - [标题按钮本地值压过交互状态](lessons/L-20261103-06-caption-local-value-priority.md)：Semi CaptionButton 常态已透明；全局普通按钮样式会覆盖它，标记标题按钮以排除该样式；不要设置本地背景或提高普通按钮样式优先级。
