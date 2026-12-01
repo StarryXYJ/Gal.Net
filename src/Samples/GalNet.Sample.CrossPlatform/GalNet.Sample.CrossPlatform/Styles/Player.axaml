@@ -7,6 +7,7 @@
         xmlns:settings="using:GalNet.Avalonia.GameView.Settings"
         xmlns:text="using:GalNet.Avalonia.GameView.MarkupExtensions"
         xmlns:layout="using:GalNet.Sample.CrossPlatform.Views"
+        xmlns:samplevm="using:GalNet.Sample.CrossPlatform.ViewModels"
         xmlns:vm="using:GalNet.Avalonia.GameView.ViewModels">
   <!-- Gamepad treats a save card as one action. Renaming retains native keyboard/pointer input. -->
   <Style Selector=".galnet-player controls|SaveSlotCard /template/ TextBox#PART_Name">
@@ -69,7 +70,7 @@
           <Grid>
             <Button Name="GalleryActivate" Margin="0" Padding="0" BorderThickness="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" ClipToBounds="True"
-                    IsEnabled="{Binding IsUnlocked}" Command="{ReflectionBinding $parent[ItemsControl].DataContext.OpenItemCommand}"
+                    IsEnabled="{Binding IsUnlocked}" Command="{CompiledBinding $parent[ItemsControl].((samplevm:GalleryGridPageViewModel)DataContext).OpenItemCommand}"
                     CommandParameter="{Binding}" ToolTip.Tip="{Binding NameTooltip}">
               <Button.Template><ControlTemplate><Border Background="Transparent" /></ControlTemplate></Button.Template>
             </Button>

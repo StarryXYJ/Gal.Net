@@ -75,7 +75,7 @@ public class GamePage : TemplatedControl
         BindContent(Dialogue, DialoguePresenter.CanReplayVoiceProperty, page => page.Presentation!.CanReplayDialogue);
         BindContent(Dialogue, DialoguePresenter.ReplayVoiceCommandProperty, page => page.Presentation!.ReplayDialogueCommand);
         BindContent(Dialogue, DialoguePresenter.ReplayIconProperty, page => page.Presentation!.ReplayIcon);
-        if (MarkupExtensions.PlayerTextExtension.CreateBinding("History.ReplayVoice", "Replay voice") is ReflectionBinding replayLabel)
+        if (MarkupExtensions.PlayerTextExtension.CreateBinding("History.ReplayVoice", "Replay voice") is CompiledBinding replayLabel)
             Dialogue.Bind(DialoguePresenter.ReplayLabelProperty, replayLabel);
         BindContent(Nvl, IsVisibleProperty, page => page.Presentation!.IsNvlOverlayVisible);
         BindContent(Choice, IsVisibleProperty, page => page.Presentation!.IsChoiceOverlayVisible);

@@ -43,5 +43,5 @@ public sealed class ScreenshotDialogViewModel : IDialogContext
 
     public void Cancel() => RequestClose?.Invoke(this, false);
     public void Close() => Cancel();
-    internal static string Text(string key, string fallback) => PlayerTextExtension.Resolve?.Invoke(key)?.ToString() ?? fallback;
+    internal static string Text(string key, string fallback) => PlayerTextExtension.Source?.GetText(key) ?? fallback;
 }

@@ -20,8 +20,8 @@ public sealed class AvaloniaPlayerHost : IAsyncDisposable
     private Task<bool>? _initialization;
     private Task? _disposal;
     private IPlayerApplication? _application;
-    private Func<string, object>? _previousResolver;
-    private Func<string, object>? _resolver;
+    private GalNet.Avalonia.GameView.MarkupExtensions.PlayerTextSource? _previousResolver;
+    private GalNet.Avalonia.GameView.MarkupExtensions.PlayerTextSource? _resolver;
 
     private AvaloniaPlayerHost(AvaloniaGameHostOptions options, Action<IServiceCollection> configure)
     {
@@ -52,9 +52,9 @@ public sealed class AvaloniaPlayerHost : IAsyncDisposable
             result.Settings = result.Services.GetRequiredService<IAvaloniaPlayerSettings>();
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background, cancellationToken);
             var localization = result.Services.GetRequiredService<IPlayerLocalization>();
-            result._previousResolver = GalNet.Avalonia.GameView.MarkupExtensions.PlayerTextExtension.Resolve;
-            result._resolver = localization.GetString;
-            GalNet.Avalonia.GameView.MarkupExtensions.PlayerTextExtension.Resolve = result._resolver;
+            result._previousResolver = GalNet.Avalonia.GameView.MarkupExtensions.PlayerTextExtension.Source;
+            result._resolver = GalNet.Avalonia.GameView.MarkupExtensions.PlayerTextSource.Create(localization.GetString, text => text.Value, text => text.Value);
+            GalNet.Avalonia.GameView.MarkupExtensions.PlayerTextExtension.Source = result._resolver;
             result.Session = result.Services.GetRequiredService<AvaloniaGameSession>();
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background, cancellationToken);
             result._application = result.Services.GetRequiredService<IPlayerApplication>();
@@ -159,7 +159,7 @@ public sealed class AvaloniaPlayerHost : IAsyncDisposable
 
     private void RestoreResolver()
     {
-        if (_resolver is not null && GalNet.Avalonia.GameView.MarkupExtensions.PlayerTextExtension.Resolve == _resolver)
-            GalNet.Avalonia.GameView.MarkupExtensions.PlayerTextExtension.Resolve = _previousResolver;
+        if (_resolver is not null && GalNet.Avalonia.GameView.MarkupExtensions.PlayerTextExtension.Source == _resolver)
+            GalNet.Avalonia.GameView.MarkupExtensions.PlayerTextExtension.Source = _previousResolver;
     }
 }

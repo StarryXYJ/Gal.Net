@@ -54,7 +54,7 @@ public sealed class GameSaveSlotRowViewModel : ObservableObject, IDisposable
             catch (Exception exception)
             {
                 Log.Error(exception, "Failed to rename save slot {SlotIndex}", SlotIndex);
-                RenameError = PlayerTextExtension.Resolve?.Invoke("SaveSlots.RenameFailed")?.ToString() ?? "Could not save the name. Try again.";
+                RenameError = PlayerTextExtension.Source?.GetText("SaveSlots.RenameFailed") ?? "Could not save the name. Try again.";
             }
         }, _ => _canRename);
         RenameCommand.PropertyChanged += OnRenameStateChanged;

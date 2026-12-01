@@ -17,14 +17,43 @@ namespace GalNet.IntegrationTests;
 [NonParallelizable]
 public sealed class SampleLocalizationTests
 {
+    private sealed class CustomText : System.ComponentModel.INotifyPropertyChanged
+    {
+        private string _value = "First";
+        public string Value
+        {
+            get => _value;
+            set { _value = value; PropertyChanged?.Invoke(this, new(nameof(Value))); }
+        }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    }
+
+    [Test]
+    public void GenericTextSourceReadsAndTracksCustomValues()
+    {
+        var previous = PlayerTextExtension.Source;
+        var custom = new CustomText();
+        try
+        {
+            PlayerTextExtension.Source = PlayerTextSource.Create(_ => custom, text => text.Value, text => text.Value);
+            var label = new PlayerTextBlock { Key = "custom" };
+            Assert.That(label.Text, Is.EqualTo("First"));
+            Assert.That(PlayerTextExtension.Source.GetText("custom"), Is.EqualTo("First"));
+            custom.Value = "Second";
+            Assert.That(label.Text, Is.EqualTo("Second"));
+            Assert.That(PlayerTextExtension.Source.GetText("custom"), Is.EqualTo("Second"));
+        }
+        finally { PlayerTextExtension.Source = previous; }
+    }
+
     [Test]
     public void SaveHeadingsAndScreenshotOptionFollowLanguageAndModeChanges()
     {
         using var localization = CreateLocalization();
-        var previous = PlayerTextExtension.Resolve;
+        var previous = PlayerTextExtension.Source;
         try
         {
-            PlayerTextExtension.Resolve = localization.GetString;
+            PlayerTextExtension.Source = PlayerTextSource.Create(localization.GetString, text => text.Value, text => text.Value);
             Assert.That(localization.GetString("App.MadeWith").Value, Is.EqualTo("made with"));
             Assert.That(localization.GetString("App.Title").Value, Is.EqualTo("GalNet CrossPlatform Sample Player"));
             var heading = new PlayerTextBlock { Key = "SaveSlots.SaveTitle", Fallback = "Save game" };
@@ -44,43 +73,43 @@ public sealed class SampleLocalizationTests
             Assert.That(heading.Text, Is.EqualTo("Load game"));
             Assert.That(localization.GetString("Screenshot.IncludeUi").Value, Is.EqualTo("Include dialogue and controls"));
         }
-        finally { PlayerTextExtension.Resolve = previous; }
+        finally { PlayerTextExtension.Source = previous; }
     }
 
     [Test]
     public void SharedLocalizeBindingRefreshesAndPreservesFormatting()
     {
         using var localization = CreateLocalization();
-        var previous = PlayerTextExtension.Resolve;
+        var previous = PlayerTextExtension.Source;
         try
         {
-            PlayerTextExtension.Resolve = localization.GetString;
+            PlayerTextExtension.Source = PlayerTextSource.Create(localization.GetString, text => text.Value, text => text.Value);
             var extension = new LocalizeExtension("Settings.Title") { StringFormat = "[{0}]" };
             var text = new TextBlock();
-            using var binding = text.Bind(TextBlock.TextProperty, (ReflectionBinding)extension.ProvideValue(null!));
+            using var binding = text.Bind(TextBlock.TextProperty, (CompiledBinding)extension.ProvideValue(null!));
             Assert.That(text.Text, Is.EqualTo("[Settings]"));
             localization.CultureService.SetCulture("zh-CN");
             Assert.That(text.Text, Is.EqualTo("[设置]"));
             localization.CultureService.SetCulture("en-US");
             Assert.That(text.Text, Is.EqualTo("[Settings]"));
 
-            PlayerTextExtension.Resolve = null;
+            PlayerTextExtension.Source = null;
             Assert.That(extension.ProvideValue(null!), Is.EqualTo("Settings.Title"));
             Assert.That(new LocalizeExtension().ProvideValue(null!), Is.EqualTo(string.Empty));
             Assert.That(new PlayerTextExtension("Settings.Title", "Settings fallback").ProvideValue(null!),
                 Is.EqualTo("Settings fallback"));
         }
-        finally { PlayerTextExtension.Resolve = previous; }
+        finally { PlayerTextExtension.Source = previous; }
     }
 
     [Test]
     public void DynamicSettingKeysResolveAndRefreshWhenLanguageOrReasonChanges()
     {
         using var localization = CreateLocalization();
-        var previous = PlayerTextExtension.Resolve;
+        var previous = PlayerTextExtension.Source;
         try
         {
-            PlayerTextExtension.Resolve = localization.GetString;
+            PlayerTextExtension.Source = PlayerTextSource.Create(localization.GetString, text => text.Value, text => text.Value);
             var text = new PlayerTextBlock { Key = "Settings.SaveFailed" };
             Assert.That(text.Text, Does.Contain("could not be saved"));
             localization.ApplyCulture("zh-CN");
@@ -91,7 +120,7 @@ public sealed class SampleLocalizationTests
             Assert.That(text.IsVisible, Is.False);
             Assert.That(text.Text, Is.Null);
         }
-        finally { PlayerTextExtension.Resolve = previous; }
+        finally { PlayerTextExtension.Source = previous; }
     }
 
     [TestCase(-1)]

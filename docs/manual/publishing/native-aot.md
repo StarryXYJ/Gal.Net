@@ -66,6 +66,8 @@ resources.Add<ProjectMeta>("project.data", ProjectJsonContext.Default, ".custom"
 
 ## 验收边界
 
+共享玩家本地化通过 `PlayerTextSource.Create(resolve, value, read)` 注册类型化来源：`resolve` 按 key 返回可通知属性变化的对象，`value` 是用于编译绑定的属性表达式，`read` 同步读取同一属性。宿主设置 `PlayerTextExtension.Source` 并在释放时恢复前一个来源；旧 `PlayerTextExtension.Resolve` 已移除，使用该入口的自定义宿主需要迁移。默认宿主仍使用 DynamicLocalization，GameView 不引用该库。类型化绑定本身不代表完整桌面 NativeAOT 已通过。
+
 Sample 共享 UI 已完成一轮 AOT 准备：输入配置使用源生成 JSON 元数据，数值约束和共享表单 JSON 操作使用显式元数据，GamePage 内容绑定使用类型化 CompiledBinding；内置视觉效果按项目 shader 资源显式创建，不扫描程序集发现工厂。输入配置采用当前 wire 格式。这些改进不等于桌面或 iOS Sample 已支持 NativeAOT，也尚无量化性能或包体收益数据。
 
 可独立验证这部分在 JSON 反射关闭时的行为：

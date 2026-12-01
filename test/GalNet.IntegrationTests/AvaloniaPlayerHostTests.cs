@@ -235,7 +235,7 @@ public sealed class AvaloniaPlayerHostTests
     [Test]
     public Task IndependentHostCanInitializeAndReopenWithItsOwnConfiguration() => Ui(async () =>
     {
-        var previous = PlayerTextExtension.Resolve;
+        var previous = PlayerTextExtension.Source;
         var profile = Path.Combine(_root, "profile");
         foreach (var label in new[] { "First", "Second" })
         {
@@ -266,29 +266,29 @@ public sealed class AvaloniaPlayerHostTests
                 window.Close();
                 await host.DisposeAsync();
             }
-            Assert.That(PlayerTextExtension.Resolve, Is.SameAs(previous));
+            Assert.That(PlayerTextExtension.Source, Is.SameAs(previous));
         }
     });
 
     [Test]
     public Task ReleasingTheHostRestoresAnExistingLocalizationResolver() => Ui(async () =>
     {
-        var original = PlayerTextExtension.Resolve;
-        Func<string, object> existing = key => "Existing:" + key;
-        PlayerTextExtension.Resolve = existing;
+        var original = PlayerTextExtension.Source;
+        var existing = PlayerTextSource.Create<string>(key => "Existing:" + key, text => text, text => text);
+        PlayerTextExtension.Source = existing;
         try
         {
             await using (var host = await AvaloniaPlayerHost.CreateAsync(Options(), services => Configure(services, "Owned")))
-                Assert.That(PlayerTextExtension.Resolve, Is.Not.SameAs(existing));
-            Assert.That(PlayerTextExtension.Resolve, Is.SameAs(existing));
+                Assert.That(PlayerTextExtension.Source, Is.Not.SameAs(existing));
+            Assert.That(PlayerTextExtension.Source, Is.SameAs(existing));
         }
-        finally { PlayerTextExtension.Resolve = original; }
+        finally { PlayerTextExtension.Source = original; }
     });
 
     [Test]
     public Task InvalidContentShowsTheStartupFailureAndDisposesNormally() => Ui(async () =>
     {
-        var previous = PlayerTextExtension.Resolve;
+        var previous = PlayerTextExtension.Source;
         var host = await AvaloniaPlayerHost.CreateAsync(Options(), services => Configure(services, "Failure"));
         try
         {
@@ -299,13 +299,13 @@ public sealed class AvaloniaPlayerHostTests
             Assert.That(host.View.FindControl<GalNet.Game.Controls.GameCanvasHost>("GameCanvas")!.IsVisible, Is.False);
         }
         finally { await host.DisposeAsync(); }
-        Assert.That(PlayerTextExtension.Resolve, Is.SameAs(previous));
+        Assert.That(PlayerTextExtension.Source, Is.SameAs(previous));
     });
 
     [Test]
     public Task DisposalCancelsLanguageSelectionAndPreservesThePreviousResolver() => Ui(async () =>
     {
-        var previous = PlayerTextExtension.Resolve;
+        var previous = PlayerTextExtension.Source;
         var host = await AvaloniaPlayerHost.CreateAsync(Options(), services => Configure(services, "Cancel"));
         try
         {
@@ -319,7 +319,7 @@ public sealed class AvaloniaPlayerHostTests
             await disposal.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.CatchAsync<OperationCanceledException>(async () => await startup);
             Assert.That(host.DisposeAsync().AsTask(), Is.SameAs(disposal));
-            Assert.That(PlayerTextExtension.Resolve, Is.SameAs(previous));
+            Assert.That(PlayerTextExtension.Source, Is.SameAs(previous));
             Assert.Throws<ObjectDisposedException>(() => host.InitializeAsync(null, null));
         }
         finally { await host.DisposeAsync(); }
@@ -328,7 +328,7 @@ public sealed class AvaloniaPlayerHostTests
     [Test]
     public Task FailedCompositionReleasesAsyncServices() => Ui(async () =>
     {
-        var previous = PlayerTextExtension.Resolve;
+        var previous = PlayerTextExtension.Source;
         var owned = new OwnedService();
         InvalidOperationException? failure = null;
         try
@@ -347,7 +347,7 @@ public sealed class AvaloniaPlayerHostTests
         catch (InvalidOperationException error) { failure = error; }
         Assert.That(failure, Is.Not.Null);
         Assert.That(owned.Disposals, Is.EqualTo(1));
-        Assert.That(PlayerTextExtension.Resolve, Is.SameAs(previous));
+        Assert.That(PlayerTextExtension.Source, Is.SameAs(previous));
     });
 
     [TestCase("../escape.png", typeof(InvalidDataException))]

@@ -22,7 +22,7 @@ public partial class PlayerView : GalNet.Avalonia.GameHost.Views.PlayerSurface
         canvas.GameContent = null;
         _responsiveShell = shell;
         PageDesign.Children.Add(shell);
-        _shellVisibility = shell.Bind(IsVisibleProperty, new Binding(nameof(IsVisible)) { Source = canvas });
+        _shellVisibility = shell.Bind(IsVisibleProperty, CompiledBinding.Create((GameCanvasHost host) => host.IsVisible, source: canvas));
     }
 
     public void DetachResponsiveShell()

@@ -82,7 +82,6 @@ public sealed class CrossPlatformWindowChromeTests
                     GalNet.Sample.CrossPlatform.SampleCustomization.ConfigureServices(services);
                     services.AddGameDebugTools(new() { RestartAsync = _ => Task.CompletedTask }, new());
                 });
-            PlayerTextExtension.Resolve = host.Services.GetRequiredService<IPlayerLocalization>().GetString;
             var semi = new Semi.Avalonia.SemiTheme();
             var ursa = new Ursa.Themes.Semi.UrsaSemiTheme();
             Application.Current!.Styles.Add(semi);

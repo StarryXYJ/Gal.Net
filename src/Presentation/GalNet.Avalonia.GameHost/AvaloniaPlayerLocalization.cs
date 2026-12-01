@@ -80,8 +80,8 @@ public sealed class AvaloniaPlayerLocalization(CultureService cultureService,
         _gameProvider = null;
         foreach (var text in _strings.Values) text.Dispose();
         _strings.Clear();
-        if (GalNet.Avalonia.GameView.MarkupExtensions.PlayerTextExtension.Resolve?.Target == this)
-            GalNet.Avalonia.GameView.MarkupExtensions.PlayerTextExtension.Resolve = null;
+        if (GalNet.Avalonia.GameView.MarkupExtensions.PlayerTextExtension.Source?.Owner == this)
+            GalNet.Avalonia.GameView.MarkupExtensions.PlayerTextExtension.Source = null;
     }
 
     private sealed class TextProvider(GameTextResolver resolver, string name = "GalNet.Game") : ILocalizationProvider
