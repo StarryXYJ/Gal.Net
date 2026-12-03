@@ -53,6 +53,32 @@ public sealed class BuildComposeModesTests
         }
     }
 
+    [Test]
+    public async Task TemplateDirectorySelectsTargetProjectAndRejectsOutputInsideTemplate()
+    {
+        var repo = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (!File.Exists(Path.Combine(repo.FullName, "GalNet.slnx"))) repo = repo.Parent!;
+        var root = Path.Combine(repo.FullName, "output", "build-compose-mode-tests", Guid.NewGuid().ToString("N"));
+        var template = Path.Combine(root, "template");
+        var project = Path.Combine(template, "desktop", "Player.csproj");
+        Directory.CreateDirectory(Path.GetDirectoryName(project)!);
+        try
+        {
+            File.WriteAllText(project, "<Project />");
+            File.WriteAllText(Path.Combine(template, "app-projects.json"), "{\"schemaVersion\":1,\"projects\":{\"win-x64\":\"desktop/Player.csproj\"}}");
+            var content = Path.Combine(root, "game.galpak");
+            File.WriteAllText(content, "fixture");
+            var runner = new Runner();
+            var request = new BuildComposeRequest(template, content, Path.Combine(root, "game.zip"), "win-x64", "Player.exe", "1.0.0");
+            var result = await new BuildComposeService(runner).BuildAsync(request);
+            Assert.That(result.Success, Is.False);
+            Assert.That(runner.Calls[1], Does.Contain(project));
+            Assert.That(runner.Calls[2], Does.Contain(project));
+            Assert.ThrowsAsync<InvalidDataException>(() => new BuildComposeService(new Runner()).BuildAsync(request with { Output = Path.Combine(template, "game.zip") }));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
     [TestCase("IL", "false", "false", "false")]
     [TestCase("R2R", "false", "true", "false")]
     [TestCase("AOT", "true", "false", "true")]

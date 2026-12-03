@@ -118,7 +118,7 @@ public sealed class ToolOperationCatalog
                  new("--content", "string", "Complete galpak or exported content directory.", true),
                  new("--output", "string", "New game .zip (Windows) or .tar.gz (Linux) path outside the inputs.", true)], readOnly: false, requiresProject: false),
             Route("distribution.build-compose", "build-compose", "Publishes an explicit application project with the SDK, verifies contracts and builds a Windows/Linux game archive.",
-                [new CliParameter("--app-project", "string", "Application csproj (not an authoring project).", true),
+                [new CliParameter("--app-project", "string", "Application csproj or mapped application template directory (not an authoring project).", true),
                  new("--content", "string", "Complete galpak or content directory exported against matching target contracts.", true),
                  new("--runtime-id", "string", "Target RID.", true, Enum: ["win-x64", "linux-x64"]),
                  new("--entry-point", "string", "Published native apphost filename.", true),

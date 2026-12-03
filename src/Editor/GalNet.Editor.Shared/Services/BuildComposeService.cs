@@ -30,12 +30,15 @@ public sealed class BuildComposeService(IBuildComposeProcessRunner? runner = nul
     public async Task<ToolResult> BuildAsync(BuildComposeRequest request, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var project = Path.GetFullPath(request.AppProject);
+        var applicationInput = Path.GetFullPath(request.AppProject);
         var content = Path.GetFullPath(request.Content);
         var target = Path.GetFullPath(request.Output);
-        if (!project.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || !File.Exists(project))
-            throw new ArgumentException("Select an existing application .csproj.");
         if (request.RuntimeIdentifier is not ("win-x64" or "linux-x64")) throw new ArgumentException("Only win-x64/linux-x64 builds are supported.");
+        var project = Directory.Exists(applicationInput)
+            ? ApplicationTemplateProjects.Resolve(applicationInput, request.RuntimeIdentifier)
+            : applicationInput;
+        if (!project.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || !File.Exists(project))
+            throw new ArgumentException("Select an existing application .csproj or a mapped template directory.");
         var linux = request.RuntimeIdentifier == "linux-x64";
         if (!target.EndsWith(linux ? ".tar.gz" : ".zip", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Output extension must match the target RID.");
         foreach (var value in new[] { request.Configuration, request.Version, request.SdkVersion, request.PublishProfile })
@@ -51,7 +54,7 @@ public sealed class BuildComposeService(IBuildComposeProcessRunner? runner = nul
         if (!linux && request.MediaDirectory is not null) throw new ArgumentException("Media directory is Linux-only.");
         if (request.PublishProfile is { } profile && !File.Exists(Path.Combine(Path.GetDirectoryName(project)!, "Properties/PublishProfiles", profile + ".pubxml")))
             throw new ArgumentException("The selected publish profile does not exist in the application project.");
-        foreach (var input in new[] { project, content, request.MediaDirectory, request.MiniaudioNativePath })
+        foreach (var input in new[] { applicationInput, project, content, request.MediaDirectory, request.MiniaudioNativePath })
         {
             if (input is null) continue;
             var path = Path.GetFullPath(input);

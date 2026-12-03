@@ -55,6 +55,8 @@ Linux 本地候选归档见[引擎发布](engine-release.md)；macOS `compose` �
 
 也可直接运行 `GalNet.Editor.Headless[.exe] build-compose ...` 或 `Tools/build-compose.sh`。只接受 win-x64/linux-x64；配置默认 Release，flavor 默认 Player，可传 `--sample-flavor Developer`。`--publish-profile` 是应用项目中已存在的 profile 名称，不接受路径。`--compilation` 可选 `IL`、`R2R`、`AOT`，默认 `IL`；AOT 隐含裁剪，最终链接警告视为错误，并使用临时还原图而不改日常锁文件。Player 和 Developer 均支持启动参数；仅 Developer 启用调试工具。
 
+`--app-project` 也可指向包含 `app-projects.json` 的应用模板目录；工具按 `--runtime-id` 查找明确声明的 `.csproj`，映射缺失或无效时失败。仍需提供已导出的内容以及入口、版本等参数，这不是从游戏项目一键导出的入口。输出须位于模板目录之外。
+
 `--msbuild-properties` 接受 JSON 对象，附加字符串、数字或布尔 MSBuild 属性；例如 `--msbuild-properties '{"ContinuousIntegrationBuild":true}'`。附加属性可覆盖一般默认值；构建模式、目标 RID、版本、配置、profile、调试 flavor 和严格 AOT 链接由对应 CLI 选项或既定要求控制，不能通过附加属性覆盖。按目标平台准备 AOT 原生工具链；不要从 Windows x64 的验证推断 Linux AOT 已验收。
 
 应用发布输出必须包含显式 `--entry-point` 文件及 Core/Builtins/Project.Contracts 三份契约。IL/R2R 发布还需要自包含运行时；AOT 不依赖 CoreCLR，GalNet Player 的发布目标从原生编译器实际使用的 IL 输入中捕获三份契约并验证构建期间未变化，放入 `lib/contracts` 供合包核对。封装统一使用 `lib/docs/pak`；Windows 入口为 `lib/<apphost.exe>`，Linux 根目录的 sh 入口设置自己的 loader 路径并调用 `lib/<apphost>`。应用需按 application-layout.json 定位内容和可写用户目录，不能硬编码工作目录。不同布局的定制宿主需自行适配后使用预编译 compose，不猜测任意 csproj 的入口。
