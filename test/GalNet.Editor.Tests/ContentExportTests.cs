@@ -33,6 +33,66 @@ public sealed partial class ProjectWorkspaceLifecycleTests
         }
     }
 
+    private sealed class BlockingApplicationExportRunner : IBuildComposeProcessRunner
+    {
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<BuildProcessResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments,
+            string stdoutLog, string stderrLog, CancellationToken cancellationToken)
+        {
+            if (arguments[0] == "--version") return new(0, "10.0.401", "");
+            if (arguments[0] == "publish")
+            {
+                Entered.SetResult();
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+            return new(0, "", "");
+        }
+    }
+
+    [Test]
+    public async Task ApplicationBuildAllowsProjectCloseAndCleansUpAfterCancellation()
+    {
+        var ui = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EditorFormTestApplication).Assembly);
+        await ui.Dispatch<bool>(async () =>
+        {
+            PrepareGroupTheme();
+            using var services = Services();
+            var projects = services.GetRequiredService<IProjectService>();
+            await projects.CreateAsync(Path.Combine(_root, "Source"), "Content", new(),
+                Path.Combine(AppContext.BaseDirectory, "DefaultContracts"));
+            var template = Path.Combine(_root, "template");
+            Directory.CreateDirectory(Path.Combine(template, "Properties", "PublishProfiles"));
+            File.WriteAllText(Path.Combine(template, "Player.csproj"), "<Project />");
+            File.WriteAllText(Path.Combine(template, "Properties", "PublishProfiles", "Desktop.pubxml"), "<Project />");
+            File.WriteAllText(Path.Combine(template, "app-projects.json"), "{\"schemaVersion\":1,\"projects\":{\"win-x64\":\"Player.csproj\"}}");
+            var runner = new BlockingApplicationExportRunner();
+            var exporter = new GameExportService(projects, services.GetRequiredService<IResourceTypeCatalog>(),
+                services.GetRequiredService<IGalleryTypeCatalog>(), runner);
+            var vm = new ExportPanelViewModel(projects, services.GetRequiredService<IFileDialogService>(), exporter,
+                services.GetRequiredService<IEditorLocalizationService>());
+            vm.OutputDirectory = Path.Combine(_root, "export");
+            vm.SelectedMode = vm.Modes.Single(option => option.Key == "application");
+            vm.ApplicationDirectory = template;
+            var expectedOutput = vm.PackagePath;
+            using var cancellation = new CancellationTokenSource();
+            var operation = vm.ExportAsync(cancellation.Token);
+            try
+            {
+                await runner.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
+                await projects.CloseAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                cancellation.Cancel();
+                var result = await operation.WaitAsync(TimeSpan.FromSeconds(10));
+                Assert.That(result.Success, Is.False);
+                Assert.That(File.Exists(expectedOutput), Is.False);
+                Assert.That(Directory.GetDirectories(vm.OutputDirectory, ".game-content-*"), Is.Empty);
+                Assert.That(Directory.GetDirectories(vm.OutputDirectory, ".build-compose-*"), Is.Empty);
+            }
+            finally { cancellation.Cancel(); if (projects.Current is not null) await projects.CloseAsync(); }
+            return true;
+        }, CancellationToken.None);
+    }
+
     [Test]
     public async Task ApplicationExportPanelComposesSavedProjectWithPublishedApplication()
     {
