@@ -55,6 +55,39 @@ public sealed partial class ProjectWorkspaceLifecycleTests
         }, CancellationToken.None);
     }
 
+    [Test]
+    public async Task ApplicationExportReleasesCaptureAndRemovesContentAfterBuildFailure()
+    {
+        var ui = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EditorFormTestApplication).Assembly);
+        await ui.Dispatch<bool>(async () =>
+        {
+            PrepareGroupTheme();
+            using var services = Services();
+            var projects = services.GetRequiredService<IProjectService>();
+            var project = await projects.CreateAsync(Path.Combine(_root, "Source"), "Content", new(),
+                Path.Combine(AppContext.BaseDirectory, "DefaultContracts"));
+            var vm = project.Services.GetRequiredService<ExportPanelViewModel>();
+            var template = Path.Combine(_root, "template");
+            Directory.CreateDirectory(template);
+            File.WriteAllText(Path.Combine(template, "Player.csproj"), "<Project />");
+            File.WriteAllText(Path.Combine(template, "app-projects.json"), "{\"schemaVersion\":1,\"projects\":{\"win-x64\":\"Player.csproj\"}}");
+            vm.OutputDirectory = Path.Combine(_root, "exports");
+            vm.SelectedMode = vm.Modes.Single(option => option.Key == "application");
+            vm.ApplicationDirectory = template;
+            try
+            {
+                var failed = await vm.ExportAsync(CancellationToken.None);
+                Assert.That(failed.Success, Is.False);
+                Assert.That(Directory.GetDirectories(vm.OutputDirectory, ".game-content-*") , Is.Empty);
+                vm.SelectedMode = vm.Modes.Single(option => option.Key == "directory");
+                var content = await vm.ExportAsync(CancellationToken.None);
+                Assert.That(content.Success, Is.True, content.Error);
+            }
+            finally { await projects.CloseAsync(); }
+            return true;
+        }, CancellationToken.None);
+    }
+
     [TestCase("package")]
     [TestCase("directory")]
     public async Task ContentExportMountedPanelOffersOnlyContentAndExportsOutsideRepository(string mode)
