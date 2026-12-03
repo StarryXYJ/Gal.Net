@@ -61,6 +61,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/ci/test-application-publish.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/ci/test-restore-policy.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run backend regressions and Headless acceptance
         shell: pwsh
         run: |

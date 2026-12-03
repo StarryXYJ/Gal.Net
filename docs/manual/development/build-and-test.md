@@ -8,6 +8,10 @@ pwsh -NoProfile -File scripts/ci/Invoke-CI.ps1
 
 入口先检查 SDK、发布保护与发布发现/过滤器，再执行 locked restore、Release 构建和桌面测试计划。普通 Windows CI 从 `GalNet.slnx` 自动生成 `.slnf`，保留测试和 fixture，排除 `GalNet.Sample.CrossPlatform/` 平台工程，避免要求 Android/iOS/Browser 工作负载；这不表示平台工程仍是空模板。restore/build/test 使用同一 Configuration；构建完成后才串行启动 no-build 测试，收集全部项目的失败，最后返回非零。真实设备的 Explicit 测试不属于普通 CI。默认 `All` 和 `BuildTest` 均不运行格式检查，格式是显式本地操作。
 
+仓库普通 restore 默认使用锁定模式：已有锁文件与所选依赖图不一致时失败，不自动改写。新项目没有锁文件时，首次 restore 仍会生成一份。确需更新依赖时，针对正确的项目、配置、profile 和目标 RID 显式执行 `dotnet restore <项目> --force-evaluate -p:RestoreLockedMode=false`，检查所有锁文件差异后再提交；正常构建不应关闭锁定来掩盖错误。Benchmark 和 NativeAOT 保留各自已有的临时锁图规则。
+
+Desktop profile 按目标和构建宿主分别使用 `obj/publish/Desktop/<目标>/<windows|linux|macos>/` 与 `bin/publish/Desktop/<目标>/<windows|linux|macos>/`，但同一目标和模式仍使用同一份受版本控制的锁文件。旧输出不会自动迁移或清理。Windows 与 WSL 不再共用这部分中间缓存；同一宿主对同一目标并发构建仍须协调。执行 `python scripts/ci/test-restore-policy.py` 可验证锁定和显式更新行为。
+
 可以单独运行：
 
 ```powershell

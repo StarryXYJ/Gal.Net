@@ -9,7 +9,7 @@
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
         <DefaultContractsOutputRoot Condition="'$(Benchmark)' == 'true'">benchmark/</DefaultContractsOutputRoot>
         <DefaultContractsOutputRoot Condition="'$(PublishProfile)' == 'WindowsReadyToRun' And '$(Benchmark)' != 'true'">publish/WindowsReadyToRun/</DefaultContractsOutputRoot>
-        <DefaultContractsOutputRoot Condition="'$(PublishProfile)' == 'Desktop' And '$(Benchmark)' != 'true'">publish/Desktop/$(RuntimeIdentifier)/</DefaultContractsOutputRoot>
+        <DefaultContractsOutputRoot Condition="'$(PublishProfile)' == 'Desktop' And '$(Benchmark)' != 'true'">publish/Desktop/$(GalNetDesktopPublishTarget)/$(GalNetBuildHost)/</DefaultContractsOutputRoot>
     </PropertyGroup>
 
     <ItemGroup>
