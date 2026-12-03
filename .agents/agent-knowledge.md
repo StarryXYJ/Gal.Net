@@ -1,4 +1,5 @@
 # GalNet Agent Knowledge
+- [Linux VLC 载荷归属](lessons/L-20261203-01-linux-vlc-media-bundle-ownership.md)：旧包混放媒体依赖，精简 VLC 本身不能自动移除旧库；隔离 VLC 载荷并在目标系统验证动态依赖，保守处理旧模板。
 - Windows x64 视频档位：项目设置显式选择 none/basic/extended/full，合包验证 PAK 中的视频轨与固定 hash 的载荷，旧项目默认 full；完整组合、动态媒体/隔行限制及许可资料见 [实现总结](../features/F-20261201-01-libvlc-profiles/summary.md)。
 - [VLC 插件许可独立核对](lessons/L-20261201-04-vlc-plugin-license-is-independent.md)：FFmpeg 禁用 GPL 不覆盖 VLC 插件；实验 mono 插件及去隔行模块引用 GPL 代码，须逐项核对闭包及静态依赖。
 - [AV1 配置与实际播放](lessons/L-20261201-03-av1-decoder-config-is-not-playback.md)：FFmpeg 4.4 列出 AV1 不代表禁用硬解时可解码；实验中音频结束但视频零帧，须逐格式验证实际画面。

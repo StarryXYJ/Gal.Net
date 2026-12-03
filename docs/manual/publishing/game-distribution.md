@@ -27,7 +27,9 @@
 
 目前精简档检查的视频像素格式为 8 位 `yuv420p`：H.264 Baseline/Constrained Baseline/Main/High、HEVC Main、VP8/VP9 profile 0、AV1 profile 0 和 MPEG-4 Simple；AAC 限 LC。音轨可省略，存在时最多两个声道。检测不到这些参数时会拒绝，而不是按扩展名推测。
 
-无视频、基础、扩展支持 `win-x64` 和 `linux-x64` 运行包；基础和扩展的内容含视频时，需在 Windows 或 Linux x64 运行带可信探测器的合包工具进行检查。Linux 载荷已在 Ubuntu 24.04/WSLg 验证原生解码、鉴赏播放和四档样例发行物的启动退出；真实图形设备和音频听感尚待验证。Linux 保留其他可能被宿主使用的媒体依赖，因此删除 VLC 后仍会留下部分原生库。基础和扩展需要包含对应版本载荷的 Sample 模板和随合包工具提供的探测器；旧运行包缺少载荷时会报错。内容目录中有资源补丁时，这三个档位会拒绝合包；之后另行安装的补丁不会被提前检查。发行物只保留选中的原生载荷及其许可资料，完整兼容和无视频不保留两套备用载荷。公开分发前应遵守所附第三方许可和源码提供要求。
+无视频、基础、扩展支持 `win-x64` 和 `linux-x64` 运行包；基础和扩展的内容含视频时，需在 Windows 或 Linux x64 运行带可信探测器的合包工具进行检查。新 Linux 模板将 VLC 与完整版本依赖放在独立目录，合包按选档替换；宿主库须放在该目录之外，不能依靠 VLC 目录中碰巧存在的库。旧模板仍保守保留混放的其他原生库。Linux 的宿主还依赖系统 glibc、libgcc、libstdc++、fontconfig、ICU、X11 图形库及图形显示栈和音频服务；精简视频使用系统 ALSA。Ubuntu 24.04/WSLg 上已验证原生解码、鉴赏播放和四档样例发行物的启动退出；最小 Ubuntu 24.04.5 环境补充上述运行库后也验证了启动退出和精简档解码。WSLg 补充 PulseAudio 客户端、ALSA 桥接及测试进程专用配置后，用户确认剧情 BGM、鉴赏音频和视频声音可听见；这些桥接配置尚未自动集成。原生桌面图形和音频设备尚待验证，自定义宿主的额外依赖须自行提供。基础和扩展需要包含对应版本载荷的 Sample 模板和随合包工具提供的探测器；旧运行包缺少载荷时会报错。内容目录中有资源补丁时，这三个档位会拒绝合包；之后另行安装的补丁不会被提前检查。发行物只保留选中的原生载荷及其许可资料，完整兼容和无视频不保留两套备用载荷。公开分发前应遵守所附第三方许可和源码提供要求。
+
+最小 Ubuntu 24.04.5 验证环境除系统自带的 glibc、libgcc、libstdc++、ICU 外，显式安装了 `libasound2t64 libfontconfig1 libx11-6 libice6 libsm6 libxext6 libxrender1 libxrandr2 libxcursor1 libxfixes3 libxi6 libxkbcommon0 libx11-xcb1 libxcb1 libgl1` 及其发行版依赖；WSLg 提供显示服务。此列表是本次验证的环境，不保证其他桌面或自定义宿主的依赖相同。.NET 可选 LTTng 跟踪未验证。
 
 ```sh
 ./Tools/compose.sh --runtime 'GalNet-Sample-linux-x64.tar.gz' --content 'MyGame.galpak' --output 'MyGame.tar.gz'

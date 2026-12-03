@@ -68,6 +68,15 @@
 
 ## P2：发行组合与宿主（in-progress）
 
+- 用户在 Ubuntu 24.04/WSLg 上对真实 GameTestCase 的 Linux 基础档确认视频画面播放正常，画面问题视为已解决。该次运行的 VLC 日志反复报告 ALSA 默认音频设备无法打开，视频音频尚不能判定为通过；控件闪烁/跳动另行排查，不能归因于 VLC 或视作视频画面验收失败。
+- 音频定位：Ubuntu 原环境缺少 `libpulse0`，WSLg 使用 PulseAudio 服务而默认 ALSA 声卡不可用。独立 Ubuntu 安装 `libpulse0` 后，实际 miniaudio 库成功创建设备并启动；用户确认听到了该库产生的三秒测试音。安装 `libasound2-plugins` 并为测试进程显式配置 ALSA PulseAudio 默认设备后，ALSA PCM 打开成功，但实际视频听感尚未确认。原 Ubuntu 中 `libpulse0` 和 `libasound2-plugins` 的安装也已完成；不能据此声称所有 Linux 音频设备或视频声音均已验证。
+- 后续用户验收：原 Ubuntu 24.04/WSLg 在安装 PulseAudio 客户端、ALSA 插件并为测试进程指定 PulseAudio 默认设备后，用户确认视频、音乐鉴赏和音频章节的剧情 BGM 都有声音。案例开场没有配置 BGM，单独的音频章节从 `audio.play` 淡入；为便于验证，仅在 `output/` 的临时副本中把入口改至音频章节，未修改案例项目。真实 Linux 桌面及其他音频环境仍待验证。
+- 相同 GameTestCase 默认 WSLg 图形路径中，用户报告对白、NVL、底部工具栏闪烁/跳动；以 `LIBGL_ALWAYS_SOFTWARE=true` 和 `GALLIUM_DRIVER=llvmpipe` 启动同一发行物并使用现有测试资料副本后，用户确认明显改善或消失。此对照提示与图形路径有关，不证明具体根因、其他 Linux GPU 或旧版本表现；不能因此默认所有 Linux 用户切换软件渲染。
+
+- 2026-12-03：新 Linux 运行包将 VLC 目录隔离并写版本标记；合包依标记替换，旧布局继续保守处理。源码发布和两条 Linux 发行打包入口均已调整。Windows 合包测试新增四档、未标记旧目录及未知标记版本覆盖；Ubuntu 24.04/Linux 打包脚本测试通过。现有模板转换成新布局、重建清单后由实际 compose 生成四档：压缩大小依次为 59,232,869 / 61,021,838 / 64,515,668 / 212,974,900 字节，解压大小为 137,605,497 / 141,888,252 / 151,154,841 / 512,910,707 字节。四档在现有 Ubuntu 24.04/WSLg 启动、进入会话和正常退出，基础、扩展、完整档的发行载荷分别通过 2 项既有视频鉴赏播放/暂停/跳转/恢复/释放测试。此模板由旧模板转换用于端到端验证，不能替代三个生产模板制作入口的全流程验收。
+- 宿主 ELF 静态依赖检查发现运行时依赖 `libgcc_s.so.1`、`libstdc++.so.6`，Skia 依赖 `libfontconfig.so.1`；当前主机提供这些库，精简 VLC 使用主机 ALSA。静态检查不能发现全部运行时加载依赖；干净基线系统、真实 GPU/音频听感、完整格式与自定义宿主仍需验证，许可证/源码与重新链接义务仍待最终审查。不得将此阶段标为 verified。
+- 干净系统后续验证：从 Ubuntu 官方 noble cloud rootfs 建立独立 Ubuntu 24.04.5 WSL 环境，校验上游 SHA-256。最小环境缺 fontconfig、ALSA；增加二者及 `libx11-6` 后启动因 Avalonia 动态加载的 `libICE.so.6` 缺失失败。补充 X11/GL 库后，四档真实 compose 发行包均在 WSLg 启动、进入会话并退出；基础档的三色与 MP4/H.264/AAC、扩展档三色与 12 份格式素材原生探针通过。静态扫描仍有 .NET 可选 LTTng provider 缺少 `liblttng-ust.so.0`，未验证系统跟踪。安装清单和日志见 `output/linux-clean-validation/` 与发布手册；真实 GPU、音频听感、自定义宿主和 LGPL 交付审查仍未验收。
+
 - Linux 依赖清理实验：在 `output/vlc-linux-experiment/isolated-profile-experiment/` 从既有发行物复制三个临时副本，移除原 Ubuntu 媒体目录，基础/扩展仅放对应 VLC 核心及插件。none/basic/extended 文件展开大小分别为 137,683,095 / 141,965,358 / 151,231,899 字节；原先对应发行包为 497,511,583 / 501,793,846 / 511,060,387 字节。副本未重建发行清单，仅用于实验。
 - Ubuntu 24.04/WSLg：三个副本均成功启动、进入会话、正常退出；基础/扩展各有 3 色原生画面探针通过，基础 MP4/H.264/AAC 与扩展 12 份格式素材原生播放探针通过；使用既有 Release 测试程序集和独立 VLC 载荷，视频鉴赏播放/暂停/跳转/恢复/释放各 2 项通过。各 VLC 文件 `ldd` 未报告缺失，但系统提供 glibc、ALSA 等，不能据此证明干净目标系统或动态加载闭包完整；无原生桌面 GPU 和音频听感验证。正式模板/发行逻辑、清单、许可证及跨系统依赖仍待完成。
 
