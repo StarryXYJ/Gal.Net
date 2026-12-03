@@ -15,6 +15,51 @@ namespace GeneralTest.Editor;
 
 public sealed partial class ProjectWorkspaceLifecycleTests
 {
+    [Test, Explicit("Runs a real self-contained SDK publish from the editor export flow.")]
+    public async Task ApplicationExportPanelPublishesWithRealSdk()
+    {
+        var ui = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EditorFormTestApplication).Assembly);
+        await ui.Dispatch<bool>(async () =>
+        {
+            PrepareGroupTheme();
+            var repo = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+            while (!File.Exists(Path.Combine(repo.FullName, "GalNet.slnx"))) repo = repo.Parent!;
+            var taskRoot = Path.Combine(repo.FullName, "output", "gui-sdk-test-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(taskRoot);
+            File.WriteAllText(Path.Combine(taskRoot, "Directory.Build.props"), "<Project />");
+            using var services = Services();
+            var projects = services.GetRequiredService<IProjectService>();
+            var project = await projects.CreateAsync(Path.Combine(taskRoot, "Source"), "Content", new(),
+                Path.Combine(AppContext.BaseDirectory, "DefaultContracts"));
+            var template = Path.Combine(taskRoot, "template");
+            Directory.CreateDirectory(Path.Combine(template, "Properties", "PublishProfiles"));
+            File.WriteAllText(Path.Combine(template, "Properties", "PublishProfiles", "Desktop.pubxml"), "<Project />");
+            File.WriteAllText(Path.Combine(template, "app-projects.json"), "{\"schemaVersion\":1,\"projects\":{\"win-x64\":\"Player.csproj\"}}");
+            var references = string.Join("", Directory.GetFiles(Path.Combine(project.RootPath, "Contracts"), "*.dll")
+                .Select(file => $"<Reference Include=\"{System.Security.SecurityElement.Escape(Path.GetFileNameWithoutExtension(file))}\"><HintPath>{System.Security.SecurityElement.Escape(file)}</HintPath></Reference>"));
+            File.WriteAllText(Path.Combine(template, "Player.csproj"),
+                $"<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup>{references}</ItemGroup></Project>");
+            File.WriteAllText(Path.Combine(template, "Program.cs"), "System.Console.WriteLine(\"GUI export smoke\");");
+            var vm = project.Services.GetRequiredService<ExportPanelViewModel>();
+            vm.OutputDirectory = Path.Combine(taskRoot, "export");
+            vm.SelectedMode = vm.Modes.Single(option => option.Key == "application");
+            vm.ApplicationDirectory = template;
+            var window = new Window { Content = new ExportPanelView { DataContext = vm }, Width = 600, Height = 720 };
+            window.Show(); window.UpdateLayout();
+            try
+            {
+                var result = await vm.ExportAsync(CancellationToken.None);
+                Assert.That(result.Success, Is.True, result.Error);
+                using var zip = System.IO.Compression.ZipFile.OpenRead(result.PackagePath!);
+                Assert.That(zip.GetEntry("pak/game.pak"), Is.Not.Null);
+                Assert.That(zip.GetEntry("lib/Player.exe"), Is.Not.Null);
+                Assert.That(Directory.GetDirectories(vm.OutputDirectory, ".game-content-*"), Is.Empty);
+            }
+            finally { window.Close(); await projects.CloseAsync(); }
+            return true;
+        }, CancellationToken.None);
+    }
+
     private sealed class ApplicationExportRunner(string contracts) : IBuildComposeProcessRunner
     {
         public Task<BuildProcessResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments,
