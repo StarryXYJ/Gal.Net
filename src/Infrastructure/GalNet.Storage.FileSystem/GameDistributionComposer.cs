@@ -91,10 +91,7 @@ public static partial class GameDistributionComposer
                 throw new InvalidDataException("The runtime already contains game content.");
 
             var preparedContent = Path.Combine(stage, "content");
-            if (Directory.Exists(contentSource)) await CopyTreeAsync(contentSource, preparedContent, cancellationToken);
-            else await GalpakInstaller.InstallAsync(contentSource, preparedContent, cancellationToken);
-            var packed = PackedGameDocuments.ReadGame(await File.ReadAllBytesAsync(Path.Combine(preparedContent, PackedGameDocuments.GameFileName), cancellationToken));
-            await VerifyContentAsync(preparedContent, packed, cancellationToken);
+            var packed = await PrepareContentAsync(contentSource, preparedContent, cancellationToken);
             VerifyContracts(game, layout, packed.Manifest);
             var videoProfile = ReadVideoProfile(packed);
             if (videoProfile != "full")
@@ -187,15 +184,21 @@ public static partial class GameDistributionComposer
         try
         {
             var prepared = Path.Combine(stage, "content");
-            if (Directory.Exists(source)) await CopyTreeAsync(source, prepared, cancellationToken);
-            else await GalpakInstaller.InstallAsync(source, prepared, cancellationToken);
-            var packed = PackedGameDocuments.ReadGame(await File.ReadAllBytesAsync(Path.Combine(prepared, PackedGameDocuments.GameFileName), cancellationToken));
-            await VerifyContentAsync(prepared, packed, cancellationToken);
+            var packed = await PrepareContentAsync(source, prepared, cancellationToken);
             var profile = ReadVideoProfile(packed);
             if (profile != "full") await VerifyVideosAsync(prepared, packed, profile, stage, cancellationToken);
             return profile;
         }
         finally { if (Directory.Exists(stage)) Directory.Delete(stage, recursive: true); }
+    }
+
+    private static async Task<PackedGamePackage> PrepareContentAsync(string source, string destination, CancellationToken ct)
+    {
+        if (Directory.Exists(source)) await CopyTreeAsync(source, destination, ct);
+        else await GalpakInstaller.InstallAsync(source, destination, ct);
+        var packed = PackedGameDocuments.ReadGame(await File.ReadAllBytesAsync(Path.Combine(destination, PackedGameDocuments.GameFileName), ct));
+        await VerifyContentAsync(destination, packed, ct);
+        return packed;
     }
 
     private static string ReadVideoProfile(PackedGamePackage packed)
