@@ -102,3 +102,18 @@
 - 用项目 `GalleryThumbnailService` 从打包视频生成 PNG，获得 659,824 字节的缩略图；剧情帧/跳过/清理探针再次通过。该检查没有验证 GPU 展示。
 - `MusicGalleryRetainsEachTrackPositionAndCanStartBySeeking` 两项在精简版失败：MP3 音乐时长为 0；同一测试复制环境切换回完整 LibVLC 后两项通过。`GalleryMediaService` 的音乐鉴赏播放及时长探测使用 LibVLC，而不是剧情音频使用的 miniaudio；最小版目前破坏已有功能，不能用于正式发布。见 [lesson](../../.agents/lessons/L-20261201-02-gallery-audio-uses-libvlc.md)。
 - 原先将独立音频与 LibVLC 完全分开是错误判断；后续必须考虑已有音频鉴赏支持的 WAV/MP3/Ogg Vorbis/FLAC，具体依实际素材、后端和测试确定，不能把未经验证的补充方案写作已支持。
+
+- Android arm64 扩展实验库在同一独立测试应用和鉴赏视频上实测：可播放且暂停按钮生效，但画面同样严重偏蓝；APK 的应用 ID、库 SHA-256 与 16 KB ZIP 对齐已核对。截图位于 output/vlc-linux-experiment/android-extended-gallery-device.png。基本档替换 i420_rgb 后仍偏蓝，独立 FFmpeg swscale 红色探针输出正确；根因仍未确认，不能认定扩展档通过。
+
+- Android arm64 扩展库偏色定位：原生彩色探针复现 RV32 输出为 ARGB 字节顺序，红色帧为 255,254,0,0，而宿主按 BGRA 读取；调试日志显示 swscale I420 -> RV32 实际选择 argb。Android 固定 VLC 源码的 RGB32 与 FFmpeg 映射与 Linux 3.0.23 构建不同，在实验源码中改用 RGB32/BGR32 原生字节序映射后，红/绿/蓝输出分别为 BGRA 0,0,254,255 / 1,128,0,255 / 255,0,0,255，实际鉴赏视频颜色经用户确认正常。截图、探针与构建日志位于 output/vlc-linux-experiment/；当前仅为扩展 arm64 实验修正，基础档、其他 ABI、可复刻交付与完整播放验收仍待验证。
+
+- Android arm64 基础实验使用 swscale 及与扩展相同的 RGB32 字节序映射修正后，红/绿/蓝回调分别为 BGRA 0,0,254,255 / 1,128,0,255 / 255,0,0,255；独立 Mono AOT 测试包的真实鉴赏视频画面正常。由已有测试包替换原生库并重新签名，116 个 AOT 程序集与内容保持字节一致，包名和 16 KB ZIP 对齐核验通过；APK 为 74,075,083 字节。手机系统显示总占用 348 MB，其中应用 187 MB、用户数据 161 MB（显示缓存 127 MB，属于数据统计，已有测试数据）。实验包位于 output/vlc-linux-experiment/android-basic-aot-fixed-signed.apk，不等于正式 Android 选档接入或完整格式验收。
+
+- 将 Android RV32 映射补丁和实验构建包装入口加入 VideoProfiles/Notices；包装入口自动应用或确认补丁，遇到不匹配的源码拒绝构建。LF、CRLF、重复执行及未知源码检查通过；使用包装入口成功重建 Android arm64 基础 swscale 实验库，红绿蓝原生回调分别为 BGRA 0,0,254,255 / 1,128,0,255 / 255,0,0,255。实验入口仍依赖未分发的实验脚本，尚不是完整可复刻流程或正式发布集成；基础档真实应用画面仍待复验。
+
+- Android arm64 Native AOT 体积实验：用户同意 output 独立构建，单独还原避免共享中间状态。NDK r30 与 .NET Native AOT 自带 libunwind 在原生链接出现重复符号；实验链接禁用 NDK 默认 unwind，补入本机 Linux NDK r28c 中的两个 ARM64 unwind 对象，成功生成 APK，但该混合工具链只用于试验。独立应用 org.galnet.nativeaottest 的 APK 为 72,605,002 字节，含 65,775,344 字节 Native AOT 主库及同一 galpak 和已修正基础 VLC；6 个 ELF LOAD 与 ZIP 均通过 16 KB 对齐检查。首次启动前手机显示应用大小 174 MB、数据和缓存 0；用户确认游戏和视频正常，未完成完整回归。包内原生库压缩约 35.63 MB，解出约 93.3 MB；应用安装目录 du 为 162,215 KiB（含 APK 70,976 KiB 和 lib 91,235 KiB）。SDK 报 Android Native AOT 实验性 XA1040，AOT 分析及异常处理警告仍需调查，不代表正式支持。
+
+- Android 正式构建入口：有 `GalNetGamePackage` 时由可信 Headless 校验实际内容并读取手选档位；none 排除官方 libvlc，basic/extended 对 arm64-v8a、x86_64 校验固定哈希并替换，full 保留官方库；缺少工具、载荷、未知 ABI 或校验失败报错。仓库外模板需显式传入可信 Headless 路径。普通 .NET Android 增量构建曾复用较旧输入导致 APK 内容与选择不符，现刷新 SDK 生成的游戏资源和中间包。连续 none/basic/extended/full 构建，逐项验证最终 APK 中游戏包及 VLC 的哈希、许可证文件和 ZIP 16 KB 对齐；所有 APK 的 ELF LOAD 段符合 16 KB。arm64 基础 Mono AOT APK（135 个 ELF）在真机鉴赏播放、暂停、跳转和恢复，画面正常；none APK 使用有等待节点且与宿主契约一致的测试内容进入游戏界面。x64 基础与扩展实际 APK 包含正确库，未进行 x64 运行测试。
+- arm64 扩展库的 10 组 MP4、MKV、WebM、AVI 代表素材经设备原生探针输出画面；探针关闭音频，不能代表这些组合的音轨或全长通过。基础和扩展色彩三色探针通过。重建脚本从固定 libvlcjni/VLC 源码、profile 补丁及 NDK r28c 构建基础 arm64；初次未使用 release 时裸进程探针因 JVM 断言失败，补充 release 选项后重建并通过三色探针。扩展和 x64 全新重建、16 KB 页真机、所有格式音频与 LGPL 静态重新链接义务仍需验收。发行组合 78 项回归通过；缺少检查器、未知 ABI、无效内容均拒绝。模板导出包含 Android targets、四个载荷及源码补丁。
+- Android arm64 扩展版补充设备原生音画回调：MP4/H.264/AAC、MP4/HEVC/AAC、MKV/H.264/AAC 或 Opus、WebM/VP8/Vorbis、VP9/Opus 或 Vorbis、AV1/Opus、AVI/MPEG-4/MP3 或 PCM 共 10 个素材均获得非零音频样本和至少 3 帧画面；不是扬声器听感或全长播放验收。日志位于 output/vlc-linux-experiment/android-extended-av-fixtures.log。
+- 使用最终 `rebuild-android.sh` 在全新工作目录一次性完成基础 arm64 Release 构建；得到 2,797,648 字节 libvlc.so，并在同一 Android 设备红、绿、蓝回调分别得到 BGRA 0,0,254,255 / 1,128,0,255 / 255,0,0,255。构建日志与探针记录在 output/vlc-linux-experiment/android-rebuild-clean-release*.log；扩展和 x64 尚未全新重建。

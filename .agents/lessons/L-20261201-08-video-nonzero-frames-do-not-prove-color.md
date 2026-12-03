@@ -13,3 +13,7 @@ Android arm64 精简 LibVLC 在 MP4 上能播放、输出非零画面和音频�
 ## 范围和来源
 
 跨平台 LibVLC 精简、帧回调与颜色转换。来源：[LibVLC 视频档位](../../features/F-20261201-01-libvlc-profiles/phase-plan.md)。
+
+## Android 实验定位补充
+
+Android arm64 扩展库中，RV32 经 swscale 输出 ARGB 字节，宿主按 BGRA 消费；纯红回调得到 255,254,0,0。将实验 VLC 的 RGB32 到 FFmpeg 映射改为与桌面构建一致的原生字节序形式后，RGB 三色探针和实际视频颜色均正常。该证据针对扩展版 swscale；基础版替换转换模块的候选仍须单独验证，不能推断其他 ABI 通过。

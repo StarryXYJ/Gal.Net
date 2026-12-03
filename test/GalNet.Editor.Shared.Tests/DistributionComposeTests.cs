@@ -14,6 +14,61 @@ namespace GeneralTest.Editor.Shared;
 
 public sealed class DistributionComposeTests
 {
+    private sealed class AndroidBuildRunner : IBuildComposeProcessRunner
+    {
+        public List<IReadOnlyList<string>> Calls { get; } = [];
+        public bool PublishSucceeds { get; init; }
+        public Task<BuildProcessResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments,
+            string stdoutLog, string stderrLog, CancellationToken cancellationToken)
+        {
+            Calls.Add(arguments);
+            if (arguments[0] == "publish" && PublishSucceeds)
+            {
+                Directory.CreateDirectory(arguments[arguments.ToList().IndexOf("-o") + 1]);
+                return Task.FromResult(new BuildProcessResult(0, "", ""));
+            }
+            return Task.FromResult(arguments[0] == "--version" ? new BuildProcessResult(0, "10.0.401", "")
+                : arguments[0] == "restore" ? new BuildProcessResult(0, "", "") : new BuildProcessResult(1, "", "intentional failure"));
+        }
+    }
+
+    [TestCase("IL", "false", "true", "false")]
+    [TestCase("MonoAOT", "false", "true", "true")]
+    [TestCase("AOT", "true", "false", "false")]
+    public async Task AndroidExportPassesExplicitCompilationModeAndDoesNotFallBack(string compilation, string publishAot, string mono, string monoAot)
+    {
+        var project = Path.Combine(_root, "Android.csproj");
+        File.WriteAllText(project, "<Project />");
+        var runner = new AndroidBuildRunner();
+        var request = new BuildComposeRequest(project, Content, Path.Combine(_root, "game.apk"), "android-arm64", "android", "1.0.0", Compilation: compilation);
+        var result = await new BuildComposeService(runner).BuildAsync(request);
+        Assert.That(result.Success, Is.False);
+        var publish = runner.Calls.Single(call => call[0] == "publish");
+        Assert.That(publish, Does.Contain("-p:GalNetAndroidCompilation=" + compilation));
+        Assert.That(publish, Does.Contain("-p:PublishAot=" + publishAot));
+        Assert.That(publish, Does.Contain("-p:UseMonoRuntime=" + mono));
+        Assert.That(publish, Does.Contain("-p:RunAOTCompilation=" + monoAot));
+        Assert.That(runner.Calls.Count(call => call[0] == "publish"), Is.EqualTo(1));
+        Assert.That(File.Exists(request.Output), Is.False);
+    }
+
+    [Test]
+    public async Task AndroidExportRejectsMismatchedRuntimeContractsBeforePublishing()
+    {
+        var project = Path.Combine(_root, "Android.csproj");
+        File.WriteAllText(project, "<Project />");
+        var contracts = Path.Combine(_root, "bin", "Release", "net10.0-android", "android-arm64");
+        Directory.CreateDirectory(contracts);
+        foreach (var name in new[] { "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll", "GalNet.Project.Contracts.dll" })
+            File.WriteAllText(Path.Combine(contracts, name), "wrong contract");
+        var request = new BuildComposeRequest(project, Content, Path.Combine(_root, "game.apk"), "android-arm64", "android", "1.0.0");
+        var result = await new BuildComposeService(new AndroidBuildRunner { PublishSucceeds = true }).BuildAsync(request);
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.Diagnostics[0].Message, Does.Contain("contract"));
+        Assert.That(File.Exists(request.Output), Is.False);
+        Assert.That(Directory.GetDirectories(_root, ".build-android-*"), Is.Empty);
+    }
+
     private string _root = null!;
     private string Source => Path.Combine(_root, "source");
     private string Runtime => Path.Combine(_root, "runtime");

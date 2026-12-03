@@ -29,6 +29,12 @@
 
 无视频、基础、扩展支持 `win-x64` 和 `linux-x64` 运行包；基础和扩展的内容含视频时，需在 Windows 或 Linux x64 运行带可信探测器的合包工具进行检查。新 Linux 模板将 VLC 与完整版本依赖放在独立目录，合包按选档替换；宿主库须放在该目录之外，不能依靠 VLC 目录中碰巧存在的库。旧模板仍保守保留混放的其他原生库。Linux 的宿主还依赖系统 glibc、libgcc、libstdc++、fontconfig、ICU、X11 图形库及图形显示栈和音频服务；精简视频使用系统 ALSA。Ubuntu 24.04/WSLg 上已验证原生解码、鉴赏播放和四档样例发行物的启动退出；最小 Ubuntu 24.04.5 环境补充上述运行库后也验证了启动退出和精简档解码。WSLg 补充 PulseAudio 客户端、ALSA 桥接及测试进程专用配置后，用户确认剧情 BGM、鉴赏音频和视频声音可听见；这些桥接配置尚未自动集成。原生桌面图形和音频设备尚待验证，自定义宿主的额外依赖须自行提供。基础和扩展需要包含对应版本载荷的 Sample 模板和随合包工具提供的探测器；旧运行包缺少载荷时会报错。内容目录中有资源补丁时，这三个档位会拒绝合包；之后另行安装的补丁不会被提前检查。发行物只保留选中的原生载荷及其许可资料，完整兼容和无视频不保留两套备用载荷。公开分发前应遵守所附第三方许可和源码提供要求。
 
+Android Sample 在绑定 `GalNetGamePackage` 的普通构建和发布中也读取实际 galpak 并检查所选档位：无视频移除 LibVLC，基础和扩展按 `android-arm64` / `android-x64` 安装经哈希校验的原生库，完整档保留官方库；不自动更换档位。精简档遇到其他 ABI、缺失或损坏的载荷会报错。构建时需要可信的 GalNet Headless 工具和随其提供的对应平台视频探测器；仓库内默认使用 `src/Editor/GalNet.Editor.Headless/bin/Release/net10.0/GalNet.Editor.Headless.dll`，可先以 Release 构建 Headless。仓库外的 Sample 模板通过 `-p:GalNetVideoCheckTool=<可信 Headless 可执行文件或 DLL 的绝对路径>` 指定已发布的工具，不能使用游戏包提供的程序。
+
+Android arm64 已验证四档 APK 切换时游戏包和原生库的哈希、无视频样例进入游戏界面、基础与扩展的三色输出以及实际视频画面。扩展版的 10 组代表格式还在设备原生探针中输出了画面和非零音频样本；这些探针不代表实际扬声器听感、视频全长或所有编码参数均已验收。Android x64 已验证打包及二进制结构，尚未验证设备播放。精简库的来源与重建入口见随包的 `video-profile-notices/SOURCES.md`；公开分发前仍需核对全部第三方许可及静态链接的重新链接义务。
+
+Android 编译方式提供 `IL`、`MonoAOT` 和 `AOT`（Native AOT）；Android 不提供桌面 `R2R`。独立发布脚本通过 `-Compilation` 选择，默认保留 `MonoAOT`；编辑器完整导出也提供选择。Native AOT 在当前 .NET Android SDK 中仍是实验性功能，本机 NDK r30 的链接冲突尚待处理；选择它不会自动回退为 Mono AOT。本轮新接入的完整导出还需在一致的还原状态下完成端到端验证。
+
 最小 Ubuntu 24.04.5 验证环境除系统自带的 glibc、libgcc、libstdc++、ICU 外，显式安装了 `libasound2t64 libfontconfig1 libx11-6 libice6 libsm6 libxext6 libxrender1 libxrandr2 libxcursor1 libxfixes3 libxi6 libxkbcommon0 libx11-xcb1 libxcb1 libgl1` 及其发行版依赖；WSLg 提供显示服务。此列表是本次验证的环境，不保证其他桌面或自定义宿主的依赖相同。.NET 可选 LTTng 跟踪未验证。
 
 ```sh

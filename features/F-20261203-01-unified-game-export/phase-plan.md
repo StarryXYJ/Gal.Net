@@ -45,3 +45,5 @@ Windows x64 真实 SDK 验证：用与应用同版本、同构建配置的 Headl
 ## Android 编译方式（进行中）
 
 用户要求编辑器与 Android 脚本均可选择 IL、Mono AOT、Native AOT。沿用手动选择、不自动回退；Native AOT 的本机 SDK 诊断、契约身份、视频档及真实 APK 分别验证。
+- Android 工程现可用 `GalNetAndroidCompilation=IL|MonoAOT|AOT` 显式选择运行时，冲突参数拒绝；Android 脚本支持 `-Compilation` 并区分对应 APK 结构，保留 MonoAOT 默认。编辑器增加 Android ARM64/x64 与三种编译选项，统一导出新增 APK 分支，打包实际内容并校验契约、视频档和运行时，不自动回退。属性检查三种均通过，APK 检查器对既有 IL/MonoAOT/NativeAOT 样本及模式不匹配拒绝验证通过；三项共享服务选择测试及一项 UI 测试在后续改动之前通过，新增加的契约失败测试和完整导出尚未重新编译验证。
+- 实际 Android 脚本 IL 端到端构建被 `restore-android` 的 NU1004 阻塞：共享 CrossPlatform 无调试锁文件的 RID 是 linux-x64，Android 锁文件仅记录 android-x64，而 Android restore 请求 arm64/x64；前者已有其他工作未提交的修改。按仓库要求未覆盖或强制更新锁文件，报告及日志位于 output/vlc-linux-experiment/android-compilation-script-il/。本机 NDK r30 的 Native AOT 重复 unwind 符号也是独立未解决的工具链问题；不将此前混合工具链实验当作正式方案。

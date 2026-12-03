@@ -27,12 +27,12 @@
                 </Grid>
                 <TextBlock Text="{loc:Localize Export.Platform}" />
                 <ComboBox ItemsSource="{Binding RuntimeIdentifiers}" SelectedItem="{Binding RuntimeIdentifier}" IsEnabled="{Binding !IsExporting}" />
-                <TextBlock Text="{loc:Localize Export.Flavor}" />
-                <ComboBox ItemsSource="{Binding SampleFlavors}" SelectedItem="{Binding SampleFlavor}" IsEnabled="{Binding !IsExporting}" />
+                <TextBlock Text="{loc:Localize Export.Flavor}" IsVisible="{Binding IsDesktop}" />
+                <ComboBox ItemsSource="{Binding SampleFlavors}" SelectedItem="{Binding SampleFlavor}" IsEnabled="{Binding !IsExporting}" IsVisible="{Binding IsDesktop}" />
                 <TextBlock Text="{loc:Localize Export.Compilation}" />
                 <ComboBox ItemsSource="{Binding Compilations}" SelectedItem="{Binding Compilation}" IsEnabled="{Binding !IsExporting}" />
-                <TextBlock Text="{loc:Localize Export.EntryPoint}" />
-                <TextBox Text="{Binding ApplicationEntryPoint}" IsEnabled="{Binding !IsExporting}" />
+                <TextBlock Text="{loc:Localize Export.EntryPoint}" IsVisible="{Binding IsDesktop}" />
+                <TextBox Text="{Binding ApplicationEntryPoint}" IsEnabled="{Binding !IsExporting}" IsVisible="{Binding IsDesktop}" />
                 <TextBlock Text="{loc:Localize Export.Version}" />
                 <TextBox Text="{Binding ApplicationVersion}" IsEnabled="{Binding !IsExporting}" />
                 <TextBlock Text="{loc:Localize Export.LinuxMedia}" IsVisible="{Binding IsLinux}" />

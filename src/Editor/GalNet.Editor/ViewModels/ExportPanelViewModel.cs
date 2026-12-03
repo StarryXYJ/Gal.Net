@@ -31,17 +31,19 @@ public sealed partial class ExportPanelViewModel : ObservableObject
     [ObservableProperty] private string _sampleFlavor = "Player";
     [ObservableProperty] private string _compilation = "IL";
 
-    public IReadOnlyList<string> RuntimeIdentifiers { get; } = ["win-x64", "linux-x64"];
+    public IReadOnlyList<string> RuntimeIdentifiers { get; } = ["win-x64", "linux-x64", "android-arm64", "android-x64"];
     public IReadOnlyList<string> SampleFlavors { get; } = ["Player", "Developer"];
-    public IReadOnlyList<string> Compilations { get; } = ["IL", "R2R", "AOT"];
+    public IReadOnlyList<string> Compilations => IsAndroid ? ["IL", "MonoAOT", "AOT"] : ["IL", "R2R", "AOT"];
 
     public string PackageName => $"{_projects.Current?.Name ?? "game"}.galpak";
     public string PackagePath => Path.Combine(OutputDirectory, IsApplicationMode
-        ? $"{_projects.Current?.Id ?? "game"}{(RuntimeIdentifier == "linux-x64" ? ".tar.gz" : ".zip")}" : IsPackageMode ? PackageName : "pak");
+        ? $"{_projects.Current?.Id ?? "game"}{(IsAndroid ? ".apk" : RuntimeIdentifier == "linux-x64" ? ".tar.gz" : ".zip")}" : IsPackageMode ? PackageName : "pak");
     public bool IsPackageMode => SelectedMode.Key == "package";
     public bool IsApplicationMode => SelectedMode.Key == "application";
     public bool IsDirectoryMode => SelectedMode.Key == "directory";
     public bool IsLinux => RuntimeIdentifier == "linux-x64";
+    public bool IsAndroid => RuntimeIdentifier.StartsWith("android-", StringComparison.Ordinal);
+    public bool IsDesktop => !IsAndroid;
 
     public ExportPanelViewModel(IProjectService projects, IFileDialogService dialogs, IGameExportService exporter, IEditorLocalizationService localization)
     {
@@ -84,11 +86,11 @@ public sealed partial class ExportPanelViewModel : ObservableObject
         {
             if (IsApplicationMode)
             {
-                if (string.IsNullOrWhiteSpace(ApplicationDirectory) || string.IsNullOrWhiteSpace(ApplicationEntryPoint) || string.IsNullOrWhiteSpace(ApplicationVersion))
+                if (string.IsNullOrWhiteSpace(ApplicationDirectory) || (!IsAndroid && string.IsNullOrWhiteSpace(ApplicationEntryPoint)) || string.IsNullOrWhiteSpace(ApplicationVersion))
                     return GameExportResult.Failed(L["Export.ApplicationRequired"]);
                 var request = new BuildComposeRequest(ApplicationDirectory, _projects.Current.RootPath, PackagePath, RuntimeIdentifier,
-                    ApplicationEntryPoint, ApplicationVersion, SampleFlavor: SampleFlavor, PublishProfile: "Desktop", Compilation: Compilation,
-                    MiniaudioNativePath: string.IsNullOrWhiteSpace(MiniaudioNativePath) ? null : MiniaudioNativePath,
+                    IsAndroid ? "android" : ApplicationEntryPoint, ApplicationVersion, SampleFlavor: IsAndroid ? "Player" : SampleFlavor, PublishProfile: IsAndroid ? null : "Desktop", Compilation: Compilation,
+                    MiniaudioNativePath: IsAndroid || string.IsNullOrWhiteSpace(MiniaudioNativePath) ? null : MiniaudioNativePath,
                     MediaDirectory: RuntimeIdentifier == "linux-x64" ? MediaDirectory : null);
                 return await _exporter.ExportApplicationAsync(request, cancellationToken);
             }
@@ -103,6 +105,10 @@ public sealed partial class ExportPanelViewModel : ObservableObject
     partial void OnOutputDirectoryChanged(string value) => OnPropertyChanged(nameof(PackagePath));
     partial void OnRuntimeIdentifierChanged(string value)
     {
+        OnPropertyChanged(nameof(IsAndroid));
+        OnPropertyChanged(nameof(IsDesktop));
+        OnPropertyChanged(nameof(Compilations));
+        if (!Compilations.Contains(Compilation)) Compilation = IsAndroid ? "MonoAOT" : "IL";
         SuggestEntryPoint();
         OnPropertyChanged(nameof(PackagePath));
         OnPropertyChanged(nameof(IsLinux));
@@ -116,7 +122,7 @@ public sealed partial class ExportPanelViewModel : ObservableObject
         try
         {
             var project = ApplicationTemplateProjects.Resolve(ApplicationDirectory, RuntimeIdentifier);
-            _suggestedEntryPoint = Path.GetFileNameWithoutExtension(project) + (IsLinux ? "" : ".exe");
+            _suggestedEntryPoint = Path.GetFileNameWithoutExtension(project) + (IsLinux || IsAndroid ? "" : ".exe");
             ApplicationEntryPoint = _suggestedEntryPoint;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException

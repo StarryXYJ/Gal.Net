@@ -104,14 +104,17 @@ internal static class Program
                 var contentInput = invocation.Get("--content");
                 var gameProject = invocation.Get("--game-project");
                 if ((contentInput is null) == (gameProject is null)) return Fail("Specify exactly one of --content or --game-project.");
+                var runtimeId = invocation.Get("--runtime-id")!;
+                var entryPoint = invocation.Get("--entry-point");
+                if (entryPoint is null && !runtimeId.StartsWith("android-", StringComparison.Ordinal)) return Fail("--entry-point is required for desktop builds.");
                 using var cancellation = new CancellationTokenSource();
                 ConsoleCancelEventHandler cancel = (_, e) => { e.Cancel = true; cancellation.Cancel(); };
                 Console.CancelKeyPress += cancel;
                 try
                 {
                     var request = new BuildComposeRequest(invocation.Get("--app-project")!,
-                        contentInput ?? gameProject!, invocation.Get("--output")!, invocation.Get("--runtime-id")!,
-                        invocation.Get("--entry-point")!, invocation.Get("--version")!, invocation.Get("--configuration") ?? "Release",
+                        contentInput ?? gameProject!, invocation.Get("--output")!, runtimeId,
+                        entryPoint ?? "android", invocation.Get("--version")!, invocation.Get("--configuration") ?? "Release",
                         invocation.Get("--sample-flavor") ?? "Player", invocation.Get("--publish-profile"), invocation.Get("--sdk-version"),
                         invocation.Get("--miniaudio-native"), invocation.Get("--media-directory"),
                         invocation.Get("--compilation") ?? "IL", invocation.Get("--msbuild-properties"));

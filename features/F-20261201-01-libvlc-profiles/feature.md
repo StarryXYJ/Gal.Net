@@ -1,6 +1,6 @@
 # LibVLC 按游戏需求精简
 
-状态：Windows x64 实现已接入，验证和收尾进行中
+状态：Windows x64、Linux x64 与 Android 已接入，跨平台验证和收尾进行中
 
 ## 目标
 

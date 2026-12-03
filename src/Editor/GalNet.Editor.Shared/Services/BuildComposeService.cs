@@ -25,7 +25,7 @@ public interface IBuildComposeProcessRunner
 }
 
 /// <summary>Builds only explicitly selected application projects; content compilation stays a separate authoring operation.</summary>
-public sealed class BuildComposeService(IBuildComposeProcessRunner? runner = null)
+public sealed partial class BuildComposeService(IBuildComposeProcessRunner? runner = null)
 {
     private readonly IBuildComposeProcessRunner _runner = runner ?? new BuildComposeProcessRunner();
 
@@ -39,6 +39,8 @@ public sealed class BuildComposeService(IBuildComposeProcessRunner? runner = nul
     private async Task<ToolResult> BuildCoreAsync(BuildComposeRequest request, bool authoringProject, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (request.RuntimeIdentifier is "android-arm64" or "android-x64")
+            return await BuildAndroidAsync(request, authoringProject, cancellationToken);
         var applicationInput = Path.GetFullPath(request.AppProject);
         var content = Path.GetFullPath(request.Content);
         var target = Path.GetFullPath(request.Output);
