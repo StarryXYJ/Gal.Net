@@ -777,23 +777,26 @@ public sealed class DistributionComposeTests
         Assert.That(await File.ReadAllTextAsync(Output), Is.EqualTo("keep"));
     }
 
-    [Test]
-    public async Task SourceBuildCancellationRemovesOnlyOwnedStage()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task SourceBuildCancellationRemovesOnlyOwnedStage(bool authoringProject)
     {
-        var request = BuildRequest();
+        var request = authoringProject ? BuildRequest() with { Content = Source } : BuildRequest();
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var runner = new BuildRunner(async (args, ct) =>
         {
             FakePublish(args); entered.SetResult(); await Task.Delay(Timeout.Infinite, ct); return new(0, "", "");
         });
         using var cancellation = new CancellationTokenSource();
-        var operation = new BuildComposeService(runner).BuildAsync(request, cancellation.Token);
+        var service = new BuildComposeService(runner);
+        var operation = authoringProject ? service.BuildProjectAsync(request, cancellation.Token) : service.BuildAsync(request, cancellation.Token);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5)); cancellation.Cancel();
         var error = Assert.CatchAsync<OperationCanceledException>(async () => await operation);
         Assert.That(error!.Data["buildReport"], Is.TypeOf<BuildComposeReport>());
         Assert.That(File.Exists(Output), Is.False);
         Assert.That(Directory.GetDirectories(_root, ".build-compose-*"), Is.Empty);
         Assert.That(File.Exists(Path.Combine(Content, "game.pak")), Is.True);
+        Assert.That(File.Exists(Path.Combine(Source, "Graph/graph.json")), Is.True);
     }
 
     [Test]
