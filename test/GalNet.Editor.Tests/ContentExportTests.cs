@@ -11,6 +11,40 @@ namespace GeneralTest.Editor;
 
 public sealed partial class ProjectWorkspaceLifecycleTests
 {
+    [Test]
+    public async Task ApplicationExportPanelValidatesRequiredInputsAndSelectsPlatform()
+    {
+        var ui = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EditorFormTestApplication).Assembly);
+        await ui.Dispatch<bool>(async () =>
+        {
+            PrepareGroupTheme();
+            using var services = Services();
+            var projects = services.GetRequiredService<IProjectService>();
+            var project = await projects.CreateAsync(Path.Combine(_root, "Source"), "Content", new(),
+                Path.Combine(AppContext.BaseDirectory, "DefaultContracts"));
+            var vm = project.Services.GetRequiredService<ExportPanelViewModel>();
+            vm.OutputDirectory = Path.Combine(_root, "export");
+            vm.SelectedMode = vm.Modes.Single(option => option.Key == "application");
+            var view = new ExportPanelView { DataContext = vm };
+            var window = new Window { Content = view, Width = 600, Height = 720 };
+            window.Show(); window.UpdateLayout();
+            try
+            {
+                Assert.That(vm.IsApplicationMode, Is.True);
+                Assert.That(vm.PackagePath, Does.EndWith(".zip"));
+                vm.RuntimeIdentifier = "linux-x64";
+                Assert.That(vm.IsLinux, Is.True);
+                Assert.That(vm.PackagePath, Does.EndWith(".tar.gz"));
+                Assert.That(vm.ApplicationEntryPoint, Does.Not.EndWith(".exe"));
+                var result = await vm.ExportAsync(CancellationToken.None);
+                Assert.That(result.Success, Is.False);
+                Assert.That(vm.IsExporting, Is.False);
+            }
+            finally { window.Close(); await projects.CloseAsync(); }
+            return true;
+        }, CancellationToken.None);
+    }
+
     [TestCase("package")]
     [TestCase("directory")]
     public async Task ContentExportMountedPanelOffersOnlyContentAndExportsOutsideRepository(string mode)
@@ -31,7 +65,7 @@ public sealed partial class ProjectWorkspaceLifecycleTests
             window.Show(); window.UpdateLayout();
             try
             {
-                Assert.That(vm.Modes.Select(option => option.Key), Is.EqualTo(new[] { "package", "directory" }));
+                Assert.That(vm.Modes.Select(option => option.Key), Is.EqualTo(new[] { "package", "directory", "application" }));
                 var selector = view.FindControl<ComboBox>("ExportModeSelector")!;
                 Assert.That(selector.SelectedItem, Is.EqualTo(vm.SelectedMode));
                 Assert.That(view.FindControl<TextBox>("ExportOutputInput")!.Text, Is.EqualTo(vm.OutputDirectory));

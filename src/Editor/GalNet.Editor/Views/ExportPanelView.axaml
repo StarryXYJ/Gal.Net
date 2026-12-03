@@ -17,7 +17,30 @@
             <TextBox Name="ExportOutputInput" Text="{Binding OutputDirectory}" IsEnabled="{Binding !IsExporting}" />
             <Button Grid.Column="1" Content="{loc:Localize Export.Browse}" Command="{Binding BrowseCommand}" IsEnabled="{Binding !IsExporting}" />
         </Grid>
-        <TextBlock Grid.Row="5" Margin="0,8,0,0" Text="{loc:Localize Export.DirectoryHint}" TextWrapping="Wrap" IsVisible="{Binding !IsPackageMode}" />
+        <StackPanel Grid.Row="5" Margin="0,8,0,0" Spacing="5">
+            <TextBlock Text="{loc:Localize Export.DirectoryHint}" TextWrapping="Wrap" IsVisible="{Binding IsDirectoryMode}" />
+            <StackPanel Spacing="4" IsVisible="{Binding IsApplicationMode}">
+                <TextBlock Text="{loc:Localize Export.ApplicationDirectory}" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <TextBox Text="{Binding ApplicationDirectory}" IsEnabled="{Binding !IsExporting}" />
+                    <Button Grid.Column="1" Content="{loc:Localize Export.Browse}" Command="{Binding BrowseApplicationCommand}" IsEnabled="{Binding !IsExporting}" />
+                </Grid>
+                <TextBlock Text="{loc:Localize Export.Platform}" />
+                <ComboBox ItemsSource="{Binding RuntimeIdentifiers}" SelectedItem="{Binding RuntimeIdentifier}" IsEnabled="{Binding !IsExporting}" />
+                <TextBlock Text="{loc:Localize Export.Flavor}" />
+                <ComboBox ItemsSource="{Binding SampleFlavors}" SelectedItem="{Binding SampleFlavor}" IsEnabled="{Binding !IsExporting}" />
+                <TextBlock Text="{loc:Localize Export.Compilation}" />
+                <ComboBox ItemsSource="{Binding Compilations}" SelectedItem="{Binding Compilation}" IsEnabled="{Binding !IsExporting}" />
+                <TextBlock Text="{loc:Localize Export.EntryPoint}" />
+                <TextBox Text="{Binding ApplicationEntryPoint}" IsEnabled="{Binding !IsExporting}" />
+                <TextBlock Text="{loc:Localize Export.Version}" />
+                <TextBox Text="{Binding ApplicationVersion}" IsEnabled="{Binding !IsExporting}" />
+                <TextBlock Text="{loc:Localize Export.LinuxMedia}" IsVisible="{Binding IsLinux}" />
+                <TextBox Text="{Binding MediaDirectory}" IsVisible="{Binding IsLinux}" IsEnabled="{Binding !IsExporting}" />
+                <TextBlock Text="{loc:Localize Export.LinuxAudio}" IsVisible="{Binding IsLinux}" />
+                <TextBox Text="{Binding MiniaudioNativePath}" IsVisible="{Binding IsLinux}" IsEnabled="{Binding !IsExporting}" />
+            </StackPanel>
+        </StackPanel>
         <StackPanel Grid.Row="6" Margin="0,8,0,0" Spacing="4">
             <TextBlock Text="{loc:Localize Export.Package}" Foreground="{DynamicResource SemiColorText2}" />
             <TextBlock Text="{Binding PackagePath}" TextWrapping="Wrap" />

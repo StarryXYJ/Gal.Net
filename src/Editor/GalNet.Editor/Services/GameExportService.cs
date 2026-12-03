@@ -21,6 +21,22 @@ public sealed class GameExportService(
     public Task<GameExportResult> ExportDirectoryAsync(string outputDirectory, CancellationToken cancellationToken = default)
         => ExportContentAsync(outputDirectory, directory: true, cancellationToken);
 
+    public async Task<GameExportResult> ExportApplicationAsync(BuildComposeRequest request, CancellationToken cancellationToken = default)
+    {
+        var project = projects.Current;
+        if (project is null) return GameExportResult.Failed("Open a project before exporting.");
+        await project.Services.GetRequiredService<IProjectContentSession>().SaveAsync(cancellationToken);
+        using var capture = await project.Services.GetRequiredService<GalNet.Editor.History.EditorHistories>().Content
+            .AcquireCaptureAsync(cancellationToken: cancellationToken);
+        if (!ReferenceEquals(project, projects.Current)) return GameExportResult.Failed("The project was closed.");
+        var result = await Task.Run(() => new BuildComposeService().BuildProjectAsync(request with { Content = project.RootPath }, cancellationToken), cancellationToken);
+        if (result.Success && result.Data is BuildComposeReport { Distribution: { } distribution })
+            return GameExportResult.Succeeded(distribution.PackagePath);
+        var message = string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message));
+        if (result.Data is BuildComposeReport report) message += $"{Environment.NewLine}{report.LogDirectory}";
+        return GameExportResult.Failed(message);
+    }
+
     private async Task<GameExportResult> ExportContentAsync(string outputDirectory, bool directory, CancellationToken cancellationToken)
     {
         var project = projects.Current;
