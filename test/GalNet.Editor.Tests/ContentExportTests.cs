@@ -32,10 +32,20 @@ public sealed partial class ProjectWorkspaceLifecycleTests
             {
                 Assert.That(vm.IsApplicationMode, Is.True);
                 Assert.That(vm.PackagePath, Does.EndWith(".zip"));
+                var template = Path.Combine(_root, "template");
+                Directory.CreateDirectory(template);
+                File.WriteAllText(Path.Combine(template, "Renamed.Desktop.csproj"), "<Project />");
+                File.WriteAllText(Path.Combine(template, "app-projects.json"), "{\"schemaVersion\":1,\"projects\":{\"win-x64\":\"Renamed.Desktop.csproj\",\"linux-x64\":\"Renamed.Desktop.csproj\"}}");
+                vm.ApplicationDirectory = template;
+                Assert.That(vm.ApplicationEntryPoint, Is.EqualTo("Renamed.Desktop.exe"));
                 vm.RuntimeIdentifier = "linux-x64";
                 Assert.That(vm.IsLinux, Is.True);
                 Assert.That(vm.PackagePath, Does.EndWith(".tar.gz"));
-                Assert.That(vm.ApplicationEntryPoint, Does.Not.EndWith(".exe"));
+                Assert.That(vm.ApplicationEntryPoint, Is.EqualTo("Renamed.Desktop"));
+                vm.ApplicationEntryPoint = "custom-player";
+                vm.RuntimeIdentifier = "win-x64";
+                Assert.That(vm.ApplicationEntryPoint, Is.EqualTo("custom-player"));
+                vm.ApplicationDirectory = "";
                 var result = await vm.ExportAsync(CancellationToken.None);
                 Assert.That(result.Success, Is.False);
                 Assert.That(vm.IsExporting, Is.False);

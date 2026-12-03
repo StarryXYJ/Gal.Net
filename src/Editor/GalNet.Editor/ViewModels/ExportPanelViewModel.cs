@@ -14,6 +14,7 @@ public sealed partial class ExportPanelViewModel : ObservableObject
     private readonly IProjectService _projects;
     private readonly IFileDialogService _dialogs;
     private readonly IGameExportService _exporter;
+    private string _suggestedEntryPoint = "";
 
     public IEditorLocalizationService L { get; }
     public IReadOnlyList<ExportModeOption> Modes { get; }
@@ -23,7 +24,7 @@ public sealed partial class ExportPanelViewModel : ObservableObject
     [ObservableProperty] private ExportModeOption _selectedMode;
     [ObservableProperty] private string _applicationDirectory = "";
     [ObservableProperty] private string _runtimeIdentifier = "win-x64";
-    [ObservableProperty] private string _applicationEntryPoint = "GalNet.Sample.CrossPlatform.Desktop.exe";
+    [ObservableProperty] private string _applicationEntryPoint = "";
     [ObservableProperty] private string _applicationVersion = "1.0.0";
     [ObservableProperty] private string _mediaDirectory = "";
     [ObservableProperty] private string _miniaudioNativePath = "";
@@ -102,10 +103,27 @@ public sealed partial class ExportPanelViewModel : ObservableObject
     partial void OnOutputDirectoryChanged(string value) => OnPropertyChanged(nameof(PackagePath));
     partial void OnRuntimeIdentifierChanged(string value)
     {
-        if (ApplicationEntryPoint is "GalNet.Sample.CrossPlatform.Desktop.exe" or "GalNet.Sample.CrossPlatform.Desktop")
-            ApplicationEntryPoint = value == "linux-x64" ? "GalNet.Sample.CrossPlatform.Desktop" : "GalNet.Sample.CrossPlatform.Desktop.exe";
+        SuggestEntryPoint();
         OnPropertyChanged(nameof(PackagePath));
         OnPropertyChanged(nameof(IsLinux));
+    }
+    partial void OnApplicationDirectoryChanged(string value) => SuggestEntryPoint(force: true);
+
+    private void SuggestEntryPoint(bool force = false)
+    {
+        if (!Directory.Exists(ApplicationDirectory)) return;
+        if (!force && ApplicationEntryPoint.Length != 0 && ApplicationEntryPoint != _suggestedEntryPoint) return;
+        try
+        {
+            var project = ApplicationTemplateProjects.Resolve(ApplicationDirectory, RuntimeIdentifier);
+            _suggestedEntryPoint = Path.GetFileNameWithoutExtension(project) + (IsLinux ? "" : ".exe");
+            ApplicationEntryPoint = _suggestedEntryPoint;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException
+            or ArgumentException or System.Text.Json.JsonException)
+        {
+            // The build reports invalid templates; keep the current editable entry point while the path is being entered.
+        }
     }
     partial void OnSelectedModeChanged(ExportModeOption value)
     {
