@@ -26,12 +26,6 @@
           "Microsoft.IO.RecyclableMemoryStream": "3.0.1"
         }
       },
-      "VideoLAN.LibVLC.Windows": {
-        "type": "Direct",
-        "requested": "[3.0.23.1, )",
-        "resolved": "3.0.23.1",
-        "contentHash": "yTGNrzj+Q/t72VNKK0d64jZ+8BGu5Vcp2nxpZ2ll350LkRWKSwqShGpZWcVxXVP8TiMbeGML09+Jzz3hNsIcqA=="
-      },
       "Antlr4.Runtime.Standard": {
         "type": "Transitive",
         "resolved": "4.13.1",
@@ -292,9 +286,6 @@
       "galnet.core": {
         "type": "Project"
       },
-      "galnet.diagnostics": {
-        "type": "Project"
-      },
       "galnet.gamehost": {
         "type": "Project",
         "dependencies": {
@@ -378,7 +369,6 @@
           "CommunityToolkit.Mvvm": "[8.4.1, )",
           "GalNet.Avalonia.GameHost": "[1.0.0, )",
           "GalNet.Avalonia.Themes": "[1.0.0, )",
-          "GalNet.Diagnostics": "[1.0.0, )",
           "GalNet.Project.Contracts": "[1.0.0, )",
           "Irihi.Ursa.Themes.Semi": "[2.1.0, )",
           "Semi.Avalonia": "[12.0.1, )",

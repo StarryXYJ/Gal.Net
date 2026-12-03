@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "projects": {
+    "win-x64": "src/Samples/GalNet.Sample.CrossPlatform/GalNet.Sample.CrossPlatform.Desktop/GalNet.Sample.CrossPlatform.Desktop.csproj",
+    "linux-x64": "src/Samples/GalNet.Sample.CrossPlatform/GalNet.Sample.CrossPlatform.Desktop/GalNet.Sample.CrossPlatform.Desktop.csproj"
+  }
+}

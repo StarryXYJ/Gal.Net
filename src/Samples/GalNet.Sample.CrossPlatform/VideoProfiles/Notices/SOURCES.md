@@ -20,3 +20,7 @@ The initial basic archive combines the basic core and decoding modules with the 
 `rebuild.sh` applies the corresponding patch to a verified upstream source archive and builds the selected profile into a new work directory. It requires the MinGW toolchain, GNU make, autotools, pkg-config, Meson, Ninja and NASM. Its output is not guaranteed to be byte-identical: replacing the packaged archive requires updating the corresponding hash in the compose tool and running the media and packaging tests again.
 
 These notices and source details must accompany a redistributed profile. Preserve the LGPL requirements to provide corresponding source and permit modification and relinking of the LGPL components; audit the final distribution and its complete dependencies before redistribution.
+
+## Linux x86-64 profiles
+
+The Linux profiles use the same upstream VLC, FFmpeg, zlib and extended Opus, libogg and dav1d sources and patches listed above. They additionally use the LGPL-2.1-or-later VLC ALSA output module and require the host ALSA library. The GPL mono and deinterlace modules are excluded. `rebuild-linux.sh` builds on Ubuntu 24.04 using GCC, autotools, pkg-config, make, Meson, Ninja, NASM and ALSA development headers. It installs VLC into the work directory before selecting modules so no build-directory RUNPATH is retained. Rebuilt binaries are not guaranteed to match byte for byte; update hashes and repeat format and distribution tests.

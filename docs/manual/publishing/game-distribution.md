@@ -27,7 +27,7 @@
 
 目前精简档检查的视频像素格式为 8 位 `yuv420p`：H.264 Baseline/Constrained Baseline/Main/High、HEVC Main、VP8/VP9 profile 0、AV1 profile 0 和 MPEG-4 Simple；AAC 限 LC。音轨可省略，存在时最多两个声道。检测不到这些参数时会拒绝，而不是按扩展名推测。
 
-无视频、基础、扩展目前只支持 `win-x64` 运行包；基础和扩展的内容含视频时，需在 Windows x64 运行合包工具进行检查。基础和扩展需要包含对应版本载荷的 Sample 模板和随合包工具提供的探测器；旧运行包缺少载荷时会报错。内容目录中有资源补丁时，这三个档位会拒绝合包；之后另行安装的补丁不会被提前检查。发行物只保留选中的原生载荷及其许可资料，完整兼容和无视频不保留两套备用载荷。公开分发前应遵守所附第三方许可和源码提供要求。
+无视频、基础、扩展支持 `win-x64` 和 `linux-x64` 运行包；基础和扩展的内容含视频时，需在 Windows 或 Linux x64 运行带可信探测器的合包工具进行检查。Linux 载荷已在 Ubuntu 24.04/WSLg 验证原生解码、鉴赏播放和四档样例发行物的启动退出；真实图形设备和音频听感尚待验证。Linux 保留其他可能被宿主使用的媒体依赖，因此删除 VLC 后仍会留下部分原生库。基础和扩展需要包含对应版本载荷的 Sample 模板和随合包工具提供的探测器；旧运行包缺少载荷时会报错。内容目录中有资源补丁时，这三个档位会拒绝合包；之后另行安装的补丁不会被提前检查。发行物只保留选中的原生载荷及其许可资料，完整兼容和无视频不保留两套备用载荷。公开分发前应遵守所附第三方许可和源码提供要求。
 
 ```sh
 ./Tools/compose.sh --runtime 'GalNet-Sample-linux-x64.tar.gz' --content 'MyGame.galpak' --output 'MyGame.tar.gz'
@@ -43,7 +43,7 @@ Linux 本地候选归档见[引擎发布](engine-release.md)；macOS `compose` �
 
 ## 从应用源码构建并合包
 
-`build-compose` 对显式选择的应用 `.csproj` 执行 SDK 检查、锁定还原、普通自包含发布，再封装标准布局并调用相同的严格 `compose`。它不编译作者项目内容，也不修改旧运行包。需要项目要求的 .NET SDK、原生工具及锁文件；`global.json` 在应用项目目录生效，`--sdk-version` 可额外要求解析结果精确匹配。
+`build-compose` 对显式选择的应用 `.csproj` 执行 SDK 检查、还原和自包含发布，再封装标准布局并调用相同的严格 `compose`。它不编译作者项目内容，也不修改旧运行包。需要项目要求的 .NET SDK、原生工具及锁文件；`global.json` 在应用项目目录生效，`--sdk-version` 可额外要求解析结果精确匹配。
 
 ```powershell
 ./Tools/build-compose.ps1 --app-project 'src/Samples/GalNet.Sample.CrossPlatform/GalNet.Sample.CrossPlatform.Desktop/GalNet.Sample.CrossPlatform.Desktop.csproj' `
@@ -51,9 +51,11 @@ Linux 本地候选归档见[引擎发布](engine-release.md)；macOS `compose` �
   --version 1.0.0 --configuration Release --publish-profile WindowsReadyToRun --output MyGame.zip
 ```
 
-也可直接运行 `GalNet.Editor.Headless[.exe] build-compose ...` 或 `Tools/build-compose.sh`。只接受 win-x64/linux-x64；配置默认 Release，flavor 默认 Player，可传 `--sample-flavor Developer`。`--publish-profile` 是应用项目中已存在的 profile 名称，不接受路径；构建统一关闭 AOT、单文件、裁剪和 R2R，使用普通自包含 apphost。
+也可直接运行 `GalNet.Editor.Headless[.exe] build-compose ...` 或 `Tools/build-compose.sh`。只接受 win-x64/linux-x64；配置默认 Release，flavor 默认 Player，可传 `--sample-flavor Developer`。`--publish-profile` 是应用项目中已存在的 profile 名称，不接受路径。`--compilation` 可选 `IL`、`R2R`、`AOT`，默认 `IL`；AOT 隐含裁剪，最终链接警告视为错误，并使用临时还原图而不改日常锁文件。Player 和 Developer 均支持启动参数；仅 Developer 启用调试工具。
 
-应用发布输出必须包含显式 `--entry-point` 文件、对应自包含运行时及 Core/Builtins/Project.Contracts 三份契约。封装统一使用 `lib/docs/pak`；Windows 入口为 `lib/<apphost.exe>`，保持 SDK apphost 与托管程序集相邻，Linux 根目录的 sh 入口设置自己的 loader 路径并调用 `lib/<apphost>`。应用需按 application-layout.json 定位内容和可写用户目录，不能硬编码工作目录。不同布局的定制宿主需自行适配后使用预编译 compose，不猜测任意 csproj 的入口。
+`--msbuild-properties` 接受 JSON 对象，附加字符串、数字或布尔 MSBuild 属性；例如 `--msbuild-properties '{"ContinuousIntegrationBuild":true}'`。附加属性可覆盖一般默认值；构建模式、目标 RID、版本、配置、profile、调试 flavor 和严格 AOT 链接由对应 CLI 选项或既定要求控制，不能通过附加属性覆盖。按目标平台准备 AOT 原生工具链；不要从 Windows x64 的验证推断 Linux AOT 已验收。
+
+应用发布输出必须包含显式 `--entry-point` 文件及 Core/Builtins/Project.Contracts 三份契约。IL/R2R 发布还需要自包含运行时；AOT 不依赖 CoreCLR，GalNet Player 的发布目标从原生编译器实际使用的 IL 输入中捕获三份契约并验证构建期间未变化，放入 `lib/contracts` 供合包核对。封装统一使用 `lib/docs/pak`；Windows 入口为 `lib/<apphost.exe>`，Linux 根目录的 sh 入口设置自己的 loader 路径并调用 `lib/<apphost>`。应用需按 application-layout.json 定位内容和可写用户目录，不能硬编码工作目录。不同布局的定制宿主需自行适配后使用预编译 compose，不猜测任意 csproj 的入口。
 
 Linux 另需 `--media-directory <准备好的目录>`，其中包含 native、licenses、media-manifest.json，格式来自 prepare-linux-media.py；`--miniaudio-native <目标动态库>` 可把已编译的音频库交给项目。Windows 构建 Linux 时必须提供目标库，不能使用 Windows native。示例使用 `--runtime-id linux-x64 --entry-point GalNet.Sample.CrossPlatform.Desktop --publish-profile Desktop --miniaudio-native libgalnet_miniaudio.so --media-directory linux-media --output MyGame.tar.gz`。媒体库核对 ELF x64，完整目标系统加载仍需 Linux 实跑。
 

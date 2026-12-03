@@ -9,17 +9,20 @@ public static partial class GameDistributionComposer
 {
     private static readonly IReadOnlyDictionary<string, string> VideoProfileHashes = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["basic"] = "55fbd8a26a91618e2ad72e5d4b0e28a4db5b95aa76ddf10146b2b12bc8bad181",
-        ["extended"] = "4f0d7b05c2e9334d9e645cddd1f452fb2893493ee96f036b7de030f13575332e"
+        ["win-x64/basic"] = "55fbd8a26a91618e2ad72e5d4b0e28a4db5b95aa76ddf10146b2b12bc8bad181",
+        ["win-x64/extended"] = "4f0d7b05c2e9334d9e645cddd1f452fb2893493ee96f036b7de030f13575332e",
+        ["linux-x64/basic"] = "f835287ac207f75ebedc25b63df6c5ae698ced22a387edfacd61ec6c086a89f3",
+        ["linux-x64/extended"] = "1265efb505791ee0eeba3087840c9d5b20fd9aea9f185498eb7f281d314a8a80"
     };
 
     private static async Task InstallVideoProfileAsync(string game, ApplicationPackageLayout layout, string profile, string target, CancellationToken ct)
     {
-        if (!VideoProfileHashes.TryGetValue(profile, out var hash)) throw new InvalidDataException($"Unknown video profile '{profile}'.");
-        var source = FileSystemPaths.ResolveRelativeFile(game, $"{layout.ManagedDirectory}/video-profiles/win-x64/{profile}.zip");
+        var rid = layout.RuntimeIdentifier;
+        if (!VideoProfileHashes.TryGetValue($"{rid}/{profile}", out var hash)) throw new InvalidDataException($"Unknown video profile '{profile}' for '{rid}'.");
+        var source = FileSystemPaths.ResolveRelativeFile(game, $"{layout.ManagedDirectory}/video-profiles/{rid}/{profile}.zip");
         if (!File.Exists(source)) throw new InvalidDataException($"The runtime does not include the '{profile}' video profile; use a current template.");
         await RequireHashAsync(source, hash, ct);
-        await ExtractRuntimeAsync(source, Path.Combine(target, "win-x64"), ct);
+        await ExtractRuntimeAsync(source, rid == "win-x64" ? Path.Combine(target, rid) : target, ct);
     }
 
     private static async Task RequireHashAsync(string path, string expected, CancellationToken ct)
@@ -31,20 +34,33 @@ public static partial class GameDistributionComposer
 
     private static async Task VerifyVideoFormatAsync(byte[] bytes, string resourcePath, string profile, string stage, CancellationToken ct)
     {
-        if (!OperatingSystem.IsWindows() || System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture != System.Runtime.InteropServices.Architecture.X64)
-            throw new InvalidDataException("Checking this Windows video profile currently requires the Windows x64 compose tool.");
-        var probeDirectory = Path.Combine(AppContext.BaseDirectory, "VideoProbe", "win-x64");
-        var executable = Path.Combine(probeDirectory, "ffprobe.exe");
-        var pthread = Path.Combine(probeDirectory, "libwinpthread-1.dll");
-        if (!File.Exists(executable) || !File.Exists(pthread)) throw new InvalidDataException("The trusted video inspection tool is missing.");
-        await RequireHashAsync(executable, "3539424aadf13bf123c5bc98bb34f3cc5fcd3f5f2f917e32298318dd27b4c327", ct);
-        await RequireHashAsync(pthread, "db1a0fc43ab2f0f8d9c87712567f79601b5f868b9bed514d3335f9016de692ec", ct);
+        if (System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture != System.Runtime.InteropServices.Architecture.X64 || !(OperatingSystem.IsWindows() || OperatingSystem.IsLinux()))
+            throw new InvalidDataException("Video inspection currently requires a Windows or Linux x64 compose tool.");
+        var linux = OperatingSystem.IsLinux();
+        var probeDirectory = Path.Combine(AppContext.BaseDirectory, "VideoProbe", linux ? "linux-x64" : "win-x64");
+        var executable = Path.Combine(probeDirectory, linux ? "ffprobe" : "ffprobe.exe");
+        if (!File.Exists(executable)) throw new InvalidDataException("The trusted video inspection tool is missing.");
+        await RequireHashAsync(executable, linux ? "ef86d4cffefe840af4c0a7aa1a4f98ff6448747b7d70f2258192b03ac20a0c58" : "3539424aadf13bf123c5bc98bb34f3cc5fcd3f5f2f917e32298318dd27b4c327", ct);
+        if (!linux)
+        {
+            var pthread = Path.Combine(probeDirectory, "libwinpthread-1.dll");
+            if (!File.Exists(pthread)) throw new InvalidDataException("The trusted video inspection tool is missing.");
+            await RequireHashAsync(pthread, "db1a0fc43ab2f0f8d9c87712567f79601b5f868b9bed514d3335f9016de692ec", ct);
+        }
         var container = IdentifyVideoContainer(bytes);
         if (container is null) throw new InvalidDataException($"Cannot identify the container of video '{resourcePath}' for '{profile}'.");
         var input = Path.Combine(stage, "video-" + Guid.NewGuid().ToString("N"));
         await File.WriteAllBytesAsync(input, bytes, ct);
+        var stagedProbe = linux ? Path.Combine(stage, "ffprobe-" + Guid.NewGuid().ToString("N")) : null;
         try
         {
+            if (stagedProbe is not null)
+            {
+                File.Copy(executable, stagedProbe);
+                await RequireHashAsync(stagedProbe, "ef86d4cffefe840af4c0a7aa1a4f98ff6448747b7d70f2258192b03ac20a0c58", ct);
+                if (OperatingSystem.IsLinux()) File.SetUnixFileMode(stagedProbe, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                executable = stagedProbe;
+            }
             var json = await RunVideoProbeAsync(executable, probeDirectory, resourcePath, profile,
                 ["-show_entries", "format=format_name:stream=codec_name,codec_type,profile,pix_fmt,field_order,channels", "-of", "json", input], ct);
             using var document = JsonDocument.Parse(json);
@@ -91,7 +107,7 @@ public static partial class GameDistributionComposer
         }
         catch (Exception error) when (error is JsonException or KeyNotFoundException or InvalidOperationException)
         { throw new InvalidDataException($"Cannot identify the tracks of video '{resourcePath}'.", error); }
-        finally { File.Delete(input); }
+        finally { File.Delete(input); if (stagedProbe is not null) File.Delete(stagedProbe); }
     }
 
     private static async Task<string> RunVideoProbeAsync(string executable, string directory, string path, string profile, string[] arguments, CancellationToken ct)

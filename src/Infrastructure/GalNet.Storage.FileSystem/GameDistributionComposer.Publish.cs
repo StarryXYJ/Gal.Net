@@ -5,11 +5,11 @@ using GalNet.Assets;
 namespace GalNet.Storage.FileSystem;
 
 public sealed record PublishedApplicationOptions(string RuntimeIdentifier, string EntryPoint, string Version,
-    string SampleFlavor = "Player", string? MediaDirectory = null);
+    string SampleFlavor = "Player", string? MediaDirectory = null, bool NativeAot = false, bool ReadyToRun = false);
 
 public static partial class GameDistributionComposer
 {
-    /// <summary>Wraps a normal self-contained publish in the explicit lib/docs/pak application protocol.</summary>
+    /// <summary>Wraps a self-contained IL, ReadyToRun or Native AOT publish in the lib/docs/pak application protocol.</summary>
     public static async Task PreparePublishedRuntimeAsync(string publishedDirectory, string output,
         PublishedApplicationOptions options, CancellationToken cancellationToken = default)
     {
@@ -18,6 +18,7 @@ public static partial class GameDistributionComposer
         FileSystemPaths.ValidateRelativeFile(options.EntryPoint);
         if (options.EntryPoint.Contains('/') || options.SampleFlavor is not ("Player" or "Developer") || string.IsNullOrWhiteSpace(options.Version))
             throw new ArgumentException("Specify a published apphost filename, version and Player/Developer flavor.");
+        if (options.NativeAot && options.ReadyToRun) throw new ArgumentException("Native AOT and ReadyToRun are mutually exclusive.");
         var source = Path.GetFullPath(publishedDirectory);
         var target = Path.GetFullPath(output);
         if (linux != IsTarGz(target) || (!linux && !target.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)))
@@ -30,8 +31,10 @@ public static partial class GameDistributionComposer
         }
         FileSystemPaths.RequireNoLinks(target, "Output cannot use links.");
         if (File.Exists(target) || Directory.Exists(target)) throw new IOException("Runtime output already exists.");
-        foreach (var required in new[] { options.EntryPoint, linux ? "libcoreclr.so" : "coreclr.dll",
-                     "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll", "GalNet.Project.Contracts.dll" })
+        var requiredFiles = options.NativeAot
+            ? new[] { options.EntryPoint, "contracts/GalNet.Core.dll", "contracts/GalNet.Contracts.Builtins.dll", "contracts/GalNet.Project.Contracts.dll" }
+            : new[] { options.EntryPoint, linux ? "libcoreclr.so" : "coreclr.dll", "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll", "GalNet.Project.Contracts.dll" };
+        foreach (var required in requiredFiles)
             if (!File.Exists(FileSystemPaths.ResolveRelativeFile(source, required)))
                 throw new InvalidDataException($"Self-contained publish is missing '{required}'.");
         if (linux && options.MediaDirectory is null) throw new ArgumentException("Linux publishing requires a prepared private media directory.");
@@ -52,12 +55,15 @@ public static partial class GameDistributionComposer
             if (linux)
             {
                 var media = Path.GetFullPath(options.MediaDirectory!);
-                await CopyTreeAsync(Path.Combine(media, "native"), Path.Combine(root, "lib/native"), cancellationToken);
+                var bundle = Path.Combine(root, "lib/native/vlc-bundle");
+                if (Directory.Exists(bundle) || File.Exists(bundle)) throw new InvalidDataException("Published application uses the reserved VLC bundle path.");
+                await CopyTreeAsync(Path.Combine(media, "native"), bundle, cancellationToken);
+                await File.WriteAllTextAsync(Path.Combine(root, "docs/vlc-bundle.json"), "{\"schemaVersion\":1}\n", cancellationToken);
                 await CopyTreeAsync(Path.Combine(media, "licenses"), Path.Combine(root, "docs/licenses"), cancellationToken);
                 FileSystemPaths.RequireNoLinks(Path.Combine(media, "media-manifest.json"), "Media provenance cannot use links.");
                 File.Copy(Path.Combine(media, "media-manifest.json"), Path.Combine(root, "docs/native-media.json"));
                 foreach (var required in new[] { "libvlc.so.5", "libvlccore.so.9", "vlc/plugins/codec/libavcodec_plugin.so" })
-                    if (!File.Exists(Path.Combine(root, "lib/native", required))) throw new InvalidDataException($"Missing private media library '{required}'.");
+                    if (!File.Exists(Path.Combine(bundle, required))) throw new InvalidDataException($"Missing private media library '{required}'.");
                 foreach (var library in Directory.EnumerateFiles(Path.Combine(root, "lib"), "*", SearchOption.AllDirectories)
                              .Where(path => Path.GetFileName(path).EndsWith(".so", StringComparison.Ordinal)
                                  || Path.GetFileName(path).Contains(".so.", StringComparison.Ordinal)))
@@ -68,8 +74,8 @@ public static partial class GameDistributionComposer
                         throw new InvalidDataException($"Not an x64 ELF library: '{library}'.");
                 }
                 var launcher = "#!/bin/sh\nset -eu\napp_root=$(CDPATH= cd -- \"$(dirname -- \"$0\")\" && pwd)\n"
-                    + "export LD_LIBRARY_PATH=\"$app_root/lib/native:$app_root/lib/native/vlc:$app_root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}\"\n"
-                    + "export VLC_PLUGIN_PATH=\"$app_root/lib/native/vlc/plugins\"\n"
+                    + "export LD_LIBRARY_PATH=\"$app_root/lib/native:$app_root/lib/native/vlc-bundle:$app_root/lib/native/vlc-bundle/vlc:$app_root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}\"\n"
+                    + "export VLC_PLUGIN_PATH=\"$app_root/lib/native/vlc-bundle/vlc/plugins\"\n"
                     + "if [ -e /dev/dxg ] && [ -z \"${GALLIUM_DRIVER:-}\" ]; then export GALLIUM_DRIVER=d3d12; fi\n"
                     + "exec \"$app_root/lib/\"'" + options.EntryPoint.Replace("'", "'\"'\"'") + "' \"$@\"\n";
                 await File.WriteAllTextAsync(Path.Combine(root, options.EntryPoint), launcher, cancellationToken);
@@ -78,7 +84,7 @@ public static partial class GameDistributionComposer
             var layout = new ApplicationPackageLayout
             {
                 RuntimeIdentifier = options.RuntimeIdentifier, EntryPoint = linux ? options.EntryPoint : entry,
-                ManagedDirectory = "lib", ContractsDirectory = "lib", ContentDirectory = "pak"
+                ManagedDirectory = "lib", ContractsDirectory = options.NativeAot ? "lib/contracts" : "lib", ContentDirectory = "pak"
             };
             await File.WriteAllTextAsync(Path.Combine(root, "docs/README.txt"),
                 $"Source-built GalNet application {options.Version}\nStart {layout.EntryPoint} from the package root. Keep the complete directory together.\n"
@@ -87,7 +93,8 @@ public static partial class GameDistributionComposer
             var manifest = new JsonObject
             {
                 ["schemaVersion"] = 1, ["product"] = "GalNet", ["package"] = "Sample", ["version"] = options.Version,
-                ["runtime"] = options.RuntimeIdentifier, ["selfContained"] = true, ["readyToRun"] = false,
+                ["runtime"] = options.RuntimeIdentifier, ["selfContained"] = true, ["readyToRun"] = options.ReadyToRun,
+                ["nativeAot"] = options.NativeAot,
                 ["sampleFlavor"] = options.SampleFlavor, ["nativeEntryPoint"] = entry,
                 ["files"] = JsonSerializer.SerializeToNode(await CaptureFilesAsync(root, cancellationToken), Options)
             };

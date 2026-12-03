@@ -1,3 +1,7 @@
 # Windows media inspection tool
 
 The inspection tool is FFprobe from FFmpeg 4.4.5, built for Windows x64 using the extended FFmpeg contrib configuration in extended-ffmpeg.patch, with the FFprobe program, FFmpeg AV1 decoder and libdav1d decoder enabled. The corresponding source is https://ffmpeg.org/releases/ffmpeg-4.4.5.tar.xz (SHA-256 f9514e0d3515aee5a271283df71636e1d1ff7274b15853bcd84e144be416ab07). FFmpeg is licensed under LGPL 2.1 or later; its license is included here. It statically links zlib 1.3.1 (https://github.com/madler/zlib/releases/download/v1.3.1/zlib-1.3.1.tar.xz, SHA-256 38ef96b8dfe510d42707d9c781877914792541133e1870841463bfa73f883e32; notice in zlib.txt) and dav1d 1.5.1 (https://download.videolan.org/pub/videolan/dav1d/1.5.1/dav1d-1.5.1.tar.xz, SHA-256 401813f1f89fa8fd4295805aa5284d9aed9bc7fc1fdbe554af4292f64cbabe21; notice in dav1d.txt). The accompanying libwinpthread-1.dll is from mingw-w64; its copyright and license notices are in mingw-w64.txt. `rebuild-probe.sh` rebuilds the tool after the extended profile's `rebuild.sh` has prepared its dependencies. Update the compose tool's hashes and retest if the binaries change.
+
+## Linux x86-64 media inspection tool
+
+The Linux FFprobe is built from the same FFmpeg and dav1d sources and feature configuration on Ubuntu 24.04. `rebuild-probe-linux.sh` rebuilds it after `rebuild-linux.sh extended`; its binary is checked against a fixed SHA-256 before execution. Update that hash and repeat inspection tests after a rebuild.

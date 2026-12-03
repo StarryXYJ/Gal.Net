@@ -476,3 +476,11 @@
 - [ToolTip.IsEnabled 禁用目标](lessons/L-20261031-03-tooltip-enabled-target.md)：它是继承的 InputElement.IsEnabled，空提示用 Tip=null，不能绑定 HasName 来开关 tooltip；检查真实控件启用与点击状态。
 - [控制台输入取消与读取所有权](lessons/L-20261102-13-console-input-ownership.md)：WaitAsync 只取消等待，不取消底层 ReadLine；单会话串行拥有读取，取消后交接待完成结果。
 - [调试热重载以作者操作范围分类](lessons/L-20261103-04-debug-hot-reload-author-scope.md)：Editor UI 修改以 AuthorChangeJournal 的 Group/Entry 范围分类；构建产物不反推修改来源，外部重载和未知范围统一要求重新开始。
+
+- [Android 增量发布应用 ID](lessons/L-20261201-05-android-incremental-application-id.md)：切换 ApplicationId 后 APK 文件名不保证内部清单已更新；安装前用 aapt 核对包名，按约定处理共享构建产物。
+
+- [WSL APT 临时目录权限](lessons/L-20261201-06-wsl-apt-drvfs-permissions.md)：APT 独立索引在 Windows 挂载目录可能因 fchmod 失败；依项目约定说明并取得许可后选择 Linux 文件系统工作目录。
+
+- [Linux VLC 插件路径](lessons/L-20261201-07-linux-vlc-plugin-path-initialization.md)：系统加载模式未显式给目录时保留启动脚本的 VLC_PLUGIN_PATH；原生探针不能证明托管初始化保留路径。
+
+- [非零视频帧与颜色验证](lessons/L-20261201-08-video-nonzero-frames-do-not-prove-color.md)：Android 精简库可播放但偏蓝；验证参考颜色及真实呈现，不能只断言帧非零。

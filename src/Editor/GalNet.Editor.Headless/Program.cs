@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using GalNet.Assets;
 using GalNet.Contracts.Builtins.Assets;
 using GalNet.Contracts.Builtins.Gallery;
 using GalNet.Core.Assets;
@@ -76,6 +77,28 @@ internal static class Program
                 WriteJson(new ToolResult(_operationId, true, result, []));
                 return 0;
             }
+            if (_operationId == "distribution.video-check")
+            {
+                var content = Path.GetFullPath(invocation.Get("--content")!);
+                var output = invocation.Get("--profile-output");
+                if (output is not null)
+                {
+                    output = Path.GetFullPath(output);
+                    FileSystemPaths.RequireNoLinks(output, "Video profile output cannot use symbolic links.");
+                    if (FileSystemPaths.IsSameOrChild(output, content))
+                        throw new InvalidDataException("Video profile output must be outside the content input.");
+                }
+                var profile = await GameDistributionComposer.VerifyContentVideoProfileAsync(content, invocation.Get("--work")!);
+                if (output is not null)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+                    await using var stream = new FileStream(output, FileMode.CreateNew, FileAccess.Write);
+                    await using var writer = new StreamWriter(stream, new System.Text.UTF8Encoding(false));
+                    await writer.WriteLineAsync(profile);
+                }
+                WriteJson(new ToolResult(_operationId, true, new { videoProfile = profile }, []));
+                return 0;
+            }
             if (_operationId == "distribution.build-compose")
             {
                 using var cancellation = new CancellationTokenSource();
@@ -87,7 +110,8 @@ internal static class Program
                         invocation.Get("--content")!, invocation.Get("--output")!, invocation.Get("--runtime-id")!,
                         invocation.Get("--entry-point")!, invocation.Get("--version")!, invocation.Get("--configuration") ?? "Release",
                         invocation.Get("--sample-flavor") ?? "Player", invocation.Get("--publish-profile"), invocation.Get("--sdk-version"),
-                        invocation.Get("--miniaudio-native"), invocation.Get("--media-directory")), cancellation.Token);
+                        invocation.Get("--miniaudio-native"), invocation.Get("--media-directory"),
+                        invocation.Get("--compilation") ?? "IL", invocation.Get("--msbuild-properties")), cancellation.Token);
                     WriteJson(result);
                     return result.Success ? 0 : 5;
                 }

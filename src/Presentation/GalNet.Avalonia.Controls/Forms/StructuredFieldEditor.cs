@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
@@ -296,8 +297,39 @@ public sealed class StructuredFieldEditor : Expander, IDisposable
         if (shape.Kind == ValueStructureKind.Object)
             return JsonCodec.SerializeToElement(Members(descriptor, type).Where(member => member.Field.DefaultValue is not null || member.Field.IsRequired)
                 .ToDictionary(member => member.Wire, member => member.Field.DefaultValue ?? InitialValue(member.Field.Value, depth + 1)));
-        return JsonCodec.SerializeToElement(type == typeof(string) ? "" : type.IsEnum ? Enum.ToObject(type, Enum.GetValuesAsUnderlyingType(type).GetValue(0)!) : type.IsValueType ? Activator.CreateInstance(type) : null, descriptor.ValueType, descriptor.JsonOptions);
+        var initial = type == typeof(string) ? "" : type.IsEnum ? Enum.ToObject(type, Enum.GetValuesAsUnderlyingType(type).GetValue(0)!)
+            : type.IsValueType ? InitialScalarValue(descriptor, type) : null;
+        return JsonCodec.SerializeToElement(initial, descriptor.ValueType, descriptor.JsonOptions);
     }
+
+    private static object? InitialScalarValue(ValueDescriptor descriptor, Type type)
+    {
+        if (descriptor.TryCreateInitialValue(type, out var value)) return value;
+        if (type == typeof(bool)) return false;
+        if (type == typeof(byte)) return (byte)0;
+        if (type == typeof(sbyte)) return (sbyte)0;
+        if (type == typeof(short)) return (short)0;
+        if (type == typeof(ushort)) return (ushort)0;
+        if (type == typeof(int)) return 0;
+        if (type == typeof(uint)) return 0u;
+        if (type == typeof(long)) return 0L;
+        if (type == typeof(ulong)) return 0UL;
+        if (type == typeof(float)) return 0f;
+        if (type == typeof(double)) return 0d;
+        if (type == typeof(decimal)) return 0m;
+        if (type == typeof(char)) return '\0';
+        if (type == typeof(Guid)) return default(Guid);
+        if (type == typeof(DateTime)) return default(DateTime);
+        if (type == typeof(DateTimeOffset)) return default(DateTimeOffset);
+        if (type == typeof(DateOnly)) return default(DateOnly);
+        if (type == typeof(TimeOnly)) return default(TimeOnly);
+        if (type == typeof(TimeSpan)) return default(TimeSpan);
+        if (JsonSerializer.IsReflectionEnabledByDefault) return CreateReflectionInitialValue(type);
+        throw new NotSupportedException($"An initial value factory is required for '{type.FullName}'.");
+    }
+
+    [RequiresUnreferencedCode("Only used by reflection-enabled hosts for descriptors without an initial value factory.")]
+    private static object? CreateReflectionInitialValue(Type type) => Activator.CreateInstance(type);
     private ChildBinding Bind(FieldDescriptor field, string? wire, int? index)
     { var binding = new ChildBinding(this, field, wire, index, _generation); _bindings.Add(binding); return binding; }
     private async Task<ValueIssue?> CommitObject(IReadOnlyDictionary<string, FieldValue> patch, int generation, CancellationToken token)

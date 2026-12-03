@@ -1,7 +1,8 @@
-<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="PublishAot;SelfContained;RuntimeIdentifier">
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="PublishAot;PublishTrimmed;SelfContained;RuntimeIdentifier">
   <PropertyGroup>
     <!-- This analyzer runs inside the compiler, independent of the player's publish target. -->
     <PublishAot>false</PublishAot>
+    <PublishTrimmed>false</PublishTrimmed>
     <SelfContained>false</SelfContained>
     <RuntimeIdentifier />
     <TargetFramework>netstandard2.0</TargetFramework>

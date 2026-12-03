@@ -96,20 +96,52 @@ public static partial class GameDistributionComposer
             var packed = PackedGameDocuments.ReadGame(await File.ReadAllBytesAsync(Path.Combine(preparedContent, PackedGameDocuments.GameFileName), cancellationToken));
             await VerifyContentAsync(preparedContent, packed, cancellationToken);
             VerifyContracts(game, layout, packed.Manifest);
-            using var settings = JsonDocument.Parse(packed.Documents.GetText("settings.json"));
-            var videoProfile = settings.RootElement.ValueKind == JsonValueKind.Object
-                && settings.RootElement.TryGetProperty("sections", out _)
-                ? (JsonSerializer.Deserialize<GalNet.Core.Configuration.ProjectConfiguration>(settings.RootElement, Options)
-                   ?? throw new InvalidDataException("Invalid project configuration in the game content."))
-                    .Read(GalNet.Core.Configuration.ContentPackagingOptions.Section).VideoProfile
-                : "full";
+            var videoProfile = ReadVideoProfile(packed);
             if (videoProfile != "full")
             {
-                if (linux) throw new InvalidDataException("Video profiles other than full are currently supported only for win-x64 distributions.");
                 await VerifyVideosAsync(preparedContent, packed, videoProfile, stage, cancellationToken);
-                var nativeVideo = FileSystemPaths.ResolveRelativeFile(game, layout.ManagedDirectory + "/libvlc");
-                if (Directory.Exists(nativeVideo)) Directory.Delete(nativeVideo, recursive: true);
-                if (videoProfile != "none") await InstallVideoProfileAsync(game, layout, videoProfile, nativeVideo, cancellationToken);
+                if (linux)
+                {
+                    var media = FileSystemPaths.ResolveRelativeFile(game, layout.ManagedDirectory + "/native");
+                    var bundle = Path.Combine(media, "vlc-bundle");
+                    if (File.Exists(Path.Combine(game, "docs/vlc-bundle.json")))
+                    {
+                        try
+                        {
+                            using var bundleMetadata = JsonDocument.Parse(await File.ReadAllBytesAsync(Path.Combine(game, "docs/vlc-bundle.json"), cancellationToken));
+                            if (!bundleMetadata.RootElement.TryGetProperty("schemaVersion", out var version) || version.GetInt32() != 1)
+                                throw new InvalidDataException("Unknown Linux VLC bundle schema.");
+                        }
+                        catch (Exception error) when (error is JsonException or InvalidOperationException or FormatException)
+                        {
+                            throw new InvalidDataException("Invalid Linux VLC bundle metadata.", error);
+                        }
+                        if (!Directory.Exists(bundle)) throw new InvalidDataException("The declared Linux VLC bundle is missing.");
+                        Directory.Delete(bundle, recursive: true);
+                        if (videoProfile != "none") await InstallVideoProfileAsync(game, layout, videoProfile, bundle, cancellationToken);
+                    }
+                    else
+                    {
+                        if (Directory.Exists(media))
+                        {
+                            var plugins = Path.Combine(media, "vlc");
+                            if (Directory.Exists(plugins)) Directory.Delete(plugins, recursive: true);
+                            foreach (var file in Directory.EnumerateFiles(media))
+                            {
+                                var name = Path.GetFileName(file);
+                                if (name is "libvlc.so" or "libvlccore.so" || name.StartsWith("libvlc.so.", StringComparison.Ordinal)
+                                    || name.StartsWith("libvlccore.so.", StringComparison.Ordinal)) File.Delete(file);
+                            }
+                        }
+                        if (videoProfile != "none") await InstallVideoProfileAsync(game, layout, videoProfile, media, cancellationToken);
+                    }
+                }
+                else
+                {
+                    var nativeVideo = FileSystemPaths.ResolveRelativeFile(game, layout.ManagedDirectory + "/libvlc");
+                    if (Directory.Exists(nativeVideo)) Directory.Delete(nativeVideo, recursive: true);
+                    if (videoProfile != "none") await InstallVideoProfileAsync(game, layout, videoProfile, nativeVideo, cancellationToken);
+                }
             }
             var unusedProfiles = FileSystemPaths.ResolveRelativeFile(game, layout.ManagedDirectory + "/video-profiles");
             if (Directory.Exists(unusedProfiles)) Directory.Delete(unusedProfiles, recursive: true);
@@ -138,6 +170,42 @@ public static partial class GameDistributionComposer
             if (Directory.Exists(stage)) Directory.Delete(stage, recursive: true);
             if (File.Exists(temporary)) File.Delete(temporary);
         }
+    }
+
+    /// <summary>Checks the selected video profile against verified exported content without loading project code.</summary>
+    public static async Task<string> VerifyContentVideoProfileAsync(string content, string workingDirectory,
+        CancellationToken cancellationToken = default)
+    {
+        var source = Path.GetFullPath(content);
+        var work = Path.GetFullPath(workingDirectory);
+        FileSystemPaths.RequireNoLinks(source, "Content cannot use symbolic links.");
+        FileSystemPaths.RequireNoLinks(work, "Video inspection workspace cannot use symbolic links.");
+        if (Directory.Exists(source) && FileSystemPaths.IsSameOrChild(work, source))
+            throw new InvalidDataException("Video inspection workspace must be outside the content directory.");
+        Directory.CreateDirectory(work);
+        var stage = Path.Combine(work, ".video-check-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var prepared = Path.Combine(stage, "content");
+            if (Directory.Exists(source)) await CopyTreeAsync(source, prepared, cancellationToken);
+            else await GalpakInstaller.InstallAsync(source, prepared, cancellationToken);
+            var packed = PackedGameDocuments.ReadGame(await File.ReadAllBytesAsync(Path.Combine(prepared, PackedGameDocuments.GameFileName), cancellationToken));
+            await VerifyContentAsync(prepared, packed, cancellationToken);
+            var profile = ReadVideoProfile(packed);
+            if (profile != "full") await VerifyVideosAsync(prepared, packed, profile, stage, cancellationToken);
+            return profile;
+        }
+        finally { if (Directory.Exists(stage)) Directory.Delete(stage, recursive: true); }
+    }
+
+    private static string ReadVideoProfile(PackedGamePackage packed)
+    {
+        using var settings = JsonDocument.Parse(packed.Documents.GetText("settings.json"));
+        return settings.RootElement.ValueKind == JsonValueKind.Object && settings.RootElement.TryGetProperty("sections", out _)
+            ? (JsonSerializer.Deserialize<GalNet.Core.Configuration.ProjectConfiguration>(settings.RootElement, Options)
+                ?? throw new InvalidDataException("Invalid project configuration in the game content."))
+                .Read(GalNet.Core.Configuration.ContentPackagingOptions.Section).VideoProfile
+            : "full";
     }
 
     private static async Task VerifyVideosAsync(string root, PackedGamePackage packed, string profile, string stage, CancellationToken ct)

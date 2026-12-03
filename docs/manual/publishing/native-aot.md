@@ -10,6 +10,8 @@ Editor 仅发布 R2R。CrossPlatform Player 已在 Windows x64 的一次试编�
 
 该诊断构建最终 ILLink/ILC 警告按错误处理。Player 使用仅排除未使用的 EnumSelector、Ursa NumericUpDown 和 RangeSlider 模板的 Ursa 主题索引；调整 Ursa 版本时需检查主题资源及 AOT 链接。Headless 的 AOT 自检仍见下文，不能据此宣称完整桌面玩家已支持。
 
+Windows x64 的 GameTestCase 基础视频档测试已通过严格 NativeAOT 发布、契约身份和基础视频格式检查；解压后启动观察到窗口、14 个立绘与 22 个特效资源预加载。此次使用独立构建中间目录避免并发构建冲突，CLI 以与原生编译器相同的契约导出内容。截图、完整剧情、视频实际播放、存读档和正常退出尚未在该包验收；不能据此宣称正式发行已完成。
+
 NativeAOT 是可执行宿主的发布选项，不需要独立 AOT 项目。当前复用 `GalNet.Sample.Headless` 验证引擎后端；普通构建仍使用 JIT。SDK 在 NativeAOT 发布时默认关闭反射 JSON。
 
 ## 发布与自检
@@ -63,6 +65,8 @@ resources.Add<ProjectMeta>("project.data", ProjectJsonContext.Default, ".custom"
 ```
 
 资源 DTO 需要公开无参构造函数；目录通过泛型工厂创建默认实例。`GameState.JsonOptions` 是冻结的存档设置，扩展应在其副本上组合 resolver，保持命名、未知字段拒绝和枚举约定一致。通用编码使用 `JsonCodec` 或接收 `JsonTypeInfo` 的框架重载；反射关闭且缺少元数据时明确报错。普通桌面 JIT 保留反射兼容入口。
+
+结构表单为数组或字典新增自定义标量结构体时需要可静态调用的初始值工厂。生成字段 schema 时，可公开无参构造的非泛型结构体会获得工厂；手写描述或其他自定义结构体可在集合或元素的 `ValueDescriptor` 上调用 `WithInitialValueFactory(() => new MyValue())`。工厂应保持该类型原有的无参构造语义，并配合 JSON 源生成元数据。未配置工厂时，普通反射模式沿用原有动态创建；关闭反射的发布会明确报告缺少工厂。
 
 ## 验收边界
 

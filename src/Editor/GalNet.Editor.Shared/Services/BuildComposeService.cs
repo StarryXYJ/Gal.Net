@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using GalNet.Assets;
 using GalNet.Editor.Abstraction.Commands;
@@ -8,7 +9,8 @@ namespace GalNet.Editor.Shared.Services;
 
 public sealed record BuildComposeRequest(string AppProject, string Content, string Output, string RuntimeIdentifier,
     string EntryPoint, string Version, string Configuration = "Release", string SampleFlavor = "Player",
-    string? PublishProfile = null, string? SdkVersion = null, string? MiniaudioNativePath = null, string? MediaDirectory = null);
+    string? PublishProfile = null, string? SdkVersion = null, string? MiniaudioNativePath = null, string? MediaDirectory = null,
+    string Compilation = "IL", string? MsBuildProperties = null);
 public sealed record BuildProcessResult(int ExitCode, string OutputTail, string ErrorTail);
 public sealed record BuildComposeStep(string Name, int? ExitCode, string StandardOutputLog, string StandardErrorLog);
 public sealed record BuildComposeReport(string? SdkVersion, string LogDirectory, IReadOnlyList<BuildComposeStep> Steps,
@@ -39,6 +41,8 @@ public sealed class BuildComposeService(IBuildComposeProcessRunner? runner = nul
         foreach (var value in new[] { request.Configuration, request.Version, request.SdkVersion, request.PublishProfile })
             if (value is not null && !Regex.IsMatch(value, @"\A[A-Za-z0-9][A-Za-z0-9_.-]*\z")) throw new ArgumentException("Invalid build configuration, version, SDK or profile.");
         if (request.SampleFlavor is not ("Player" or "Developer")) throw new ArgumentException("Select Player or Developer.");
+        if (request.Compilation is not ("IL" or "R2R" or "AOT")) throw new ArgumentException("Select IL, R2R or AOT compilation.");
+        var extraProperties = ParseProperties(request.MsBuildProperties);
         if (request.PublishProfile == "WindowsReadyToRun" && linux) throw new ArgumentException("WindowsReadyToRun is a win-x64 profile; use Desktop for Linux.");
         FileSystemPaths.ValidateRelativeFile(request.EntryPoint);
         if (request.EntryPoint.Contains('/') || request.EntryPoint.Any(char.IsControl)) throw new ArgumentException("Entry point must be a published apphost filename.");
@@ -89,14 +93,27 @@ public sealed class BuildComposeService(IBuildComposeProcessRunner? runner = nul
             if (request.SdkVersion is { } expected && sdk != expected) return Fail("build.sdkMismatch", $"Expected SDK {expected}, resolved {sdk}.");
             var publish = Path.Combine(stage, "publish");
             var args = new List<string> { "publish", project, "-c", request.Configuration, "-r", request.RuntimeIdentifier,
-                "--self-contained", "true", "-o", publish, "-p:UseAppHost=true", "-p:PublishSingleFile=false", "-p:PublishTrimmed=false",
-                "-p:PublishAot=false", "-p:PublishReadyToRun=false", "-p:RestoreLockedMode=true", "-p:NuGetAudit=false",
+                "--self-contained", "true", "-o", publish, "-p:UseAppHost=true", "-p:PublishSingleFile=false",
+                "-p:PublishAot=" + (request.Compilation == "AOT" ? "true" : "false"),
+                "-p:PublishReadyToRun=" + (request.Compilation == "R2R" ? "true" : "false"),
+                "-p:PublishTrimmed=" + (request.Compilation == "AOT" ? "true" : "false"),
+                "-p:RestoreLockedMode=true", "-p:NuGetAudit=false",
                 "-p:UseSharedCompilation=false", "-m:1", "-nr:false", "-p:Version=" + request.Version,
                 "-p:EnableGameDebugging=" + (request.SampleFlavor == "Developer" ? "true" : "false"),
-                "-p:EnableLaunchArguments=" + (request.SampleFlavor == "Developer" ? "true" : "false") };
+                "-p:EnableLaunchArguments=true" };
+            if (request.Compilation == "AOT")
+            {
+                args.Add("-p:GalNetEmitAotContracts=true");
+                args.Add("-p:IlcTreatWarningsAsErrors=true");
+                args.Add("-p:ILLinkTreatWarningsAsErrors=true");
+                args.Add("-p:RestorePackagesWithLockFile=false");
+                args.Add("-p:RestoreLockedMode=false");
+                args.Add("-p:NuGetLockFilePath=" + EscapeMsBuild(Path.Combine(stage, "unused.lock.json")));
+            }
             if (request.PublishProfile is { } selected) args.Add("-p:PublishProfile=" + selected);
             if (request.PublishProfile == "Desktop") args.Add("-p:GalNetDesktopPublishTarget=" + request.RuntimeIdentifier);
             if (request.MiniaudioNativePath is { } library) args.Add("-p:GalNetMiniaudioNativePath=" + EscapeMsBuild(Path.GetFullPath(library)));
+            args.AddRange(extraProperties);
             // Restore separately: publish's implicit restore can clear the RID for
             // portable analyzer references even though the selected profile lock is RID-specific.
             var restoreArgs = new List<string> { "restore", project,
@@ -114,7 +131,8 @@ public sealed class BuildComposeService(IBuildComposeProcessRunner? runner = nul
             if (built.ExitCode != 0) return Fail("build.publishFailed", $"dotnet publish failed ({built.ExitCode}). See build logs.");
             var runtime = Path.Combine(stage, linux ? "runtime.tar.gz" : "runtime.zip");
             await GameDistributionComposer.PreparePublishedRuntimeAsync(publish, runtime,
-                new(request.RuntimeIdentifier, request.EntryPoint, request.Version, request.SampleFlavor, request.MediaDirectory), cancellationToken);
+                new(request.RuntimeIdentifier, request.EntryPoint, request.Version, request.SampleFlavor, request.MediaDirectory,
+                    NativeAot: request.Compilation == "AOT", ReadyToRun: request.Compilation == "R2R"), cancellationToken);
             var distribution = await GameDistributionComposer.ComposeAsync(runtime, content, target, cancellationToken);
             return new("distribution.build-compose", true, new BuildComposeReport(sdk, logs, steps.ToArray(), distribution), []);
         }
@@ -134,6 +152,34 @@ public sealed class BuildComposeService(IBuildComposeProcessRunner? runner = nul
 
     private static string EscapeMsBuild(string value) => string.Concat(value.Select(character => "%*?@$();,'".Contains(character)
         ? "%" + ((int)character).ToString("X2", System.Globalization.CultureInfo.InvariantCulture) : character.ToString()));
+
+    private static List<string> ParseProperties(string? json)
+    {
+        if (json is null) return [];
+        using var document = JsonDocument.Parse(json);
+        if (document.RootElement.ValueKind != JsonValueKind.Object) throw new ArgumentException("MSBuild properties must be a JSON object.");
+        var result = new List<string>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var property in document.RootElement.EnumerateObject())
+        {
+            if (!Regex.IsMatch(property.Name, @"\A[A-Za-z_][A-Za-z0-9_.-]*\z") || !names.Add(property.Name))
+                throw new ArgumentException("MSBuild property names must be unique valid identifiers.");
+            if (new[] { "PublishAot", "PublishReadyToRun", "PublishTrimmed", "Version", "Configuration", "RuntimeIdentifier",
+                    "PublishProfile", "EnableGameDebugging", "IlcTreatWarningsAsErrors", "ILLinkTreatWarningsAsErrors" }
+                .Contains(property.Name, StringComparer.OrdinalIgnoreCase))
+                throw new ArgumentException($"Set '{property.Name}' using its CLI option; AOT linker warnings remain errors.");
+            var value = property.Value.ValueKind switch
+            {
+                JsonValueKind.String => property.Value.GetString()!,
+                JsonValueKind.True => "true",
+                JsonValueKind.False => "false",
+                JsonValueKind.Number => property.Value.GetRawText(),
+                _ => throw new ArgumentException("MSBuild property values must be strings, numbers or booleans.")
+            };
+            result.Add("-p:" + property.Name + "=" + EscapeMsBuild(value));
+        }
+        return result;
+    }
 }
 
 public sealed class BuildComposeProcessRunner : IBuildComposeProcessRunner

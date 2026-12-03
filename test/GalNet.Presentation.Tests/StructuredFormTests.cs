@@ -15,6 +15,63 @@ namespace GeneralTest.Presentation;
 
 public sealed class StructuredFormTests
 {
+    [JsonConverter(typeof(ConstructedScalarConverter))]
+    public readonly struct ConstructedScalar
+    {
+        public ConstructedScalar() => Number = 17;
+        public ConstructedScalar(int number) => Number = number;
+        public int Number { get; }
+    }
+
+    public sealed class ConstructedScalarConverter : JsonConverter<ConstructedScalar>
+    {
+        public override ConstructedScalar Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => new(reader.GetInt32());
+        public override void Write(Utf8JsonWriter writer, ConstructedScalar value, JsonSerializerOptions options) => writer.WriteNumberValue(value.Number);
+    }
+
+    [Test]
+    public void StructureCacheKeepsFactoriesFromEachDescriptor()
+    {
+        var options = new JsonSerializerOptions { TypeInfoResolver = ScalarJsonContext.Default };
+        var first = new ValueDescriptor(typeof(ConstructedScalar[]), jsonOptions: options).WithInitialValueFactory(() => new ConstructedScalar(17));
+        var second = new ValueDescriptor(typeof(ConstructedScalar[]), jsonOptions: options).WithInitialValueFactory(() => new ConstructedScalar(29));
+        using var resolver = new ValueStructureResolver();
+        var firstElement = resolver.Resolve(new("first", first)).Element!.Value;
+        var secondElement = resolver.Resolve(new("second", second)).Element!.Value;
+        Assert.That(firstElement.TryCreateInitialValue(typeof(ConstructedScalar), out var firstValue), Is.True);
+        Assert.That(secondElement.TryCreateInitialValue(typeof(ConstructedScalar), out var secondValue), Is.True);
+        Assert.That(((ConstructedScalar)firstValue!).Number, Is.EqualTo(17));
+        Assert.That(((ConstructedScalar)secondValue!).Number, Is.EqualTo(29));
+    }
+
+    [TestCase(0)]
+    [TestCase(1)]
+    [TestCase(2)]
+    public async Task ArrayInitialValuePreservesCustomStructConstructor(int factoryMode)
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ThemeTestApplication).Assembly);
+        await session.Dispatch<bool>(() =>
+        {
+            var descriptor = factoryMode == 2 ? GeneratedScalarOptions.Schema.Single().Value : new ValueDescriptor(typeof(ConstructedScalar[]));
+            descriptor = descriptor.WithJsonOptions(new JsonSerializerOptions { TypeInfoResolver = ScalarJsonContext.Default });
+            if (factoryMode == 1) descriptor = descriptor.WithInitialValueFactory(static () => new ConstructedScalar());
+            var binding = new Binding("[]");
+            var form = Form(new("values", descriptor), binding);
+            var window = Mount(form);
+            try
+            {
+                var editor = (StructuredFieldEditor)form.Editors.Single().Control;
+                editor.IsExpanded = true;
+                Pump(window);
+                Click(editor, "add");
+                Pump(window);
+                Assert.That(binding.Value.Json!.Value[0].GetInt32(), Is.EqualTo(17));
+            }
+            finally { window.Close(); }
+            return Task.FromResult(true);
+        }, CancellationToken.None);
+    }
+
     [Test]
     public async Task CopyingSemanticScalarElementsKeepsTheirMetadataForTheHostCopyOperation()
     {
@@ -277,7 +334,11 @@ public sealed class StructuredFormTests
     }
 
     private static SchemaForm Form(FieldDescriptor field, Binding binding, EditorRegistry? registry = null) => new() { Schema = [field], Registry = registry ?? EditorRegistry.CreateDefault(), Binding = _ => binding };
-    private static JsonElement Json(string text) => JsonSerializer.Deserialize<JsonElement>(text);
+    private static JsonElement Json(string text)
+    {
+        using var document = JsonDocument.Parse(text);
+        return document.RootElement.Clone();
+    }
     private static void Pump(Window window) { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
     private static void Click(Control root, string name) => root.GetVisualDescendants().OfType<Button>().First(button => button.Name == name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     private static Window Mount(Control control)
@@ -301,6 +362,16 @@ public sealed class StructuredFormTests
         { Commits++; if (Commit is { } commit) return commit(value, token); Value = value; Notify(); return Task.FromResult<ValueIssue?>(null); }
     }
 }
+
+[GenerateFieldSchema]
+public partial class GeneratedScalarOptions
+{
+    [Field(0)] public StructuredFormTests.ConstructedScalar[] Values { get; set; }
+}
+
+[JsonSerializable(typeof(StructuredFormTests.ConstructedScalar[]))]
+[JsonSerializable(typeof(StructuredFormTests.ConstructedScalar))]
+internal partial class ScalarJsonContext : JsonSerializerContext;
 
 [GenerateFieldSchema]
 public partial class StructuredDetails

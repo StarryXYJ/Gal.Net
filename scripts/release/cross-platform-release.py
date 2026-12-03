@@ -157,8 +157,8 @@ def desktop(raw, output, media=None, demo_only=False, game_only=False):
                 (library / executable).chmod(0o755)
                 (root / executable).write_text(
                     '#!/bin/sh\nset -eu\napp_root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\n'
-                    'export LD_LIBRARY_PATH="$app_root/lib/native:$app_root/lib/native/vlc:$app_root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\n'
-                    'export VLC_PLUGIN_PATH="$app_root/lib/native/vlc/plugins"\n'
+                    'export LD_LIBRARY_PATH="$app_root/lib/native:$app_root/lib/native/vlc-bundle:$app_root/lib/native/vlc-bundle/vlc:$app_root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\n'
+                    'export VLC_PLUGIN_PATH="$app_root/lib/native/vlc-bundle/vlc/plugins"\n'
                     'if [ -e /dev/dxg ] && [ -z "${GALLIUM_DRIVER:-}" ]; then export GALLIUM_DRIVER=d3d12; fi\n'
                     f'exec "$app_root/lib/{executable}" "$@"\n', encoding="utf-8", newline="\n")
                 (root / executable).chmod(0o755)
@@ -169,7 +169,11 @@ def desktop(raw, output, media=None, demo_only=False, game_only=False):
                     raise ValueError("Packaged apphost does not target lib/.")
                 shutil.copyfile(host, root / executable)
         if linux:
-            copy_tree(media / "native", library / "native")
+            bundle = library / "native/vlc-bundle"
+            if bundle.exists():
+                raise ValueError("Published application uses the reserved VLC bundle path.")
+            copy_tree(media / "native", bundle)
+            write(root / "docs/vlc-bundle.json", {"schemaVersion": 1})
             copy_tree(media / "licenses", root / "docs/licenses")
             shutil.copyfile(media / "media-manifest.json", root / "docs/native-media.json")
             linux_spec = importlib.util.spec_from_file_location("linux_package", REPO / "scripts/release/package-linux.py")
