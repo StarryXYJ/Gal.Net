@@ -14,7 +14,8 @@ namespace GalNet.Editor.Services;
 public sealed class GameExportService(
     IProjectService projects,
     IResourceTypeCatalog resourceTypes,
-    IGalleryTypeCatalog galleryTypes) : IGameExportService
+    IGalleryTypeCatalog galleryTypes,
+    IBuildComposeProcessRunner? buildRunner = null) : IGameExportService
 {
     public Task<GameExportResult> ExportAsync(string outputDirectory, CancellationToken cancellationToken = default)
         => ExportContentAsync(outputDirectory, directory: false, cancellationToken);
@@ -43,7 +44,7 @@ public sealed class GameExportService(
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!exported.Success) return GameExportResult.Failed(exported.Error ?? "Game content export failed.");
             }
-            var result = await Task.Run(() => new BuildComposeService().BuildAsync(request with { Content = stage }, cancellationToken), cancellationToken);
+            var result = await Task.Run(() => new BuildComposeService(buildRunner).BuildAsync(request with { Content = stage }, cancellationToken), cancellationToken);
             if (result.Success && result.Data is BuildComposeReport { Distribution: { } distribution })
                 return GameExportResult.Succeeded(distribution.PackagePath);
             var message = string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message));

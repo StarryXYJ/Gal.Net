@@ -1,7 +1,11 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
 using GalNet.Assets;
+using GalNet.Contracts.Builtins.Gallery;
+using GalNet.Core.Assets;
 using GalNet.Editor.Abstraction.Services;
+using GalNet.Editor.Services;
+using GalNet.Editor.Shared.Services;
 using GalNet.Editor.ViewModels;
 using GalNet.Editor.Views;
 using GalNet.Storage.FileSystem;
@@ -11,6 +15,62 @@ namespace GeneralTest.Editor;
 
 public sealed partial class ProjectWorkspaceLifecycleTests
 {
+    private sealed class ApplicationExportRunner(string contracts) : IBuildComposeProcessRunner
+    {
+        public Task<BuildProcessResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments,
+            string stdoutLog, string stderrLog, CancellationToken cancellationToken)
+        {
+            if (arguments[0] == "--version") return Task.FromResult(new BuildProcessResult(0, "10.0.401", ""));
+            if (arguments[0] == "publish")
+            {
+                var output = arguments[arguments.ToList().IndexOf("-o") + 1];
+                Directory.CreateDirectory(output);
+                foreach (var file in Directory.GetFiles(contracts, "*.dll")) File.Copy(file, Path.Combine(output, Path.GetFileName(file)));
+                File.Copy(Environment.ProcessPath!, Path.Combine(output, "Player.exe"));
+                File.WriteAllText(Path.Combine(output, "coreclr.dll"), "test fixture");
+            }
+            return Task.FromResult(new BuildProcessResult(0, "", ""));
+        }
+    }
+
+    [Test]
+    public async Task ApplicationExportPanelComposesSavedProjectWithPublishedApplication()
+    {
+        var ui = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EditorFormTestApplication).Assembly);
+        await ui.Dispatch<bool>(async () =>
+        {
+            PrepareGroupTheme();
+            using var services = Services();
+            var projects = services.GetRequiredService<IProjectService>();
+            var project = await projects.CreateAsync(Path.Combine(_root, "Source"), "Content", new(),
+                Path.Combine(AppContext.BaseDirectory, "DefaultContracts"));
+            var template = Path.Combine(_root, "template");
+            Directory.CreateDirectory(Path.Combine(template, "Properties", "PublishProfiles"));
+            File.WriteAllText(Path.Combine(template, "Player.csproj"), "<Project />");
+            File.WriteAllText(Path.Combine(template, "Properties", "PublishProfiles", "Desktop.pubxml"), "<Project />");
+            File.WriteAllText(Path.Combine(template, "app-projects.json"), "{\"schemaVersion\":1,\"projects\":{\"win-x64\":\"Player.csproj\"}}");
+            var exporter = new GameExportService(projects, services.GetRequiredService<IResourceTypeCatalog>(),
+                services.GetRequiredService<IGalleryTypeCatalog>(), new ApplicationExportRunner(Path.Combine(project.RootPath, "Contracts")));
+            var vm = new ExportPanelViewModel(projects, services.GetRequiredService<IFileDialogService>(), exporter,
+                services.GetRequiredService<IEditorLocalizationService>());
+            vm.OutputDirectory = Path.Combine(_root, "export");
+            vm.SelectedMode = vm.Modes.Single(option => option.Key == "application");
+            vm.ApplicationDirectory = template;
+            try
+            {
+                var result = await vm.ExportAsync(CancellationToken.None);
+                Assert.That(result.Success, Is.True, result.Error);
+                Assert.That(File.Exists(result.PackagePath), Is.True);
+                Assert.That(Directory.GetDirectories(vm.OutputDirectory, ".game-content-*"), Is.Empty);
+                using var zip = System.IO.Compression.ZipFile.OpenRead(result.PackagePath!);
+                Assert.That(zip.GetEntry("pak/game.pak"), Is.Not.Null);
+                Assert.That(zip.GetEntry("lib/Player.exe"), Is.Not.Null);
+            }
+            finally { await projects.CloseAsync(); }
+            return true;
+        }, CancellationToken.None);
+    }
+
     [Test]
     public async Task ApplicationExportPanelValidatesRequiredInputsAndSelectsPlatform()
     {
