@@ -97,6 +97,9 @@ public sealed class BuildComposeService(IBuildComposeProcessRunner? runner = nul
         }
         try
         {
+            // Fail before invoking the SDK if the saved author's schema cannot be loaded
+            // by this editor. The final compose still compares the exported identity with the application.
+            using var schema = authoringProject ? ProjectSchemaContext.Load(content) : null;
             BuildProcessResult sdkResult;
             try { sdkResult = await Run("sdk", ["--version"]); }
             catch (System.ComponentModel.Win32Exception error) { return Fail("build.sdkUnavailable", error.Message); }
@@ -150,12 +153,11 @@ public sealed class BuildComposeService(IBuildComposeProcessRunner? runner = nul
             var preparedContent = content;
             if (authoringProject)
             {
-                using var schema = ProjectSchemaContext.Load(content);
                 var types = BuiltinResourceTypes.CreateCatalog();
                 var projectName = Path.GetFileName(Path.TrimEndingDirectorySeparator(content));
                 preparedContent = Path.Combine(stage, "content");
                 var exported = await GamePackageExporter.ExportDirectoryAsync(projectName, projectName, content, preparedContent,
-                    types, BuiltinGalleryTypes.CreateCatalog(types), schema.Catalog, schema.Configurations, cancellationToken);
+                    types, BuiltinGalleryTypes.CreateCatalog(types), schema!.Catalog, schema.Configurations, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!exported.Success) return Fail("build.contentExportFailed", exported.Error ?? "Game content export failed.");
             }

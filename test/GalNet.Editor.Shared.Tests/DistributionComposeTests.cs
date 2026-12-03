@@ -724,6 +724,19 @@ public sealed class DistributionComposeTests
         Assert.That(Directory.GetDirectories(Path.GetDirectoryName(Output)!, ".build-compose-*"), Is.Empty);
     }
 
+    [Test]
+    public async Task SourceBuildRejectsMissingProjectContractBeforeStartingSdk()
+    {
+        var project = Path.Combine(_root, "missing-contract-project");
+        Directory.CreateDirectory(project);
+        var runner = new BuildRunner((_, _) => throw new AssertionException("SDK must not run"));
+        var result = await new BuildComposeService(runner).BuildProjectAsync(BuildRequest() with { Content = project });
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.Diagnostics.Single().Message, Does.Contain("contract"));
+        Assert.That(runner.Calls, Is.Empty);
+        Assert.That(File.Exists(Output), Is.False);
+    }
+
     [TestCase("sdk")]
     [TestCase("publish")]
     [TestCase("restore")]
