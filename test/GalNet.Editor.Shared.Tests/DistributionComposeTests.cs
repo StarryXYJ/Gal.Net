@@ -705,6 +705,25 @@ public sealed class DistributionComposeTests
         Assert.That(Directory.GetDirectories(_root, ".build-compose-*"), Is.Empty);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task SourceBuildExportsSavedGameProjectAndStillChecksContracts(bool corruptContract)
+    {
+        var runner = new BuildRunner((args, _) => { FakePublish(args, corruptContract); return Task.FromResult(new BuildProcessResult(0, "", "")); });
+        var request = BuildRequest() with { Content = Source };
+        var result = await new BuildComposeService(runner).BuildProjectAsync(request);
+        Assert.That(result.Success, Is.EqualTo(!corruptContract), JsonSerializer.Serialize(result));
+        Assert.That(File.Exists(Output), Is.EqualTo(!corruptContract));
+        if (!corruptContract)
+        {
+            using var archive = ZipFile.OpenRead(Output);
+            Assert.That(archive.GetEntry("pak/game.pak"), Is.Not.Null);
+            var distribution = ((BuildComposeReport)result.Data!).Distribution!;
+            Assert.That(distribution.ProjectId, Is.EqualTo(Path.GetFileName(Source)));
+        }
+        Assert.That(Directory.GetDirectories(Path.GetDirectoryName(Output)!, ".build-compose-*"), Is.Empty);
+    }
+
     [TestCase("sdk")]
     [TestCase("publish")]
     [TestCase("restore")]

@@ -2,6 +2,8 @@ using System.Diagnostics;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using GalNet.Assets;
+using GalNet.Contracts.Builtins.Assets;
+using GalNet.Contracts.Builtins.Gallery;
 using GalNet.Editor.Abstraction.Commands;
 using GalNet.Storage.FileSystem;
 
@@ -28,6 +30,13 @@ public sealed class BuildComposeService(IBuildComposeProcessRunner? runner = nul
     private readonly IBuildComposeProcessRunner _runner = runner ?? new BuildComposeProcessRunner();
 
     public async Task<ToolResult> BuildAsync(BuildComposeRequest request, CancellationToken cancellationToken = default)
+        => await BuildCoreAsync(request, false, cancellationToken);
+
+    /// <summary>Builds an application and exports a saved authoring project before composing the result.</summary>
+    public async Task<ToolResult> BuildProjectAsync(BuildComposeRequest request, CancellationToken cancellationToken = default)
+        => await BuildCoreAsync(request, true, cancellationToken);
+
+    private async Task<ToolResult> BuildCoreAsync(BuildComposeRequest request, bool authoringProject, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var applicationInput = Path.GetFullPath(request.AppProject);
@@ -49,7 +58,8 @@ public sealed class BuildComposeService(IBuildComposeProcessRunner? runner = nul
         if (request.PublishProfile == "WindowsReadyToRun" && linux) throw new ArgumentException("WindowsReadyToRun is a win-x64 profile; use Desktop for Linux.");
         FileSystemPaths.ValidateRelativeFile(request.EntryPoint);
         if (request.EntryPoint.Contains('/') || request.EntryPoint.Any(char.IsControl)) throw new ArgumentException("Entry point must be a published apphost filename.");
-        if (!Directory.Exists(content) && !File.Exists(content)) throw new FileNotFoundException("Content input was not found.", content);
+        if (authoringProject ? !Directory.Exists(content) : !Directory.Exists(content) && !File.Exists(content))
+            throw new FileNotFoundException(authoringProject ? "Game project directory was not found." : "Content input was not found.", content);
         if (linux && request.MediaDirectory is null) throw new ArgumentException("Linux builds require a prepared private media directory.");
         if (!linux && request.MediaDirectory is not null) throw new ArgumentException("Media directory is Linux-only.");
         if (request.PublishProfile is { } profile && !File.Exists(Path.Combine(Path.GetDirectoryName(project)!, "Properties/PublishProfiles", profile + ".pubxml")))
@@ -136,7 +146,19 @@ public sealed class BuildComposeService(IBuildComposeProcessRunner? runner = nul
             await GameDistributionComposer.PreparePublishedRuntimeAsync(publish, runtime,
                 new(request.RuntimeIdentifier, request.EntryPoint, request.Version, request.SampleFlavor, request.MediaDirectory,
                     NativeAot: request.Compilation == "AOT", ReadyToRun: request.Compilation == "R2R"), cancellationToken);
-            var distribution = await GameDistributionComposer.ComposeAsync(runtime, content, target, cancellationToken);
+            var preparedContent = content;
+            if (authoringProject)
+            {
+                using var schema = ProjectSchemaContext.Load(content);
+                var types = BuiltinResourceTypes.CreateCatalog();
+                var projectName = Path.GetFileName(Path.TrimEndingDirectorySeparator(content));
+                preparedContent = Path.Combine(stage, "content");
+                var exported = await GamePackageExporter.ExportDirectoryAsync(projectName, projectName, content, preparedContent,
+                    types, BuiltinGalleryTypes.CreateCatalog(types), schema.Catalog, schema.Configurations, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!exported.Success) return Fail("build.contentExportFailed", exported.Error ?? "Game content export failed.");
+            }
+            var distribution = await GameDistributionComposer.ComposeAsync(runtime, preparedContent, target, cancellationToken);
             return new("distribution.build-compose", true, new BuildComposeReport(sdk, logs, steps.ToArray(), distribution), []);
         }
         catch (OperationCanceledException error)

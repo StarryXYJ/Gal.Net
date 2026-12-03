@@ -45,7 +45,7 @@ Linux 本地候选归档见[引擎发布](engine-release.md)；macOS `compose` �
 
 ## 从应用源码构建并合包
 
-`build-compose` 对显式选择的应用 `.csproj` 执行 SDK 检查、还原和自包含发布，再封装标准布局并调用相同的严格 `compose`。它不编译作者项目内容，也不修改旧运行包。需要项目要求的 .NET SDK、原生工具及锁文件；`global.json` 在应用项目目录生效，`--sdk-version` 可额外要求解析结果精确匹配。
+`build-compose` 对显式选择的应用 `.csproj` 执行 SDK 检查、还原和自包含发布，再封装标准布局并调用相同的严格 `compose`。内容可使用 `--content` 提供已导出的游戏包或内容目录，也可使用 `--game-project` 指定已保存的游戏项目，构建后导出内容再合包；两者须且只能指定一个。工具不修改旧运行包。需要项目要求的 .NET SDK、原生工具及锁文件；`global.json` 在应用项目目录生效，`--sdk-version` 可额外要求解析结果精确匹配。
 
 ```powershell
 ./Tools/build-compose.ps1 --app-project 'src/Samples/GalNet.Sample.CrossPlatform/GalNet.Sample.CrossPlatform.Desktop/GalNet.Sample.CrossPlatform.Desktop.csproj' `
@@ -55,7 +55,7 @@ Linux 本地候选归档见[引擎发布](engine-release.md)；macOS `compose` �
 
 也可直接运行 `GalNet.Editor.Headless[.exe] build-compose ...` 或 `Tools/build-compose.sh`。只接受 win-x64/linux-x64；配置默认 Release，flavor 默认 Player，可传 `--sample-flavor Developer`。`--publish-profile` 是应用项目中已存在的 profile 名称，不接受路径。`--compilation` 可选 `IL`、`R2R`、`AOT`，默认 `IL`；AOT 隐含裁剪，最终链接警告视为错误，并使用临时还原图而不改日常锁文件。Player 和 Developer 均支持启动参数；仅 Developer 启用调试工具。
 
-`--app-project` 也可指向包含 `app-projects.json` 的应用模板目录；工具按 `--runtime-id` 查找明确声明的 `.csproj`，映射缺失或无效时失败。仍需提供已导出的内容以及入口、版本等参数，这不是从游戏项目一键导出的入口。输出须位于模板目录之外。
+`--app-project` 也可指向包含 `app-projects.json` 的应用模板目录；工具按 `--runtime-id` 查找明确声明的 `.csproj`，映射缺失或无效时失败。仍需提供入口、版本等参数；输出须位于模板目录之外。`--game-project` 读取磁盘上已保存的项目及其契约，不会更新或替换项目契约；契约与应用发布产物不匹配时合包失败。
 
 `--msbuild-properties` 接受 JSON 对象，附加字符串、数字或布尔 MSBuild 属性；例如 `--msbuild-properties '{"ContinuousIntegrationBuild":true}'`。附加属性可覆盖一般默认值；构建模式、目标 RID、版本、配置、profile、调试 flavor 和严格 AOT 链接由对应 CLI 选项或既定要求控制，不能通过附加属性覆盖。按目标平台准备 AOT 原生工具链；不要从 Windows x64 的验证推断 Linux AOT 已验收。
 

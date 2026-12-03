@@ -101,17 +101,23 @@ internal static class Program
             }
             if (_operationId == "distribution.build-compose")
             {
+                var contentInput = invocation.Get("--content");
+                var gameProject = invocation.Get("--game-project");
+                if ((contentInput is null) == (gameProject is null)) return Fail("Specify exactly one of --content or --game-project.");
                 using var cancellation = new CancellationTokenSource();
                 ConsoleCancelEventHandler cancel = (_, e) => { e.Cancel = true; cancellation.Cancel(); };
                 Console.CancelKeyPress += cancel;
                 try
                 {
-                    var result = await new BuildComposeService().BuildAsync(new(invocation.Get("--app-project")!,
-                        invocation.Get("--content")!, invocation.Get("--output")!, invocation.Get("--runtime-id")!,
+                    var request = new BuildComposeRequest(invocation.Get("--app-project")!,
+                        contentInput ?? gameProject!, invocation.Get("--output")!, invocation.Get("--runtime-id")!,
                         invocation.Get("--entry-point")!, invocation.Get("--version")!, invocation.Get("--configuration") ?? "Release",
                         invocation.Get("--sample-flavor") ?? "Player", invocation.Get("--publish-profile"), invocation.Get("--sdk-version"),
                         invocation.Get("--miniaudio-native"), invocation.Get("--media-directory"),
-                        invocation.Get("--compilation") ?? "IL", invocation.Get("--msbuild-properties")), cancellation.Token);
+                        invocation.Get("--compilation") ?? "IL", invocation.Get("--msbuild-properties"));
+                    var service = new BuildComposeService();
+                    var result = gameProject is null ? await service.BuildAsync(request, cancellation.Token)
+                        : await service.BuildProjectAsync(request, cancellation.Token);
                     WriteJson(result);
                     return result.Success ? 0 : 5;
                 }
