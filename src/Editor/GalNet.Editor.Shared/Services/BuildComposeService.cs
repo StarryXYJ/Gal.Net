@@ -142,10 +142,11 @@ public sealed class BuildComposeService(IBuildComposeProcessRunner? runner = nul
             args.Add("--no-restore");
             var built = await Run("publish", args);
             if (built.ExitCode != 0) return Fail("build.publishFailed", $"dotnet publish failed ({built.ExitCode}). See build logs.");
-            var runtime = Path.Combine(stage, linux ? "runtime.tar.gz" : "runtime.zip");
-            await GameDistributionComposer.PreparePublishedRuntimeAsync(publish, runtime,
-                new(request.RuntimeIdentifier, request.EntryPoint, request.Version, request.SampleFlavor, request.MediaDirectory,
-                    NativeAot: request.Compilation == "AOT", ReadyToRun: request.Compilation == "R2R"), cancellationToken);
+            var runtime = Path.Combine(stage, linux ? "runtime.tar.gz" : "runtime");
+            var runtimeOptions = new PublishedApplicationOptions(request.RuntimeIdentifier, request.EntryPoint, request.Version,
+                request.SampleFlavor, request.MediaDirectory, NativeAot: request.Compilation == "AOT", ReadyToRun: request.Compilation == "R2R");
+            if (linux) await GameDistributionComposer.PreparePublishedRuntimeAsync(publish, runtime, runtimeOptions, cancellationToken);
+            else await GameDistributionComposer.PreparePublishedRuntimeDirectoryAsync(publish, runtime, runtimeOptions, cancellationToken);
             var preparedContent = content;
             if (authoringProject)
             {

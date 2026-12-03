@@ -8,6 +8,30 @@ namespace GeneralTest.Editor.Shared;
 public sealed class BuildComposeModesTests
 {
     [Test]
+    public async Task PreparedWindowsDirectoryPreservesLayoutAndRejectsExistingDestination()
+    {
+        var repo = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (!File.Exists(Path.Combine(repo.FullName, "GalNet.slnx"))) repo = repo.Parent!;
+        var root = Path.Combine(repo.FullName, "output", "build-compose-mode-tests", Guid.NewGuid().ToString("N"));
+        var publish = Path.Combine(root, "publish");
+        Directory.CreateDirectory(Path.Combine(publish, "contracts"));
+        try
+        {
+            File.WriteAllText(Path.Combine(publish, "Player.exe"), "native fixture");
+            foreach (var name in new[] { "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll", "GalNet.Project.Contracts.dll" })
+                File.WriteAllText(Path.Combine(publish, "contracts", name), name);
+            var runtime = Path.Combine(root, "runtime");
+            var options = new PublishedApplicationOptions("win-x64", "Player.exe", "1.0.0", NativeAot: true);
+            await GameDistributionComposer.PreparePublishedRuntimeDirectoryAsync(publish, runtime, options);
+            Assert.That(File.Exists(Path.Combine(runtime, "docs/release-manifest.json")), Is.True);
+            Assert.That(File.Exists(Path.Combine(runtime, "lib/Player.exe")), Is.True);
+            Assert.That(File.Exists(Path.Combine(publish, "Player.exe")), Is.True);
+            Assert.ThrowsAsync<IOException>(() => GameDistributionComposer.PreparePublishedRuntimeDirectoryAsync(publish, runtime, options));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Test]
     public async Task NativeAotRuntimeRetainsCompilerContractsWithoutCoreClr()
     {
         var repo = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);

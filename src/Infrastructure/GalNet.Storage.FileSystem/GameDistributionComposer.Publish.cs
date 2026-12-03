@@ -12,6 +12,15 @@ public static partial class GameDistributionComposer
     /// <summary>Wraps a self-contained IL, ReadyToRun or Native AOT publish in the lib/docs/pak application protocol.</summary>
     public static async Task PreparePublishedRuntimeAsync(string publishedDirectory, string output,
         PublishedApplicationOptions options, CancellationToken cancellationToken = default)
+        => await PreparePublishedRuntimeCoreAsync(publishedDirectory, output, options, false, cancellationToken);
+
+    /// <summary>Prepares a Windows runtime directory for immediate composition without a temporary archive.</summary>
+    public static async Task PreparePublishedRuntimeDirectoryAsync(string publishedDirectory, string output,
+        PublishedApplicationOptions options, CancellationToken cancellationToken = default)
+        => await PreparePublishedRuntimeCoreAsync(publishedDirectory, output, options, true, cancellationToken);
+
+    private static async Task PreparePublishedRuntimeCoreAsync(string publishedDirectory, string output,
+        PublishedApplicationOptions options, bool directory, CancellationToken cancellationToken)
     {
         var linux = options.RuntimeIdentifier == "linux-x64";
         if (!linux && options.RuntimeIdentifier != "win-x64") throw new ArgumentException("Only Windows/Linux x64 publishing is supported.");
@@ -21,7 +30,8 @@ public static partial class GameDistributionComposer
         if (options.NativeAot && options.ReadyToRun) throw new ArgumentException("Native AOT and ReadyToRun are mutually exclusive.");
         var source = Path.GetFullPath(publishedDirectory);
         var target = Path.GetFullPath(output);
-        if (linux != IsTarGz(target) || (!linux && !target.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)))
+        if (directory && linux) throw new ArgumentException("A prepared runtime directory is currently supported only for Windows.");
+        if (!directory && (linux != IsTarGz(target) || (!linux && !target.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))))
             throw new ArgumentException("Use ZIP for Windows and tar.gz for Linux.");
         foreach (var input in new[] { source, options.MediaDirectory is null ? null : Path.GetFullPath(options.MediaDirectory) })
         {
@@ -100,13 +110,18 @@ public static partial class GameDistributionComposer
             };
             await File.WriteAllTextAsync(Path.Combine(root, ManifestPath), manifest.ToJsonString(Options), cancellationToken);
             await VerifyApplicationAsync(root, ApplicationPackageLayout.Read(root), cancellationToken);
-            if (linux)
+            if (directory)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await FilePublication.MoveDirectoryAsync(root, target, cancellationToken).ConfigureAwait(false);
+            }
+            else if (linux)
             {
                 VerifyLinuxEntry(root, layout, manifest, modes);
                 await WriteTarAsync(root, temporary, "runtime", modes, cancellationToken);
             }
             else await WriteZipAsync(root, temporary, cancellationToken);
-            await FilePublication.MoveFileAsync(temporary, target, cancellationToken: cancellationToken);
+            if (!directory) await FilePublication.MoveFileAsync(temporary, target, cancellationToken: cancellationToken);
         }
         finally
         {
