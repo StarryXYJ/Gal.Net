@@ -23,7 +23,7 @@ Project/
 
 `I18n/` 的人物表、文本源与默认语言完整性检查见 [国际化](localization.md)。它是特殊内容，不是资源 provider 输入。
 
-`Contracts/` 不进入 galpak。游戏通过自己的契约项目引用取得同一集合；CLI/Editor 外层加载固定的 `GalNet.Project.Contracts.ProjectSchemas.Modules` 静态只读模块列表。缺少 DLL 时原始查询和结构校验仍可用，语义校验/编译/Editor 打开明确失败。Editor 新建项目会自动部署随程序分发的默认契约，无需用户准备 DLL，也可选择自定义构建目录。CLI 项目创建仍可先生成缺契约骨架；自定义部署方法见 [Sample 契约](../../../src/Samples/GalNet.Sample.Contracts/README.md)。项目显示名改名不移动目录，不改变节点/entry ID；整项目删除采用系统回收站。
+`Contracts/` 不进入 galpak。`project-contract.json` 记录契约来源：显式 `contract` 优先（新建时复制到 `Contracts/`），否则选择 `application`，再回退 Editor/CLI 随程序分发的默认契约。App 缺少契约时提示并使用默认，显式契约缺失或无法加载时报错。App 可为发行目录/启动文件、已构建的 csproj 或带平台映射的模板；工程读取本机 Debug 输出。Editor 在项目打开时加载，CLI 在执行语义操作时加载；来源发生变化后重新打开项目。
 
 Editor 新建项目可先选择游戏 App EXE：契约目录为空时，只在 EXE 同级与同级 `lib/` 查找 `GalNet.Project.Contracts.dll`，分别对应普通构建与当前发行布局。唯一结果自动填充目录；已有输入不覆盖，缺失或多份结果提示手动选择。已选 App 时不因契约缺失回退到默认契约。自定义来源在创建前解析静态托管依赖闭包并验证，仅部署契约及其非平台托管依赖，不复制 App、运行时或无关文件；DLL 字节保持不变。动态或原生加载不属于作者契约。未选 App 且契约目录为空时保留默认契约部署流程。所选 EXE 在进入工作区前保存到 `.galnet/editor/debug-launch.json`，供现有外部调试启动流程使用。
 
@@ -92,7 +92,7 @@ Group 节点 DTO 可保存可选字符串 `storyPackage`；空字符串属于本
 
 buildId 对资源内容、有效 metadata、特殊内容、格式标记和实际分片布局计算稳定指纹；默认阈值或切片算法改变物理布局时也产生新的构建身份。
 
-通过项目 schema 上下文导出的 content.json 还记录 `contractFiles`：加载 catalog 时捕获的项目契约及业务依赖闭包，每项为相对文件名、大小与 SHA-256；此身份参与 buildId。导出时磁盘闭包必须与已加载 catalog 一致，不能给旧 schema 结果盖上新 DLL 的身份。严格发行合包要求完整身份，并逐项比对目标运行包契约；手工传入无身份 catalog 的低层导出不满足合包条件。依赖收集仅排除宿主框架程序集，不按自包含 lib 的目录位置排除业务依赖。
+通过项目 schema 上下文导出的 content.json 还记录 `contractFiles`：加载 catalog 时捕获的项目契约及业务依赖闭包，每项为相对文件名、大小与 SHA-256；此身份参与 buildId。导出时磁盘闭包必须与已加载 catalog 一致，不能给旧 schema 结果盖上新 DLL 的身份。发行合包要求项目契约身份和有效运行依赖，但不以 DLL 字节差异判断兼容；手工传入无身份 catalog 的低层导出不满足合包条件。已导出内容不保留完整作者语义，合包不能证明 App 自定义实现兼容。依赖收集仅排除宿主框架程序集，不按自包含 lib 的目录位置排除业务依赖。
 
 导出产生布局报告（galpak 旁 `<Project>.layout.json`，以及 game.pak 内 packaging-layout.json），列出资源归属、直接依赖和未打包项。配置、人物、文本完整留在本体的文档包，不按剧情拆分；未安装剧情不参与正文文本引用校验。Gallery 保持原基础聚合。资源补丁不能替换这些内部文档。
 
