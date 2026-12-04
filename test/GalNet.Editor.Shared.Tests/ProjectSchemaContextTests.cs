@@ -42,6 +42,40 @@ public sealed class ProjectSchemaContextTests
     }
 
     [Test]
+    public void ContractResolution_ExplicitSourceWinsWithoutCheckingApplication()
+    {
+        var project = Deploy("SchemaA");
+        var contracts = Path.Combine(project, "Contracts");
+        var (directory, warning) = ProjectContractSource.Resolve(project,
+            Path.Combine("Contracts", ProjectSchemaContext.AssemblyFileName), "missing.exe", "missing-default");
+        Assert.That(directory, Is.EqualTo(contracts));
+        Assert.That(warning, Is.Null);
+        using var context = ProjectSchemaContext.LoadContractsDirectory(directory);
+        Assert.That(context.Catalog.TryGet("custom.example", out _), Is.True);
+    }
+
+    [Test]
+    public void ContractResolution_MissingApplicationFallsBackWithWarning()
+    {
+        var project = Deploy("SchemaB");
+        var fallback = Path.Combine(project, "Contracts");
+        var (directory, warning) = ProjectContractSource.Resolve(project, null, "missing.exe", fallback);
+        Assert.That(directory, Is.EqualTo(fallback));
+        Assert.That(warning, Does.Contain("using default contract"));
+        using var context = ProjectSchemaContext.LoadContractsDirectory(directory);
+        Assert.That(context.Catalog.TryGet("custom.marker", out _), Is.True);
+        Assert.That(ProjectContractSource.Resolve(project, null, null, fallback).Warning, Is.Null);
+    }
+
+    [Test]
+    public void ContractResolution_MissingExplicitContractDoesNotFallBack()
+    {
+        var project = Deploy("SchemaB");
+        Assert.Throws<FileNotFoundException>(() => ProjectContractSource.Resolve(project,
+            Path.Combine("missing", ProjectSchemaContext.AssemblyFileName), "missing.exe", Path.Combine(project, "Contracts")));
+    }
+
+    [Test]
     public void MissingContract_IsExplicit_WithoutBuiltinFallback()
     {
         var error = Assert.Throws<FileNotFoundException>(() => ProjectSchemaContext.Load(_directory));

@@ -71,6 +71,36 @@ public sealed class ProjectContractSource : IDisposable
         return contracts;
     }
 
+    /// <summary>Resolves an explicit contract before consulting a packaged application.</summary>
+    public static (string Directory, string? Warning) Resolve(string projectDirectory, string? explicitContract,
+        string? application, string defaultDirectory)
+    {
+        var root = Path.GetFullPath(projectDirectory);
+        if (!string.IsNullOrWhiteSpace(explicitContract))
+        {
+            var selected = Path.GetFullPath(explicitContract, root);
+            if (Directory.Exists(selected)) return (selected, null);
+            if (!string.Equals(Path.GetFileName(selected), ProjectSchemaContext.AssemblyFileName, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException($"Select {ProjectSchemaContext.AssemblyFileName} or its directory.");
+            if (!File.Exists(selected)) throw new FileNotFoundException("The selected project contract was not found.", selected);
+            return (Path.GetDirectoryName(selected)!, null);
+        }
+        if (!string.IsNullOrWhiteSpace(application))
+        {
+            var selected = Path.GetFullPath(application, root);
+            try { return (FindForApplication(selected), null); }
+            catch (EditorOperationException error)
+            {
+                return (Path.GetFullPath(defaultDirectory), $"Application contract unavailable; using default contract: {error.Message}");
+            }
+            catch (FileNotFoundException error)
+            {
+                return (Path.GetFullPath(defaultDirectory), $"Application contract unavailable; using default contract: {error.Message}");
+            }
+        }
+        return (Path.GetFullPath(defaultDirectory), null);
+    }
+
     public static ProjectContractSource Prepare(string sourceDirectory)
     {
         var files = ReadClosure(sourceDirectory);
