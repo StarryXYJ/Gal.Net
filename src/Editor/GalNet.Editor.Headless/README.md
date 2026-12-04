@@ -41,9 +41,9 @@ project create <directory> --contracts <built-contract-directory> --dry-run
 project create <directory>
 ```
 
-创建只生成带稳定 ID 的 Entry、空 Opening Group 和基础目录；不虚构可运行剧情。--contracts 接收已经构建好的目录，校验固定入口 DLL 和依赖，再完整复制到新项目 Contracts/。省略该选项时创建空骨架和部署说明，基础查询/结构校验可用，语义校验/编译/Editor 打开仍要求部署契约。目标必须不存在或为空，拒绝链接路径；dry-run 校验契约并返回文件清单，不创建目标或缺失的父目录。结果明确 contractReady 和契约指纹。
+创建只生成带稳定 ID 的 Entry、空 Opening Group 和基础目录；不虚构可运行剧情。--contracts 接收已经构建好的目录，校验固定入口 DLL 和依赖，再完整复制到新项目 Contracts/。省略该选项时引用随工具提供的默认契约，不向项目复制 DLL；显式提供该选项时将指定契约复制到项目。目标必须不存在或为空，拒绝链接路径；dry-run 校验契约并返回文件清单，不创建目标或缺失的父目录。结果明确 contractReady 和契约指纹。
 
-Editor 的新建面板调用同一创建服务；未指定自定义契约目录时使用随程序分发的 DefaultContracts，用户无需准备 DLL。也可选择已构建的自定义契约目录。打开时读取 Graph 的显示名，目录名仅用于既有路径身份；已有项目仍加载自己的契约，不静默回退到默认契约。
+Editor 的新建面板使用同一创建服务：默认或 App 契约按 `project-contract.json` 引用，只有显式指定契约才复制到项目 `Contracts/`。App 找不到契约时提示并使用随工具分发的默认契约；显式契约优先，不探测 App 契约。打开时读取 Graph 的显示名，目录名仅用于既有路径身份。
 
 原始磁盘查询已接入：`files`、`find`、`references`、`project info`、`graph show/nodes/node/edges`、`group list/show/entries` 和 `variables` 不需要契约 DLL，不补 ID、不丢未知字段、不写回。列表返回 total/offset/returned/hasMore/items/complete；可使用 --offset/--limit 显式分页。
 

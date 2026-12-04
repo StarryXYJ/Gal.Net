@@ -29,18 +29,16 @@ public sealed class ProjectCreationTests
     public void TearDown() => Directory.Delete(_parent, true);
 
     [Test]
-    public async Task WithoutContract_CreatesOnlyAnEmptyScaffold_WithExplicitUnavailableSemantics()
+    public async Task WithoutContract_UsesDefaultWithoutCopyingDlls()
     {
-        var result = await EditorProjectCreator.CreateAsync(new(_target, "Scaffold"));
+        var result = await EditorProjectCreator.CreateAsync(new(_target, "Default"));
         Assert.That(result.Success, Is.True);
-        var graph = new ProjectValidationService(_target).Validate("graph");
-        Assert.That(graph.Success, Is.True, JsonSerializer.Serialize(graph.Diagnostics));
-        Assert.That(new ProjectValidationService(_target).Validate(structureOnly: true).Success, Is.True);
-        Assert.That(new ProjectValidationService(_target).Validate().Diagnostics.Any(item => item.Code == "contract.load"), Is.True);
-        Assert.That(File.Exists(Path.Combine(_target, "Contracts/README.md")), Is.True);
-        var group = Directory.GetFiles(Path.Combine(_target, "Graph/groups")).Single();
-        using var raw = JsonDocument.Parse(File.ReadAllBytes(group));
-        Assert.That(raw.RootElement.GetProperty("entries").GetArrayLength(), Is.Zero);
+        Assert.That(Directory.Exists(Path.Combine(_target, "Contracts")), Is.False);
+        Assert.That(File.Exists(Path.Combine(_target, ProjectContractSource.ReferenceFileName)), Is.True);
+        using var schema = ProjectSchemaContext.Load(_target);
+        Assert.That(schema.Catalog.TryGet("audio.play", out _), Is.True);
+        var validation = new ProjectValidationService(_target).Validate();
+        Assert.That(validation.Success, Is.True, JsonSerializer.Serialize(validation.Diagnostics));
     }
 
     [Test]

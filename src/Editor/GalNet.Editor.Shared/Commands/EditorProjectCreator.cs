@@ -20,6 +20,8 @@ public static class EditorProjectCreator
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(request.Path);
+        if (request.ContractsDirectory is null && request.ContractReference is null)
+            request = request with { ContractsDirectory = Path.Combine(AppContext.BaseDirectory, "DefaultContracts"), ContractReference = new() };
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(request.Path));
         if (root == Path.GetPathRoot(root)) throw new ArgumentException("A filesystem root cannot be a project target.");
         var parent = Path.GetDirectoryName(root)!;

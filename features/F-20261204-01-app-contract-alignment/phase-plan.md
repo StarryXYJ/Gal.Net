@@ -20,3 +20,5 @@
 2026-12-04 用户修订已接入创建：显式 DLL 复制到 Contracts，默认和 App 使用 `project-contract.json` 记录来源。已发布 App、已构建的 csproj 或模板映射可解析；无可用 App 契约时 GUI 提示并使用默认。Windows Debug 契约/创建 27 项、GUI 创建及导出 10 项通过，Headless locked restore 通过；App 工程只定位已有 Debug 输出，尚未自动构建或验证源码变化。还需检查完整导出对显式 DLL 优先级、Android、已有内容与真实 App 工程端到端。
 
 桌面完整导出已按显式 DLL 优先：GUI/Headless 使用显式契约编译并不因 App DLL 字节不同拒绝；未显式指定时沿用本次 App 契约。IL/R2R 发布若没有项目契约则使用默认契约并返回警告；针对性 Headless 4 项、GUI 创建与导出 11 项通过。跳过字节比较不证明自定义运行实现兼容，Android、AOT 缺失契约及已导出内容的兼容性仍待处理。
+
+Headless 创建默认项目也改为引用工具自带契约，不复制 DLL；显式 --contracts 仍复制，Windows Debug 的创建回归 8 项通过。
