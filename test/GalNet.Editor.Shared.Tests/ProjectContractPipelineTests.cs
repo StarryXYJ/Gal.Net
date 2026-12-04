@@ -204,6 +204,7 @@ public sealed class ProjectContractPipelineTests
     [Test]
     public async Task MissingDll_BuildAndExportFailWithoutFallback()
     {
+        Put("project-contract.json", """{"schemaVersion":1,"contract":"Contracts/GalNet.Project.Contracts.dll"}""");
         File.Delete(Path.Combine(_root, "Contracts", ProjectSchemaContext.AssemblyFileName));
         var build = await CliHelpTests.Invoke(["build", _root]);
         var export = await CliHelpTests.Invoke(["export", _root]);

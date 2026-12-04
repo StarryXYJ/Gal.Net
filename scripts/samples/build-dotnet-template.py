@@ -64,6 +64,13 @@ def main():
         source = path.read_text(encoding='utf-8-sig')
         if re.search(r'^\s*#if\b', source, re.MULTILINE):
             path.write_text('//-:cnd:noEmit\n' + source + '\n//+:cnd:noEmit\n', encoding='utf-8')
+    # MSBuild conditions belong to the generated project, not the template engine.
+    # Keep name/title replacement active while protecting all MSBuild conditions.
+    for path in work.rglob('*'):
+        if path.is_file() and path.suffix.lower() in ('.csproj', '.props', '.targets'):
+            source = path.read_text(encoding='utf-8-sig')
+            path.write_text('<!--/-:msbuild-conditional:noEmit -->\n' + source +
+                            '\n<!--/+:msbuild-conditional:noEmit -->\n', encoding='utf-8')
     forms = {
         'slash': {'identifier': 'replace', 'pattern': r'\\', 'replacement': r'\\'},
         'quote': {'identifier': 'replace', 'pattern': '"', 'replacement': r'\"'},

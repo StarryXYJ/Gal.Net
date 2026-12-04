@@ -254,7 +254,7 @@ public sealed partial class ProjectWorkspaceLifecycleTests
             {
                 var failed = await vm.ExportAsync(CancellationToken.None);
                 Assert.That(failed.Success, Is.False);
-                Assert.That(Directory.GetDirectories(vm.OutputDirectory, ".game-content-*") , Is.Empty);
+                Assert.That(!Directory.Exists(vm.OutputDirectory) || Directory.GetDirectories(vm.OutputDirectory, ".game-content-*").Length == 0, Is.True);
                 vm.SelectedMode = vm.Modes.Single(option => option.Key == "directory");
                 var content = await vm.ExportAsync(CancellationToken.None);
                 Assert.That(content.Success, Is.True, content.Error);

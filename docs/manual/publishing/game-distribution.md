@@ -73,7 +73,7 @@ Linux 另需 `--media-directory <准备好的目录>`，其中包含 native、li
 
 契约字节可能因构建配置和源码路径上下文不同而变化。项目打开和编辑按来源引用默认或 App 契约；仅显式指定的 DLL 保存在项目 `Contracts/`。桌面一键导出优先使用显式契约，否则使用本次发布的 App 契约。已导出内容的独立合包不以 DLL 字节身份判断兼容，也不能重新验证作者数据，需通过实际运行验证。该流程只验证可加载契约和项目内容，不能证明自定义运行时代码的一切行为。
 
-需要联调时，在 `scripts/ci/publish-applications.py` 使用 `--debug`；同时传入 `--bind-game` 可构建绑定 GameTestCase 的调试播放器。BoundDeveloper 接受调试启动参数，但仍校验加载内容的项目身份。正式发布仍封装 Developer、Player、Bound 三种模式，均不分发 PDB。见 [应用发布矩阵](../../../scripts/ci/README-applications.md)。
+需要联调时，在 `scripts/ci/publish-applications.py` 使用 `--debug`；同时传入 `--bind-game` 可构建绑定 GameTestCase 的调试播放器。BoundDeveloper 接受调试启动参数，但仍校验加载内容的项目身份。正式发布的附件和编译方式见[引擎发布](engine-release.md)；其他模式可按需在本地构建。见 [应用发布矩阵](../../../scripts/ci/README-applications.md)。
 
 完整版无需用户安装 .NET；系统 DLL、Avalonia/Skia/HarfBuzz 与 VLC 视频插件都是体积来源。R2R 保留 IL 并增加预编译代码，不能按 AOT 的体积预期评估。DLL 数量主要来自 VLC 插件，不能仅按扩展名删除；当前保留 x64 插件能力集合。Editor 与 CLI 先独立发布，再将字节一致的重名文件合并到同一目录，依赖冲突会明确失败，不覆盖另一程序的依赖。
 

@@ -48,6 +48,12 @@ public sealed class DistributionComposeTests
         Assert.That(publish, Does.Contain("-p:PublishAot=" + publishAot));
         Assert.That(publish, Does.Contain("-p:UseMonoRuntime=" + mono));
         Assert.That(publish, Does.Contain("-p:RunAOTCompilation=" + monoAot));
+        if (compilation == "AOT")
+        {
+            var restore = runner.Calls.Single(call => call[0] == "restore");
+            Assert.That(restore, Has.Some.StartsWith("-p:NuGetLockFilePath="));
+            Assert.That(publish, Has.Some.StartsWith("-p:NuGetLockFilePath="));
+        }
         Assert.That(runner.Calls.Count(call => call[0] == "publish"), Is.EqualTo(1));
         Assert.That(File.Exists(request.Output), Is.False);
     }

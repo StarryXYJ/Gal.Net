@@ -100,7 +100,8 @@ public sealed partial class BuildComposeService
             var checker = new[] { "GalNet.Editor.Headless.dll", "GalNet.Editor.Headless.exe", "GalNet.Editor.Headless" }
                 .Select(name => Path.Combine(AppContext.BaseDirectory, name)).FirstOrDefault(File.Exists);
             if (checker is not null) properties.Add("-p:GalNetVideoCheckTool=" + EscapeMsBuild(checker));
-            if (request.Compilation == "AOT") properties.AddRange(["-p:GalNetEmitAotContracts=true", "-p:RestorePackagesWithLockFile=false", "-p:RestoreLockedMode=false"]);
+            if (request.Compilation == "AOT") properties.AddRange(["-p:GalNetEmitAotContracts=true", "-p:RestorePackagesWithLockFile=false", "-p:RestoreLockedMode=false",
+                "-p:NuGetLockFilePath=" + EscapeMsBuild(Path.Combine(stage, "unused.lock.json"))]);
             properties.AddRange(extra);
             var restore = new List<string> { "restore", project, "-p:RuntimeIdentifier=" + request.RuntimeIdentifier, "-p:Configuration=" + request.Configuration, "-m:1", "-nr:false" };
             restore.AddRange(properties);

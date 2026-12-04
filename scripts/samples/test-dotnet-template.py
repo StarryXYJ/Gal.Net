@@ -34,6 +34,16 @@ def main():
     assert set(mapping) == {'win-x64', 'linux-x64', 'android-arm64', 'android-x64'}
     assert all((game / path).is_file() for path in mapping.values())
     assert (app / 'MyGame.Desktop/Properties/PublishProfiles/Desktop.pubxml').is_file()
+    targets = ET.parse(game / 'packaging/GalNet.Player.targets')
+    capture = targets.find("Target[@Name='CaptureGalNetAotContracts']")
+    assert capture is not None
+    assert 'TargetPlatformIdentifier' in capture.get('Condition')
+    assert capture.find("ItemGroup/_GalNetAotCore") is not None
+    assert capture.find("ItemGroup/_GalNetAotBuiltins") is not None
+    assert capture.find('Error').get('Condition')
+    android_project = ET.parse(app / 'MyGame.Android/MyGame.Android.csproj')
+    assert any(element.get('Condition') and 'GalNetAndroidCompilation' in element.get('Condition')
+               for element in android_project.iter())
     for file in (app / 'MyGame/Localization').glob('*.json'):
         assert json.loads(file.read_text(encoding='utf-8-sig'))['App.Title'] == title
     manifest = ET.parse(app / 'MyGame.Android/Properties/AndroidManifest.xml')

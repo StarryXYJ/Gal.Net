@@ -28,7 +28,7 @@
   <!-- Capture the exact IL inputs before native compilation so compose can verify
        the authoring contracts without treating the native executable as an IL app. -->
   <Target Name="CaptureGalNetAotContracts" BeforeTargets="IlcCompile" DependsOnTargets="ComputeIlcCompileInputs"
-          Condition="'$(PublishAot)' == 'true' And '$(GalNetEmitAotContracts)' == 'true' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe')">
+          Condition="'$(PublishAot)' == 'true' And '$(GalNetEmitAotContracts)' == 'true' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe' Or '$(TargetPlatformIdentifier)' == 'android')">
     <ItemGroup>
       <_GalNetAotCore Include="@(IlcReference)" Condition="'%(IlcReference.Filename)' == 'GalNet.Core'" />
       <_GalNetAotBuiltins Include="@(IlcReference)" Condition="'%(IlcReference.Filename)' == 'GalNet.Contracts.Builtins'" />
@@ -40,7 +40,7 @@
     <Copy SourceFiles="@(_GalNetAotContract)" DestinationFolder="$(IntermediateOutputPath)galnet-aot-contracts" />
   </Target>
   <Target Name="PublishGalNetAotContracts" AfterTargets="Publish"
-          Condition="'$(PublishAot)' == 'true' And '$(GalNetEmitAotContracts)' == 'true' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe')">
+          Condition="'$(PublishAot)' == 'true' And '$(GalNetEmitAotContracts)' == 'true' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe' Or '$(TargetPlatformIdentifier)' == 'android')">
     <ItemGroup>
       <_GalNetAotContractSnapshot Include="@(_GalNetAotContract->'$(IntermediateOutputPath)galnet-aot-contracts/%(Filename)%(Extension)')" />
     </ItemGroup>

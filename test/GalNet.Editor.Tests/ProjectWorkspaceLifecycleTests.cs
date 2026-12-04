@@ -86,7 +86,8 @@ public sealed partial class ProjectWorkspaceLifecycleTests
                 Assert.That(services.GetRequiredService<INavigationService>().CurrentPage, Is.TypeOf<EditorPageViewModel>());
                 Assert.That(services.GetRequiredService<IEditorExtensionRegistry>().FindDockPanel("GamePreview"), Is.Null);
                 var projectPath = projects.Current.RootPath;
-                Assert.That(File.Exists(Path.Combine(projectPath, "Contracts", ProjectSchemaContext.AssemblyFileName)), Is.True);
+                Assert.That(File.Exists(Path.Combine(projectPath, "Contracts", ProjectSchemaContext.AssemblyFileName)), Is.EqualTo(customContract));
+                Assert.That(File.Exists(Path.Combine(projectPath, ProjectContractSource.ReferenceFileName)), Is.True);
                 await projects.CloseAsync();
                 var reopened = await projects.OpenAsync(projectPath);
                 var catalog = reopened.Services.GetRequiredService<IEntryCatalog>();
@@ -398,13 +399,17 @@ public sealed partial class ProjectWorkspaceLifecycleTests
     {
         using var services = Services();
         var invalid = Directory.CreateDirectory(Path.Combine(_root, "Invalid")).FullName;
+        var reference = Path.Combine(invalid, ProjectContractSource.ReferenceFileName);
+        const string referenceJson = "{\"schemaVersion\":1,\"contract\":\"Contracts/GalNet.Project.Contracts.dll\"}";
+        File.WriteAllText(reference, referenceJson);
         var dialogs = (TestDialogs)services.GetRequiredService<IFileDialogService>();
         dialogs.Folder = invalid;
         var startup = services.GetRequiredService<StartupPageViewModel>();
         await startup.OpenProjectCommand.ExecuteAsync(null);
         Assert.That(startup.ErrorText, Does.Contain("contract").IgnoreCase);
         Assert.That(services.GetRequiredService<IProjectService>().Current, Is.Null);
-        Assert.That(Directory.GetFiles(invalid, "*", SearchOption.AllDirectories), Is.Empty);
+        Assert.That(Directory.GetFiles(invalid, "*", SearchOption.AllDirectories), Is.EqualTo(new[] { reference }));
+        Assert.That(File.ReadAllText(reference), Is.EqualTo(referenceJson));
     }
 
     [Test]

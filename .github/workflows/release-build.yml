@@ -134,7 +134,7 @@ jobs:
         if: matrix.rid == 'linux-x64'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends libegl1 libgles2
+          sudo apt-get install -y --no-install-recommends libegl1 libgles2 clang zlib1g-dev
           python scripts/release/prepare-linux-media.py --work-directory out/media-work --output-directory out/media
       - name: Publish and package Editor and bound sample demo
         shell: pwsh
@@ -149,6 +149,17 @@ jobs:
           $packageArguments = @('desktop', '--raw', $raw, '--output', "out/bundles/$env:RELEASE_RID-SelfContained", '--demo-only')
           if (!$IsWindows) { $packageArguments += @('--media', 'out/media') }
           python scripts/release/cross-platform-release.py @packageArguments
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $demo = if ($IsWindows) { 'out/aot-demo.zip' } else { 'out/aot-demo.tar.gz' }
+          $arguments = @('scripts/ci/publish-aot-demo.py', '--rid', $env:RELEASE_RID,
+            '--version', $env:RELEASE_VERSION, '--headless', "$raw/publish/CLI/GalNet.Editor.Headless.dll",
+            '--work-directory', 'out/aot-work', '--output', $demo)
+          if (!$IsWindows) { $arguments += @('--media-directory', 'out/media', '--miniaudio-native', "$raw/native/install/libgalnet_miniaudio.so") }
+          python @arguments
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/release/cross-platform-release.py aot_demo --bundle "out/bundles/$env:RELEASE_RID-SelfContained" `
+            --package $demo --report out/aot-work/demo-report.json --version $env:RELEASE_VERSION `
+            --commit '${{ inputs.commit }}' --rid $env:RELEASE_RID
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
@@ -166,6 +177,8 @@ jobs:
           path: |
             out/raw/*/application-publish.json
             out/raw/*/logs/
+            out/aot-work/demo-report.json
+            out/aot-demo*.build-logs-*/
             out/media/media-manifest.json
             out/media-work/apt-update.log
             out/media-work/plan.txt
@@ -196,24 +209,32 @@ jobs:
       - name: Install Android workload and native toolchain
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-36 build-tools;36.0.0 ndk;29.0.14206865 cmake;3.22.1'
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358 cmake;3.22.1'
           log-accepted-android-sdk-licenses: false
       - name: Install .NET Android workload and configure native toolchain
         shell: bash
         run: |
           dotnet workload install android --version 10.0.401.1
-          echo "GALNET_ANDROID_NDK=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          echo "GALNET_ANDROID_NDK=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "$ANDROID_HOME/cmake/3.22.1/bin" >> "$GITHUB_PATH"
-      - name: Publish bound non-debug Mono AOT APK
+      - name: Publish bound non-debug Native AOT APK
         shell: pwsh
         env:
           RELEASE_VERSION: ${{ inputs.version }}
           RELEASE_COMMIT: ${{ inputs.commit }}
         run: |
-          ./scripts/ci/publish-android-sample.ps1 -Version $env:RELEASE_VERSION `
-            -OutputDirectory out/android -AndroidNdkDirectory $env:GALNET_ANDROID_NDK
-          python scripts/release/cross-platform-release.py android --raw out/android `
-            --output out/bundles/android-arm64-MonoAOT --version $env:RELEASE_VERSION --commit $env:RELEASE_COMMIT
+          dotnet restore src/Editor/GalNet.Editor.Headless/GalNet.Editor.Headless.csproj --locked-mode -p:NuGetAudit=false -m:1 -nr:false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build src/Editor/GalNet.Editor.Headless/GalNet.Editor.Headless.csproj -c Release --no-restore `
+            "-p:Version=$env:RELEASE_VERSION" -p:ContinuousIntegrationBuild=true -m:1 -nr:false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/ci/publish-aot-demo.py --rid android-arm64 --version $env:RELEASE_VERSION `
+            --headless src/Editor/GalNet.Editor.Headless/bin/Release/net10.0/GalNet.Editor.Headless.dll `
+            --android-ndk $env:GALNET_ANDROID_NDK --work-directory out/android-aot --output out/android-aot.apk
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/release/cross-platform-release.py aot_demo --bundle out/bundles/android-arm64-AOT `
+            --package out/android-aot.apk --report out/android-aot/demo-report.json --rid android-arm64 `
+            --version $env:RELEASE_VERSION --commit $env:RELEASE_COMMIT
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
@@ -229,9 +250,9 @@ jobs:
         with:
           name: release-android-evidence-${{ inputs.version }}
           path: |
-            out/android/android-publish.json
-            out/android/android-package-verification.json
-            out/android/logs/
+            out/android-aot/demo-report.json
+            out/android-aot/android-package-verification.json
+            out/android-aot.apk.build-logs-*/
           retention-days: 7
           if-no-files-found: warn
 
