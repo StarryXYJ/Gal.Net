@@ -93,6 +93,18 @@ public sealed class ProjectSchemaContextTests
     }
 
     [Test]
+    public void ContractResolution_TemplateWithoutCurrentPlatformFallsBack()
+    {
+        var project = Deploy("SchemaB");
+        var fallback = Path.Combine(project, "Contracts");
+        var template = Directory.CreateDirectory(Path.Combine(_directory, "unsupported-template")).FullName;
+        File.WriteAllText(Path.Combine(template, "app-projects.json"), """{"schemaVersion":1,"projects":{}}""");
+        var result = ProjectContractSource.Resolve(project, null, template, fallback);
+        Assert.That(result.Directory, Is.EqualTo(fallback));
+        Assert.That(result.Warning, Does.Contain("using default contract"));
+    }
+
+    [Test]
     public void ContractResolution_FindsPackagedApplicationBelowDistributionRoot()
     {
         var source = Path.Combine(Deploy("SchemaA"), "Contracts");

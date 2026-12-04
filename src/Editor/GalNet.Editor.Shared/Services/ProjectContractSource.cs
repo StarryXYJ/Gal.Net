@@ -146,7 +146,7 @@ public sealed class ProjectContractSource : IDisposable
             {
                 return (Path.GetFullPath(defaultDirectory), $"Application contract unavailable; using default contract: {error.Message}");
             }
-            catch (Exception error) when (error is IOException or System.ComponentModel.Win32Exception)
+            catch (Exception error) when (error is IOException or InvalidDataException or JsonException or System.ComponentModel.Win32Exception)
             {
                 return (Path.GetFullPath(defaultDirectory), $"Application contract unavailable; using default contract: {error.Message}");
             }
