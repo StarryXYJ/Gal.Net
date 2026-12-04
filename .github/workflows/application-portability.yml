@@ -11,7 +11,7 @@ on:
       - 'src/Samples/GalNet.Sample.Contracts/**'
       - 'GameTestCase/**'
       - 'scripts/ci/publish-applications.py'
-      - 'scripts/ci/publish-android-sample.ps1'
+      - 'scripts/ci/publish-aot-demo.py'
       - 'scripts/ci/process_steps.py'
       - 'scripts/ci/test-application-publish.py'
       - 'scripts/release/cross-platform-release.py'
@@ -128,7 +128,7 @@ jobs:
           if-no-files-found: warn
 
   android:
-    name: Android ARM64 Mono AOT preview
+    name: Android ARM64 Native AOT preview
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -148,20 +148,27 @@ jobs:
       - name: Install Android workload and native toolchain
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-36 build-tools;36.0.0 ndk;29.0.14206865 cmake;3.22.1'
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358 cmake;3.22.1'
           log-accepted-android-sdk-licenses: false
       - name: Install .NET Android workload and configure native toolchain
         shell: bash
         run: |
           dotnet workload install android --version 10.0.401.1
-          echo "GALNET_ANDROID_NDK=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          echo "GALNET_ANDROID_NDK=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
           echo "$ANDROID_HOME/cmake/3.22.1/bin" >> "$GITHUB_PATH"
       - name: Publish GameTestCase ARM64 APK and validate its payload
         shell: pwsh
         run: |
-          ./scripts/ci/publish-android-sample.ps1 `
-            -OutputDirectory out/application-portability-android `
-            -AndroidNdkDirectory $env:GALNET_ANDROID_NDK
+          dotnet restore src/Editor/GalNet.Editor.Headless/GalNet.Editor.Headless.csproj --locked-mode -p:NuGetAudit=false -m:1 -nr:false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet build src/Editor/GalNet.Editor.Headless/GalNet.Editor.Headless.csproj -c Release --no-restore `
+            -p:Version=0.0.0-dev.1 -p:ContinuousIntegrationBuild=true -m:1 -nr:false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/ci/publish-aot-demo.py --rid android-arm64 --version 0.0.0-dev.1 `
+            --headless src/Editor/GalNet.Editor.Headless/bin/Release/net10.0/GalNet.Editor.Headless.dll `
+            --android-ndk $env:GALNET_ANDROID_NDK --work-directory out/application-portability-android `
+            --output out/application-portability-android.apk
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload Android publish report and payload
         if: always()
         uses: actions/upload-artifact@v4
@@ -169,8 +176,8 @@ jobs:
           name: application-publish-android-arm64
           compression-level: 0
           path: |
-            out/application-portability-android/android-publish.json
+            out/application-portability-android/demo-report.json
             out/application-portability-android/android-package-verification.json
-            out/application-portability-android/publish/**/*.apk
-            out/application-portability-android/logs/
+            out/application-portability-android.apk
+            out/application-portability-android.apk.build-logs-*/
           if-no-files-found: warn
