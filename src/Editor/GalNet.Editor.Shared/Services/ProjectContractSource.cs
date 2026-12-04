@@ -113,6 +113,17 @@ public sealed class ProjectContractSource : IDisposable
         return contracts;
     }
 
+    public static bool HasExplicitContract(string projectDirectory)
+    {
+        var reader = new ProjectRawReader(projectDirectory);
+        var path = reader.Resolve(ReferenceFileName);
+        if (!File.Exists(path)) return false;
+        var reference = JsonSerializer.Deserialize<ProjectContractReference>(File.ReadAllBytes(path), new JsonSerializerOptions(JsonSerializerDefaults.Web))
+            ?? throw new InvalidDataException("Project contract reference is empty.");
+        if (reference.SchemaVersion != 1) throw new InvalidDataException("Unknown project contract reference version.");
+        return !string.IsNullOrWhiteSpace(reference.Contract);
+    }
+
     /// <summary>Resolves an explicit contract before consulting a packaged application.</summary>
     public static (string Directory, string? Warning) Resolve(string projectDirectory, string? explicitContract,
         string? application, string defaultDirectory)

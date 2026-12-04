@@ -798,6 +798,33 @@ public sealed class DistributionComposeTests
     }
 
     [Test]
+    public async Task SourceBuildFallsBackWhenPublishedAppHasNoProjectContract()
+    {
+        var runner = new BuildRunner((args, _) =>
+        {
+            FakePublish(args);
+            var output = args[args.ToList().IndexOf("-o") + 1];
+            File.Delete(Path.Combine(output, ProjectSchemaContext.AssemblyFileName));
+            return Task.FromResult(new BuildProcessResult(0, "", ""));
+        });
+        var result = await new BuildComposeService(runner).BuildProjectAsync(BuildRequest() with { Content = Source });
+        Assert.That(result.Success, Is.True, JsonSerializer.Serialize(result));
+        Assert.That(result.Diagnostics.Any(d => d.Code == "contract.fallback"), Is.True);
+        Assert.That(File.Exists(Output), Is.True);
+    }
+
+    [Test]
+    public async Task SourceBuildUsesExplicitContractWithoutComparingAppBytes()
+    {
+        File.WriteAllText(Path.Combine(Source, ProjectContractSource.ReferenceFileName),
+            """{"schemaVersion":1,"contract":"Contracts/GalNet.Project.Contracts.dll","application":"missing.exe"}""");
+        var runner = new BuildRunner((args, _) => { FakePublish(args, corruptContract: true); return Task.FromResult(new BuildProcessResult(0, "", "")); });
+        var result = await new BuildComposeService(runner).BuildProjectAsync(BuildRequest() with { Content = Source });
+        Assert.That(result.Success, Is.True, JsonSerializer.Serialize(result));
+        Assert.That(File.Exists(Output), Is.True);
+    }
+
+    [Test]
     public async Task SourceBuildRejectsEntriesMissingFromPublishedContract()
     {
         File.WriteAllText(Path.Combine(Source, "Graph/groups/main.rawgalgroup"),

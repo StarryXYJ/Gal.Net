@@ -22,7 +22,7 @@ public static partial class GameDistributionComposer
     };
 
     public static async Task<GameDistributionResult> ComposeAsync(string runtime, string content, string output,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, bool verifyContractIdentity = true)
     {
         var runtimeSource = Path.GetFullPath(runtime);
         var contentSource = Path.GetFullPath(content);
@@ -92,7 +92,7 @@ public static partial class GameDistributionComposer
 
             var preparedContent = Path.Combine(stage, "content");
             var packed = await PrepareContentAsync(contentSource, preparedContent, cancellationToken);
-            VerifyContracts(game, layout, packed.Manifest);
+            if (verifyContractIdentity) VerifyContracts(game, layout, packed.Manifest);
             var videoProfile = ReadVideoProfile(packed);
             if (videoProfile != "full")
             {

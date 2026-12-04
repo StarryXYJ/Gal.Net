@@ -53,18 +53,19 @@ public sealed class GameExportService(
             finally { if (Directory.Exists(stage)) Directory.Delete(stage, recursive: true); }
         }
         await project.Services.GetRequiredService<IProjectContentSession>().SaveAsync(cancellationToken);
+        var explicitContract = ProjectContractSource.HasExplicitContract(project.RootPath);
         var result = await Task.Run(() => new BuildComposeService(buildRunner).BuildWithContentAsync(
             request with { Content = project.RootPath }, async (contracts, stage, ct) =>
             {
                 using var capture = await project.Services.GetRequiredService<GalNet.Editor.History.EditorHistories>().Content
                     .AcquireCaptureAsync(cancellationToken: ct);
                 if (!ReferenceEquals(project, projects.Current)) return "The project was closed.";
-                using var schema = ProjectSchemaContext.LoadContractsDirectory(contracts);
+                using var schema = explicitContract ? ProjectSchemaContext.Load(project.RootPath) : ProjectSchemaContext.LoadContractsDirectory(contracts);
                 var exported = await GamePackageExporter.ExportDirectoryAsync(project.Id, project.Name, project.RootPath, stage,
                     resourceTypes, galleryTypes, schema.Catalog, schema.Configurations, ct);
                 ct.ThrowIfCancellationRequested();
                 return exported.Success ? null : exported.Error ?? "Game content export failed.";
-            }, cancellationToken), cancellationToken);
+            }, explicitContract, cancellationToken), cancellationToken);
         if (result.Success && result.Data is BuildComposeReport { Distribution: { } distribution })
             return GameExportResult.Succeeded(distribution.PackagePath);
         var message = string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message));

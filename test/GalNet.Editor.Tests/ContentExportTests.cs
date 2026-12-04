@@ -139,8 +139,9 @@ public sealed partial class ProjectWorkspaceLifecycleTests
         }, CancellationToken.None);
     }
 
-    [Test]
-    public async Task ApplicationExportPanelComposesSavedProjectWithPublishedApplication()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task ApplicationExportPanelComposesSavedProjectWithPublishedApplication(bool explicitContract)
     {
         var ui = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EditorFormTestApplication).Assembly);
         await ui.Dispatch<bool>(async () =>
@@ -150,6 +151,9 @@ public sealed partial class ProjectWorkspaceLifecycleTests
             var projects = services.GetRequiredService<IProjectService>();
             var project = await projects.CreateAsync(Path.Combine(_root, "Source"), "Content", new(),
                 Path.Combine(AppContext.BaseDirectory, "DefaultContracts"));
+            if (explicitContract)
+                File.WriteAllText(Path.Combine(project.RootPath, ProjectContractSource.ReferenceFileName),
+                    """{"schemaVersion":1,"contract":"Contracts/GalNet.Project.Contracts.dll"}""");
             var template = Path.Combine(_root, "template");
             Directory.CreateDirectory(Path.Combine(template, "Properties", "PublishProfiles"));
             File.WriteAllText(Path.Combine(template, "Player.csproj"), "<Project />");

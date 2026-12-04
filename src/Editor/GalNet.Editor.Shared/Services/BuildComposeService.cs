@@ -30,19 +30,19 @@ public sealed partial class BuildComposeService(IBuildComposeProcessRunner? runn
     private readonly IBuildComposeProcessRunner _runner = runner ?? new BuildComposeProcessRunner();
 
     public async Task<ToolResult> BuildAsync(BuildComposeRequest request, CancellationToken cancellationToken = default)
-        => await BuildCoreAsync(request, false, null, cancellationToken);
+        => await BuildCoreAsync(request, false, null, false, cancellationToken);
 
     /// <summary>Builds an application and exports a saved authoring project before composing the result.</summary>
     public async Task<ToolResult> BuildProjectAsync(BuildComposeRequest request, CancellationToken cancellationToken = default)
-        => await BuildCoreAsync(request, true, null, cancellationToken);
+        => await BuildCoreAsync(request, true, null, false, cancellationToken);
 
     /// <summary>Builds the app before capturing content with its published contract.</summary>
     public async Task<ToolResult> BuildWithContentAsync(BuildComposeRequest request,
-        Func<string, string, CancellationToken, Task<string?>> exportContent, CancellationToken cancellationToken = default)
-        => await BuildCoreAsync(request, false, exportContent, cancellationToken);
+        Func<string, string, CancellationToken, Task<string?>> exportContent, bool explicitContract = false, CancellationToken cancellationToken = default)
+        => await BuildCoreAsync(request, false, exportContent, explicitContract, cancellationToken);
 
     private async Task<ToolResult> BuildCoreAsync(BuildComposeRequest request, bool authoringProject,
-        Func<string, string, CancellationToken, Task<string?>>? exportContent, CancellationToken cancellationToken)
+        Func<string, string, CancellationToken, Task<string?>>? exportContent, bool explicitContract, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (request.RuntimeIdentifier is "android-arm64" or "android-x64")
@@ -153,6 +153,16 @@ public sealed partial class BuildComposeService(IBuildComposeProcessRunner? runn
             args.Add("--no-restore");
             var built = await Run("publish", args);
             if (built.ExitCode != 0) return Fail("build.publishFailed", $"dotnet publish failed ({built.ExitCode}). See build logs.");
+            if (authoringProject) explicitContract = ProjectContractSource.HasExplicitContract(content);
+            string? contractWarning = null;
+            if ((authoringProject || exportContent is not null) && request.Compilation != "AOT" &&
+                !File.Exists(Path.Combine(publish, ProjectSchemaContext.AssemblyFileName)))
+            {
+                using var fallback = explicitContract ? ProjectSchemaContext.Load(content)
+                    : ProjectSchemaContext.LoadContractsDirectory(Path.Combine(AppContext.BaseDirectory, "DefaultContracts"));
+                File.Copy(fallback.AssemblyPath, Path.Combine(publish, ProjectSchemaContext.AssemblyFileName));
+                if (!explicitContract) contractWarning = "Application contract was not found; the default contract was used.";
+            }
             var runtime = Path.Combine(stage, linux ? "runtime.tar.gz" : "runtime");
             var runtimeOptions = new PublishedApplicationOptions(request.RuntimeIdentifier, request.EntryPoint, request.Version,
                 request.SampleFlavor, request.MediaDirectory, NativeAot: request.Compilation == "AOT", ReadyToRun: request.Compilation == "R2R");
@@ -169,7 +179,7 @@ public sealed partial class BuildComposeService(IBuildComposeProcessRunner? runn
             else if (authoringProject)
             {
                 var contractDirectory = request.Compilation == "AOT" ? Path.Combine(publish, "contracts") : publish;
-                using var schema = ProjectSchemaContext.LoadContractsDirectory(contractDirectory);
+                using var schema = explicitContract ? ProjectSchemaContext.Load(content) : ProjectSchemaContext.LoadContractsDirectory(contractDirectory);
                 var types = BuiltinResourceTypes.CreateCatalog();
                 var projectName = Path.GetFileName(Path.TrimEndingDirectorySeparator(content));
                 preparedContent = Path.Combine(stage, "content");
@@ -178,8 +188,8 @@ public sealed partial class BuildComposeService(IBuildComposeProcessRunner? runn
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!exported.Success) return Fail("build.contentExportFailed", exported.Error ?? "Game content export failed.");
             }
-            var distribution = await GameDistributionComposer.ComposeAsync(runtime, preparedContent, target, cancellationToken);
-            return new("distribution.build-compose", true, new BuildComposeReport(sdk, logs, steps.ToArray(), distribution), []);
+            var distribution = await GameDistributionComposer.ComposeAsync(runtime, preparedContent, target, cancellationToken, verifyContractIdentity: !explicitContract);
+            return new("distribution.build-compose", true, new BuildComposeReport(sdk, logs, steps.ToArray(), distribution), contractWarning is null ? [] : [new("contract.fallback", "warning", contractWarning)]);
         }
         catch (OperationCanceledException error)
         {
