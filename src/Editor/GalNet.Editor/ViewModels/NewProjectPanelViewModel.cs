@@ -127,7 +127,8 @@ public partial class NewProjectPanelViewModel : PageViewModelBase, IDisposable
             var defaultDirectory = _settings.GetSettings().DefaultContractsDirectory;
             if (string.IsNullOrWhiteSpace(defaultDirectory)) defaultDirectory = Path.Combine(AppContext.BaseDirectory, "DefaultContracts");
             var explicitContract = manual ? Path.GetFullPath(ContractsDirectory.Trim()) : null;
-            var reference = new ProjectContractReference(Contract: explicitContract is null ? null : "Contracts/" + ProjectSchemaContext.AssemblyFileName, Application: application);
+            var reference = new ProjectContractReference(Contract: explicitContract is null ? null : "Contracts/" + ProjectSchemaContext.AssemblyFileName,
+                Application: application is null ? null : Path.GetRelativePath(projectPath, application));
             var (contracts, _) = await Task.Run(() => ProjectContractSource.Resolve(projectPath, explicitContract, application, Path.Combine(AppContext.BaseDirectory, "DefaultContracts")));
             using var prepared = explicitContract is null ? null : await Task.Run(() => ProjectContractSource.Prepare(contracts));
             var audio = GalNet.Contracts.Builtins.BuiltinAudioDefaults.Create();

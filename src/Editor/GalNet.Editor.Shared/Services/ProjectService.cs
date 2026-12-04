@@ -59,6 +59,8 @@ public sealed class ProjectService : IProjectService
         try
         {
             scope.ServiceProvider.GetRequiredService<ProjectSchemaSession>().Open(projectPath);
+            if (scope.ServiceProvider.GetRequiredService<ProjectSchemaSession>().Context.SourceWarning is { } warning)
+                Log.Warning("{ContractWarning}", warning);
             settings = Commands.DirectProjectPersistence.LoadSettings(projectPath);
             scope.ServiceProvider.GetRequiredService<ProjectSchemaSession>().Context.Configurations.Validate(settings);
             editorState = await LoadEditorProjectStateAsync(projectPath);
