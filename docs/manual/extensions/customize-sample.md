@@ -60,9 +60,9 @@ dotnet build src/Samples/GalNet.Sample.CrossPlatform/GalNet.Sample.CrossPlatform
 
 本地化使用 `AvaloniaPlayerLocalization.FromEmbeddedResources` 时，将可选调试程序集放在项目资源程序集之前加载，使项目仍可覆盖通用文案；关闭调试时不加载该程序集。Sample 的启用接线可直接作为示例。
 
-所有构建无内容参数时默认加载应用同级 `pak/`，不依赖当前工作目录。发行依赖位于 `lib/`，程序明确区分程序集根与应用根。缺失或损坏内容通过启动窗口报告。默认 profile 为用户 `LocalApplicationData/GalNet/<SHA-256>/`：摘要输入是 `project:` 加 game.pak 内的 projectId，与安装路径和 buildId 无关；开发目录缺少内容身份时使用 `directory:` 加目录绝对路径。日志位于 profile 的 `logs/`。此策略由 Sample 显式传入共享会话，旧 profile 不自动迁移或删除。
+应用根、`lib/`/`pak/` 分层、profile 身份和内容参数的完整规则见[Sample 启动与内容路径](../sample/startup-and-content.md)；定制宿主应复用该布局和会话策略，不要再实现一套路径解析。
 
-原 Sample 的 `ConfigureServices` 参数 `enableDebug` 只允许在已经编入调试能力的构建中抑制服务注册，不能给玩家构建重新启用调试。普通关闭模式使用独立的 `packages.lock.NoGameDebugging.json`；切换开关后必须重新 restore，不能复用另一种依赖图的 `--no-restore` 输出。两个宿主 Desktop 发布的开发版使用 `packages.lock.Desktop.<rid>.Debugging.json`，玩家版使用 `packages.lock.Desktop.<rid>.json`，同时传入全局 `GalNetDesktopPublishTarget=<rid>`。原 Sample 的 WindowsReadyToRun 开发版使用 `packages.lock.WindowsReadyToRun.Debugging.json`。
+`ConfigureServices` 的 `enableDebug` 只能在已经编入调试能力的构建中抑制服务注册，不能给玩家构建重新启用调试。切换调试开关或 Desktop RID 后必须按对应的 debugging/no-debugging 锁图重新 restore，不能复用另一依赖图的 `--no-restore` 输出；具体发布入口见[本地 CI 与发布](../publishing/engine-release.md)。
 
 仓库发行脚本默认 `-SampleFlavor Player`，显式关闭游戏调试和启动参数；`-SampleFlavor Developer` 使用带调试和参数能力的 Release 构建，ZIP 名追加 `-developer`。两种发行包都排除 PDB；外部调试通过协议，不提供源码级单步调试。两者不改变 PAK 覆盖顺序或补丁策略。
 
@@ -76,7 +76,7 @@ dotnet build src/Samples/GalNet.Sample.CrossPlatform/GalNet.Sample.CrossPlatform
 
 只改标题按钮通常只需修改一份 XAML；新增行为再修改对应 VM。新增普通页面需要 View/XAML、VM、组合映射和调用入口。换配色修改 `SampleCustomization.PlayerPalette`，单按钮完全自定义可直接写局部 `ControlTheme`。修改这些文件不会要求复制播放、取消、媒体或存档机制。
 
-创建游戏项目时可指定应用工程；编辑器使用其已构建契约，找不到时提示并回退默认契约。仅显式指定契约 DLL 时复制到游戏项目的 `Contracts/`。程序集字节不同不会单独判为不兼容，实际契约或运行错误仍需处理。
+创建游戏项目时的契约优先级、App 工程来源和 `Contracts/` 复制边界见[Editor 创作工作区](../editor/projects-and-workspace.md#项目契约来源)；定制宿主只需保证最终应用能加载项目导出所记录的契约闭包。程序集字节不同不会单独判为不兼容，实际契约或运行错误仍需处理。
 
 1. **建立项目契约。** 复制或引用 `GalNet.Sample.Contracts`，在 `ProjectSchemas.Modules` 中列出项目允许的 `IEntryModule`。构建后用 `scripts/contracts/build-project-contracts.ps1` 部署到内容项目的 `Contracts/`。CLI/Editor 与玩家必须消费同一契约集合。
 2. **配置运行组合。** 在共享主项目的 `SampleCustomization` 中配置 catalog、执行模块、资源/玩家存储、音频 host 和项目启动策略。把项目专属 primitive 注册在组合入口，不为一条业务能力修改通用 Session 或关闭链。
