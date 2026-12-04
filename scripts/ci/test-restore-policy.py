@@ -82,6 +82,19 @@ class RestorePolicyTests(unittest.TestCase):
         self.assertEqual(ci.returncode, 0, ci.stdout)
         self.assertEqual(json.loads(ci.stdout)["Properties"]["RestoreLockedMode"], "true")
 
+    def test_desktop_vlc_dependency_for_portable_and_rid_graphs(self):
+        projects = (
+            ROOT / "src/Samples/GalNet.Sample.CrossPlatform/GalNet.Sample.CrossPlatform.Desktop/GalNet.Sample.CrossPlatform.Desktop.csproj",
+            ROOT / "Templates/GameApp/src/GameApp/GalNet.GameApp/GalNet.GameApp.Desktop/GalNet.GameApp.Desktop.csproj",
+        )
+        for project in projects:
+            for rid, expected in (("", True), ("win-x64", True), ("linux-x64", False), ("osx-arm64", False)):
+                with self.subTest(project=project.name, rid=rid):
+                    result = dotnet("msbuild", project, f"-p:RuntimeIdentifier={rid}", "-getItem:PackageReference", "-nologo")
+                    self.assertEqual(result.returncode, 0, result.stdout)
+                    references = json.loads(result.stdout)["Items"]["PackageReference"]
+                    self.assertEqual(any(item["Identity"] == "VideoLAN.LibVLC.Windows" for item in references), expected)
+
 
 if __name__ == "__main__":
     unittest.main()
