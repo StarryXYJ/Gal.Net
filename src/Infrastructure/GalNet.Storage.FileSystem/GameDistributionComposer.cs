@@ -22,7 +22,7 @@ public static partial class GameDistributionComposer
     };
 
     public static async Task<GameDistributionResult> ComposeAsync(string runtime, string content, string output,
-        CancellationToken cancellationToken = default, bool verifyContractIdentity = true)
+        CancellationToken cancellationToken = default)
     {
         var runtimeSource = Path.GetFullPath(runtime);
         var contentSource = Path.GetFullPath(content);
@@ -92,7 +92,7 @@ public static partial class GameDistributionComposer
 
             var preparedContent = Path.Combine(stage, "content");
             var packed = await PrepareContentAsync(contentSource, preparedContent, cancellationToken);
-            if (verifyContractIdentity) VerifyContracts(game, layout, packed.Manifest);
+            VerifyContracts(game, layout, packed.Manifest);
             var videoProfile = ReadVideoProfile(packed);
             if (videoProfile != "full")
             {
@@ -292,17 +292,23 @@ public static partial class GameDistributionComposer
     {
         var contracts = content.ContractFiles;
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (contracts is null || !new[] { "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll", "GalNet.Project.Contracts.dll" }
-            .All(name => contracts.Any(file => file.Path == name)))
-            throw new InvalidDataException("Content has no complete contract identity. Export it from a project with deployed Contracts.");
+        if (contracts is null || !contracts.Any(file => file.Path == "GalNet.Project.Contracts.dll"))
+            throw new InvalidDataException("Content has no project contract identity. Export it from a project with a contract source.");
         foreach (var contract in contracts)
-        {
             if (contract.Path != Path.GetFileName(contract.Path) || !paths.Add(contract.Path))
                 throw new InvalidDataException("Invalid contract identity path.");
-            var path = FileSystemPaths.ResolveRelativeFile(root, layout.ContractsDirectory + "/" + contract.Path);
-            if (!File.Exists(path) || new FileInfo(path).Length != contract.Size
-                || CryptoHelper.HashSHA256(File.ReadAllBytes(path)) != contract.Sha256)
-                throw new InvalidDataException($"Runtime contract does not match the exported content: '{contract.Path}'.");
+        foreach (var name in new[] { "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll" })
+        {
+            var path = FileSystemPaths.ResolveRelativeFile(root, layout.ContractsDirectory + "/" + name);
+            if (!File.Exists(path)) throw new InvalidDataException($"Runtime dependency is missing: '{name}'.");
+            try
+            {
+                if (!string.Equals(System.Reflection.AssemblyName.GetAssemblyName(path).Name,
+                    Path.GetFileNameWithoutExtension(name), StringComparison.Ordinal))
+                    throw new InvalidDataException($"Runtime dependency has the wrong name: '{name}'.");
+            }
+            catch (BadImageFormatException error)
+            { throw new InvalidDataException($"Runtime dependency is invalid: '{name}'.", error); }
         }
     }
 

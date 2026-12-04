@@ -24,3 +24,5 @@
 Headless 创建默认项目也改为引用工具自带契约，不复制 DLL；显式 --contracts 仍复制，Windows Debug 的创建回归 8 项通过。
 
 Android 的打包路径不再将契约字节差异视为不兼容，仍检查运行所需 Core/Builtins 是有效程序集以及 APK 绑定内容；缺少单独项目契约不再单凭此项阻塞。5 项模拟测试通过，含不同字节继续和无效依赖失败；未运行真实 Android 构建或设备，无法据此宣称运行时实现兼容。
+
+独立 compose 不再按 DLL 字节判定不兼容，仍检查发行文件完整性与必要程序集；Windows Debug DistributionComposeTests 87 项通过。已导出内容缺少作者语义，独立合包无法证明 App 具备所有运行实现。

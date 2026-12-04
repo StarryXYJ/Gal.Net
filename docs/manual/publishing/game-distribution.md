@@ -45,7 +45,7 @@ Linux tar 可包含一个顶层应用目录，也可直接使用应用根；输�
 
 应用发布生成 `docs/application-layout.json`（schemaVersion 1），记录 runtimeIdentifier、entryPoint、managedDirectory、contractsDirectory、contentDirectory。所有位置相对发行根，内容不得与程序/契约/清单位置重叠。Sample 从此布局定位默认 pak，与工作目录无关。部署方式与开发能力继续由 release-manifest.json 的 selfContained/sampleFlavor 声明。
 
-内容导出的 `contractFiles` 记录加载该项目 schema 时的完整契约闭包字节身份，并参与 buildId。重新导出前若所用来源的磁盘契约与已加载 catalog 不一致则拒绝，需重新加载项目；独立 compose 仍逐项核对运行包中同名 DLL 的大小/hash。普通编辑器默认契约和 Sample 契约并不相同，创作项目应使用目标运行包的契约。低层 API 手工构造且没有契约身份的 catalog 可以导出，但其内容不能用于严格合包。
+内容导出的 `contractFiles` 记录加载该项目 schema 时的完整契约闭包字节身份，并参与 buildId。重新导出前若所用来源的磁盘契约与已加载 catalog 不一致则拒绝，需重新加载项目；合包验证发行文件完整性和必要运行程序集，但不会因契约 DLL 字节不同而拒绝。普通编辑器默认契约和 Sample 契约并不相同，创作项目应使用目标运行包的契约。低层 API 手工构造且没有契约身份的 catalog 可以导出，但其内容不能用于严格合包。
 
 Linux 本地候选归档见[引擎发布](engine-release.md)；macOS `compose` 与签名仍在后续阶段。旧候选中的 CLI 不自动更新，使用包含上述能力的新构建。
 
@@ -69,9 +69,9 @@ Linux 本地候选归档见[引擎发布](engine-release.md)；macOS `compose` �
 
 Linux 另需 `--media-directory <准备好的目录>`，其中包含 native、licenses、media-manifest.json，格式来自 prepare-linux-media.py；`--miniaudio-native <目标动态库>` 可把已编译的音频库交给项目。Windows 构建 Linux 时必须提供目标库，不能使用 Windows native。示例使用 `--runtime-id linux-x64 --entry-point GalNet.Sample.CrossPlatform.Desktop --publish-profile Desktop --miniaudio-native libgalnet_miniaudio.so --media-directory linux-media --output MyGame.tar.gz`。媒体库核对 ELF x64，完整目标系统加载仍需 Linux 实跑。
 
-使用 `--content` 时，已导出内容记录的契约必须与发布的 App 契约一致；修改契约后需使用目标 App 的契约重新导出内容。桌面 `--game-project` 在本次构建后使用显式指定的契约，否则使用 App 发布契约或默认回退。SDK、还原、发布分别保留 stdout/stderr 和退出码，日志目录随 JSON 结果返回；失败不发布最终游戏包，清理自有暂存目录，保留诊断日志。Ctrl+C 停止本次 SDK 进程树并返回 130，普通构建失败返回 5，参数错误返回 2。构建可能产生应用项目正常的 bin/obj 和原生编译缓存，不清除这些项目缓存。
+使用 `--content` 时，合包无法重新校验作者数据与 App 契约的语义；契约或内容变化后应使用作者项目重新导出并测试。桌面 `--game-project` 在本次构建后使用显式指定的契约，否则使用 App 发布契约或默认回退。SDK、还原、发布分别保留 stdout/stderr 和退出码，日志目录随 JSON 结果返回；失败不发布最终游戏包，清理自有暂存目录，保留诊断日志。Ctrl+C 停止本次 SDK 进程树并返回 130，普通构建失败返回 5，参数错误返回 2。构建可能产生应用项目正常的 bin/obj 和原生编译缓存，不清除这些项目缓存。
 
-契约字节可能因构建配置和源码路径上下文不同而变化。项目打开和编辑按来源引用默认或 App 契约；仅显式指定的 DLL 保存在项目 `Contracts/`。桌面一键导出优先使用显式契约，否则使用本次发布的 App 契约。已导出内容的独立合包仍使用契约文件身份检查，不能仅凭版本号判断能否合包。该流程只验证可加载契约和项目内容，不能证明自定义运行时代码的一切行为。
+契约字节可能因构建配置和源码路径上下文不同而变化。项目打开和编辑按来源引用默认或 App 契约；仅显式指定的 DLL 保存在项目 `Contracts/`。桌面一键导出优先使用显式契约，否则使用本次发布的 App 契约。已导出内容的独立合包不以 DLL 字节身份判断兼容，也不能重新验证作者数据，需通过实际运行验证。该流程只验证可加载契约和项目内容，不能证明自定义运行时代码的一切行为。
 
 需要联调时，在 `scripts/ci/publish-applications.py` 使用 `--debug`；同时传入 `--bind-game` 可构建绑定 GameTestCase 的调试播放器。BoundDeveloper 接受调试启动参数，但仍校验加载内容的项目身份。正式发布仍封装 Developer、Player、Bound 三种模式，均不分发 PDB。见 [应用发布矩阵](../../../scripts/ci/README-applications.md)。
 

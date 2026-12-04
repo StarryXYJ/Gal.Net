@@ -188,7 +188,7 @@ public sealed partial class BuildComposeService(IBuildComposeProcessRunner? runn
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!exported.Success) return Fail("build.contentExportFailed", exported.Error ?? "Game content export failed.");
             }
-            var distribution = await GameDistributionComposer.ComposeAsync(runtime, preparedContent, target, cancellationToken, verifyContractIdentity: !explicitContract);
+            var distribution = await GameDistributionComposer.ComposeAsync(runtime, preparedContent, target, cancellationToken);
             return new("distribution.build-compose", true, new BuildComposeReport(sdk, logs, steps.ToArray(), distribution), contractWarning is null ? [] : [new("contract.fallback", "warning", contractWarning)]);
         }
         catch (OperationCanceledException error)

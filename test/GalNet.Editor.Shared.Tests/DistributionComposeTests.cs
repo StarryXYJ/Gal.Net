@@ -166,8 +166,16 @@ public sealed class DistributionComposeTests
         Assert.That(Directory.Exists(Path.Combine(extracted, "pak/ResourcePatches")), Is.True);
     }
 
+    [Test]
+    public async Task CompositionAcceptsDifferentContractBuilds()
+    {
+        File.AppendAllText(Path.Combine(Runtime, "lib", "GalNet.Project.Contracts.dll"), "different build");
+        await WriteRuntimeManifest();
+        var result = await GameDistributionComposer.ComposeAsync(Runtime, Content, Output);
+        Assert.That(result.PackagePath, Is.EqualTo(Output));
+    }
+
     [TestCase("hash")]
-    [TestCase("contract")]
     [TestCase("undeclared-runtime")]
     [TestCase("undeclared-content")]
     [TestCase("overlap")]
@@ -855,7 +863,6 @@ public sealed class DistributionComposeTests
     [TestCase("sdk")]
     [TestCase("publish")]
     [TestCase("restore")]
-    [TestCase("contract")]
     public async Task SourceBuildPreservesLogsExitCodesAndInputsOnFailure(string failure)
     {
         var request = BuildRequest();
