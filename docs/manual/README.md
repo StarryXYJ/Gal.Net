@@ -36,7 +36,7 @@
   - [NativeAOT 发布与扩展契约](publishing/native-aot.md)
 - [项目开发](development/README.md)
   - [构建、测试与本地 CI](development/build-and-test.md)
-  - [使用项目工具 CLI](development/cli.md)
+  - [项目工具 CLI](development/cli.md)
   - [测量 CPU 启动](development/cpu-benchmark.md)
   - [文档维护与 Wiki 同步](development/documentation.md)
 <!-- navigation:end -->

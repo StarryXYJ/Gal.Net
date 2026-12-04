@@ -1,15 +1,14 @@
-# 环境与依赖
+# 环境要求
 
-先选择使用已有发行包，或从源码运行。发行包的可用版本以项目 Release 为准；当前源码中的新功能不一定已进入旧发行包。
+先确定你是“运行已有发行包”，还是“从仓库源码开发”。两条路径的依赖不同。
 
-| 路径 | 前提 |
-| --- | --- |
-| 自包含桌面发行包 | 对应操作系统与架构，完整解压并保留 lib、docs 等目录 |
-| framework-dependent Windows 发行包 | 安装 .NET 10 Runtime 的最新修补版本；无需 SDK |
-| 从源码构建 | `global.json` 指定的 .NET SDK 10.0.401；rollForward 被关闭 |
-| Windows 原生音频源码构建 | Visual Studio C++ Build Tools、Windows SDK 及目标架构工具链 |
-| Linux/macOS 原生适配 | 对应平台的原生库与工具链；参阅后端手册 |
-| Android/iOS/Browser 工程 | 对应 .NET workload、平台 SDK 及原生依赖；不能由桌面成功推导实机支持 |
+## 运行发行包
+
+自包含桌面包只需要对应的操作系统和架构；完整解压并保留 `lib/`、`docs/` 和应用入口的相对位置。framework-dependent 包还需要安装匹配的 .NET 10 Runtime，但不需要 SDK。
+
+## 从源码开发
+
+仓库以 [`global.json`](../../global.json) 固定 .NET SDK `10.0.401`，并关闭自动滚动版本。首次还原需要访问 NuGet，Avalonia BuildServices 需要可写的用户缓存。
 
 从仓库根目录检查 SDK：
 
@@ -17,6 +16,14 @@
 dotnet --version
 ```
 
-应显示 `10.0.401`。首次还原需要能访问 NuGet；Avalonia BuildServices 需要可写用户缓存。完整 solution 含移动与浏览器宿主，日常桌面验证优先使用共享 CI 入口生成的桌面过滤器，或直接构建需要的项目。
+应显示 `10.0.401`。第一次只想运行桌面 Sample 时，不需要先安装 Android、iOS 或 Browser workload。
 
-继续阅读：[运行 Sample](run-sample.md)、[源码构建](build-from-source.md)、[平台支持与验证范围](../manual/sample/platform-support.md)、[原生后端接入](../manual/extensions/media-and-platform-backends.md)。
+## 什么时候需要额外工具链？
+
+| 目标 | 额外前提 |
+| --- | --- |
+| Windows 原生音频 | Visual Studio C++ Build Tools、Windows SDK 和目标架构工具链 |
+| Linux/macOS 原生后端 | 对应平台的原生库和工具链，见[后端接入](../manual/extensions/media-and-platform-backends.md) |
+| Android/iOS/Browser | 对应 .NET workload、平台 SDK、原生依赖和签名配置；桌面成功不等于实机验收 |
+
+下一步：[运行 Sample](run-sample.md)、[使用 Headless](headless.md) 或[首次源码构建](build-from-source.md)。平台边界见[平台支持与验证范围](../manual/sample/platform-support.md)。

@@ -1,36 +1,45 @@
 # 运行 Sample
 
-目标：打开桌面窗口并运行自带的 `GameTestCase`。先满足[环境要求](requirements.md)，打开 PowerShell 并切换到仓库根目录；无需先创建项目。首次构建和还原可能需要一些时间。
+这条路径会构建并运行仓库自带的 `GameTestCase`，不需要先创建项目。先完成[环境要求](requirements.md)，然后在仓库根目录打开 PowerShell。
 
-## 从源码运行桌面示例
+## 1. 启动桌面 Sample
 
 ```powershell
 pwsh -NoProfile -File scripts/samples/run-cross-platform-sample.ps1
 ```
 
-执行成功后会打开 Sample 窗口。脚本构建并部署示例契约到 `GameTestCase/Contracts/`，通过 Headless CLI 编译内容到 `GameTestCase/Output/`，然后以 Debug 配置启动桌面 Sample。玩家数据写入 `GameTestCase/.galnet/`。进入窗口后完成首次语言选择，在标题页开始游戏。
+脚本会完成三件事：部署 Sample 契约、用 Headless CLI 编译内容、启动 Desktop Sample。首次启动会出现语言选择，然后进入标题页；玩家数据默认写入 `GameTestCase/.galnet/`。
 
-无需 GUI 的逻辑示例：
+如果只想验证剧情逻辑、不需要窗口，改用[使用 Headless](headless.md)。
+
+常用参数：
 
 ```powershell
-pwsh -NoProfile -File scripts/samples/run-headless-sample.ps1
+# 使用另一个内容项目
+pwsh -NoProfile -File scripts/samples/run-cross-platform-sample.ps1 -Project C:/work/MyGame
+
+# 使用已经编译的内容，跳过契约部署和编译
+pwsh -NoProfile -File scripts/samples/run-cross-platform-sample.ps1 -SkipBuild -BuildOutput C:/work/MyGame/Output
+
+# 使用隔离的玩家档案
+pwsh -NoProfile -File scripts/samples/run-cross-platform-sample.ps1 -Profile C:/temp/galnet-profile
 ```
 
-Headless 用于终端交互和后端验证，不展示完整 Avalonia 画面，也不能代替音视频设备验收。
+`-SkipBuild` 只适用于内容和契约与当前播放器匹配的情况；它不会替你检查旧输出是否过期。
 
-可用 `-Project` 指定作者项目，`-BuildOutput` 指定编译内容目录，`-Profile` 指定玩家数据目录；`-SkipBuild` 跳过契约部署和内容编译。跳过编译前，确认契约和内容与当前玩家构建匹配；自定义项目不会自动获得 GameTestCase 的契约。
-
-## 使用发行包
+## 2. 使用发行包
 
 如果 Release 提供匹配平台的整合 GameTestCase 包，完整解压后运行应用入口。纯 Sample 包没有游戏内容，需要先导出匹配契约的内容放到应用同级 `pak/`，或使用[游戏合包](../manual/publishing/game-distribution.md)。不要从压缩包内直接运行，也不要单独移动 EXE。
 
 玩家发行版默认关闭内容路径参数和外部调试；开发版才能按其编译能力使用参数。详细说明见[启动与内容路径](../manual/sample/startup-and-content.md)。
 
-## 启动失败时
+## 常见问题
 
-- SDK 不匹配：检查 `global.json` 和当前目录下选中的 SDK。
-- 原生音频构建失败：检查目标架构 C++ 工具链或目标动态库。
-- 内容/契约错误：重新部署当前契约并编译；不要直接修改清单 hash 绕过检查。
-- 窗口报告内容缺失：确认使用整合包，或已在正确的应用根部署 `pak/`。
+| 现象 | 先检查 |
+| --- | --- |
+| SDK 不匹配 | `global.json` 和 `dotnet --version` |
+| 内容/契约错误 | 重新部署匹配契约并重新编译，不要修改清单 hash |
+| 窗口报告内容缺失 | 是否使用整合包，或是否在应用根放置了 `pak/` |
+| 原生音频构建失败 | 目标架构的 C++ 工具链或目标动态库 |
 
-接下来可以[创建自己的项目](first-project.md)，或阅读 [Sample 使用手册](../manual/sample/README.md)。
+接下来：[创建自己的项目](first-project.md)，或阅读[Sample 使用手册](../manual/sample/README.md)。
