@@ -1,4 +1,5 @@
 {
+  "NewProject.AppContractFallback": "アプリの契約が見つからないため、既定の契約を使用します。",
   "Settings.DefaultApplication": "既定のゲームアプリ",
   "Settings.DefaultContracts": "既定の契約ディレクトリ",
   "Settings.OfferDefaultApplication": "このアプリをエディターの既定に設定しますか？",

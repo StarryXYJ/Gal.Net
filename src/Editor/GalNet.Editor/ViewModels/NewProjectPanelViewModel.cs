@@ -1,3 +1,4 @@
+using GalNet.Editor.Abstraction.Commands;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -50,12 +51,18 @@ public partial class NewProjectPanelViewModel : PageViewModelBase, IDisposable
         _error = null;
         Message = "";
         if (!string.IsNullOrWhiteSpace(ContractsDirectory) && ContractsDirectory != _automaticContracts) return;
+        if (value.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || Directory.Exists(value))
+        {
+            _automaticContracts = "";
+            ContractsDirectory = "";
+            return;
+        }
         try
         {
-            _automaticContracts = string.IsNullOrWhiteSpace(value)
-                ? _settings.GetSettings().DefaultContractsDirectory ?? ""
-                : ProjectContractSource.FindForApplication(value);
+            var (directory, warning) = ProjectContractSource.Resolve(ProjectRoot, null, value, Path.Combine(AppContext.BaseDirectory, "DefaultContracts"));
+            _automaticContracts = string.IsNullOrWhiteSpace(value) ? _settings.GetSettings().DefaultContractsDirectory ?? "" : directory;
             ContractsDirectory = _automaticContracts;
+            Message = warning is null ? "" : _localization["NewProject.AppContractFallback"];
         }
         catch (Exception error)
         {
@@ -115,12 +122,14 @@ public partial class NewProjectPanelViewModel : PageViewModelBase, IDisposable
             var projectPath = Path.Combine(ProjectRoot, ProjectName);
             if (!TryParseResolution(Resolution, out var width, out var height))
                 throw new EditorOperationException("project.resolutionInvalid", "Resolution must be in the form width×height.");
-            var application = string.IsNullOrWhiteSpace(ApplicationPath) ? null : ProjectContractSource.RequireApplication(ApplicationPath);
-            var useDefaultContracts = application is null && string.IsNullOrWhiteSpace(ContractsDirectory);
-            var contracts = string.IsNullOrWhiteSpace(ContractsDirectory)
-                ? application is null ? Path.Combine(AppContext.BaseDirectory, "DefaultContracts") : ProjectContractSource.FindForApplication(application)
-                : ContractsDirectory.Trim();
-            using var prepared = useDefaultContracts ? null : await Task.Run(() => ProjectContractSource.Prepare(contracts));
+            var application = string.IsNullOrWhiteSpace(ApplicationPath) ? null : Path.GetFullPath(ApplicationPath.Trim());
+            var manual = !string.IsNullOrWhiteSpace(ContractsDirectory) && ContractsDirectory != _automaticContracts;
+            var defaultDirectory = _settings.GetSettings().DefaultContractsDirectory;
+            if (string.IsNullOrWhiteSpace(defaultDirectory)) defaultDirectory = Path.Combine(AppContext.BaseDirectory, "DefaultContracts");
+            var explicitContract = manual ? Path.GetFullPath(ContractsDirectory.Trim()) : null;
+            var reference = new ProjectContractReference(Contract: explicitContract is null ? null : "Contracts/" + ProjectSchemaContext.AssemblyFileName, Application: application);
+            var (contracts, _) = await Task.Run(() => ProjectContractSource.Resolve(projectPath, explicitContract, application, Path.Combine(AppContext.BaseDirectory, "DefaultContracts")));
+            using var prepared = explicitContract is null ? null : await Task.Run(() => ProjectContractSource.Prepare(contracts));
             var audio = GalNet.Contracts.Builtins.BuiltinAudioDefaults.Create();
             var project = await _projectService.CreateAsync(projectPath, ProjectName, new DefaultProjectOptions
             {
@@ -128,8 +137,8 @@ public partial class NewProjectPanelViewModel : PageViewModelBase, IDisposable
                 DefaultHeight = height,
                 AudioBuses = audio.Buses.ToList(),
                 AudioTracks = audio.Tracks.ToList()
-            }.ToConfiguration(), prepared?.DirectoryPath ?? contracts);
-            if (application is not null)
+            }.ToConfiguration(), prepared?.DirectoryPath ?? contracts, reference);
+            if (application is not null && File.Exists(application) && !application.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
                 ExternalGameDebugClient.SaveSettings(project.RootPath, new(application, []));
             _navigation.NavigateTo(_editorPageFactory.CreateEditorPage());
         }
@@ -154,6 +163,13 @@ public partial class NewProjectPanelViewModel : PageViewModelBase, IDisposable
     }
 
     [RelayCommand]
+    private async Task BrowseApplicationDirectoryAsync()
+    {
+        var directory = await _dialogs.OpenFolderPickerAsync(_localization["Export.ApplicationDirectory"]);
+        if (directory is not null) ApplicationPath = directory;
+    }
+
+    [RelayCommand]
     private async Task BrowseContractsAsync()
     {
         var directory = await _dialogs.OpenFolderPickerAsync(_localization["NewProject.BrowseContracts"]);
@@ -163,6 +179,16 @@ public partial class NewProjectPanelViewModel : PageViewModelBase, IDisposable
             _error = null;
             Message = "";
         }
+    }
+
+    [RelayCommand]
+    private async Task BrowseContractFileAsync()
+    {
+        var selected = await _dialogs.OpenFilePickerAsync(_localization["NewProject.BrowseContracts"], false);
+        if (selected.Count == 0) return;
+        ContractsDirectory = selected[0];
+        _error = null;
+        Message = "";
     }
 
     [RelayCommand]

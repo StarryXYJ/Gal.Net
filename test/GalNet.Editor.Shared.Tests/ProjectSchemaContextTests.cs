@@ -1,3 +1,4 @@
+using GalNet.Editor.Abstraction.Commands;
 using System.Runtime.Loader;
 using GalNet.Contracts.Builtins;
 using GalNet.Core.Entry;
@@ -89,6 +90,29 @@ public sealed class ProjectSchemaContextTests
         using var schema = ProjectSchemaContext.Load(project, fallback);
         Assert.That(schema.Catalog.TryGet("custom.marker", out _), Is.True);
         Assert.That(schema.SourceWarning, Does.Contain("using default contract"));
+    }
+
+    [Test]
+    public void ContractResolution_UsesBuiltApplicationProjectAndTemplateMapping()
+    {
+        var sourceProject = Path.Combine(FindRepositoryRoot(), "test", "Fixtures", "SchemaA", "SchemaA.csproj");
+        var fallback = Path.Combine(Deploy("SchemaB"), "Contracts");
+        var direct = ProjectContractSource.Resolve(_directory, null, sourceProject, fallback);
+        Assert.That(direct.Warning, Is.Null);
+        using (var schema = ProjectSchemaContext.LoadContractsDirectory(direct.Directory))
+            Assert.That(schema.Catalog.TryGet("custom.example", out _), Is.True);
+        var template = Path.Combine(_directory, "template");
+        Directory.CreateDirectory(template);
+        File.Copy(sourceProject, Path.Combine(template, "App.csproj"));
+        var output = Path.Combine(template, "bin", "Debug", "net10.0");
+        Directory.CreateDirectory(output);
+        foreach (var file in Directory.GetFiles(direct.Directory, "*.dll")) File.Copy(file, Path.Combine(output, Path.GetFileName(file)));
+        File.WriteAllText(Path.Combine(template, "app-projects.json"),
+            System.Text.Json.JsonSerializer.Serialize(new { schemaVersion = 1, projects = new Dictionary<string, string> { [System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier] = "App.csproj" } }));
+        var mapped = ProjectContractSource.Resolve(_directory, null, template, fallback);
+        Assert.That(mapped.Warning, Is.Null);
+        using var mappedSchema = ProjectSchemaContext.LoadContractsDirectory(mapped.Directory);
+        Assert.That(mappedSchema.Catalog.TryGet("custom.example", out _), Is.True);
     }
 
     [Test]

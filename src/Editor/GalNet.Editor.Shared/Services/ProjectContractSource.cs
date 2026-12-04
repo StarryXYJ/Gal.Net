@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using GalNet.Editor.Abstraction.Commands;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
@@ -7,8 +10,6 @@ using GalNet.Editor.Abstraction.Services;
 using GalNet.Storage.FileSystem;
 
 namespace GalNet.Editor.Shared.Services;
-
-public sealed record ProjectContractReference(int SchemaVersion = 1, string? Contract = null, string? Application = null);
 
 /// <summary>Snapshots only a contract's managed dependency closure for project creation.</summary>
 public sealed class ProjectContractSource : IDisposable
@@ -65,9 +66,36 @@ public sealed class ProjectContractSource : IDisposable
         return path;
     }
 
-    public static string FindForApplication(string executable)
+    public static string FindForApplication(string application)
     {
-        var root = Path.GetDirectoryName(RequireApplication(executable))!;
+        var selected = Path.GetFullPath(application);
+        if (Directory.Exists(selected) || selected.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
+        {
+            var project = Directory.Exists(selected)
+                ? ApplicationTemplateProjects.Resolve(selected, RuntimeInformation.RuntimeIdentifier)
+                : selected;
+            if (!File.Exists(project))
+                throw new EditorOperationException("project.applicationContractMissing", "The application project was not found.");
+            var start = new ProcessStartInfo("dotnet") { UseShellExecute = false, CreateNoWindow = true,
+                RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(project)! };
+            foreach (var argument in new[] { "msbuild", project, "-getProperty:TargetDir", "-p:Configuration=Debug", "-nologo" })
+                start.ArgumentList.Add(argument);
+            using var process = Process.Start(start) ?? throw new IOException("Could not start the .NET SDK.");
+            var output = process.StandardOutput.ReadToEndAsync();
+            var error = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(30000))
+            {
+                process.Kill(entireProcessTree: true);
+                throw new IOException("Timed out resolving the application project output.");
+            }
+            var directory = output.GetAwaiter().GetResult().Trim();
+            _ = error.GetAwaiter().GetResult();
+            if (process.ExitCode != 0 || !Path.IsPathFullyQualified(directory) ||
+                !File.Exists(Path.Combine(directory, ProjectSchemaContext.AssemblyFileName)))
+                throw new EditorOperationException("project.applicationContractMissing", "The application project has no built contract.");
+            return directory;
+        }
+        var root = Path.GetDirectoryName(RequireApplication(selected))!;
         var layout = ApplicationPackageLayout.Read(root);
         var contracts = Path.Combine(root, layout.ContractsDirectory);
         if (!File.Exists(Path.Combine(contracts, ProjectSchemaContext.AssemblyFileName)))
@@ -97,7 +125,7 @@ public sealed class ProjectContractSource : IDisposable
             {
                 return (Path.GetFullPath(defaultDirectory), $"Application contract unavailable; using default contract: {error.Message}");
             }
-            catch (FileNotFoundException error)
+            catch (Exception error) when (error is IOException or System.ComponentModel.Win32Exception)
             {
                 return (Path.GetFullPath(defaultDirectory), $"Application contract unavailable; using default contract: {error.Message}");
             }

@@ -89,15 +89,8 @@ public sealed partial class ProjectWorkspaceLifecycleTests
                 Assert.That(panel.Message, Is.Empty);
                 var projects = services.GetRequiredService<IProjectService>();
                 var path = projects.Current!.RootPath;
-                var deployed = Directory.GetFiles(Path.Combine(path, "Contracts")).Select(Path.GetFileName).ToArray();
-                Assert.That(deployed, Is.SupersetOf(new[] { "GalNet.Project.Contracts.dll", "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll", "SchemaDependency.dll" }));
-                Assert.That(deployed, Has.None.EqualTo("System.Private.CoreLib.dll"));
-                Assert.That(deployed, Has.None.EqualTo("Unrelated.dll"));
-                Assert.That(deployed, Has.None.EqualTo("native.dll"));
-                Assert.That(deployed, Has.None.EqualTo("Game.pdb"));
-                Assert.That(deployed, Has.None.EqualTo("Game.exe"));
-                Assert.That(File.ReadAllBytes(Path.Combine(path, "Contracts", ProjectSchemaContext.AssemblyFileName)),
-                    Is.EqualTo(File.ReadAllBytes(Path.Combine(contracts, ProjectSchemaContext.AssemblyFileName))));
+                Assert.That(Directory.Exists(Path.Combine(path, "Contracts")), Is.False);
+                Assert.That(File.Exists(Path.Combine(path, ProjectContractSource.ReferenceFileName)), Is.True);
                 await projects.CloseAsync();
                 var reopened = await projects.OpenAsync(path);
                 var launch = ExternalGameDebugClient.LoadSettings(reopened.RootPath)!;
@@ -129,7 +122,6 @@ public sealed partial class ProjectWorkspaceLifecycleTests
         Assert.That(panel.ContractsDirectory, Is.EqualTo("  explicit contract  "));
     }
 
-    [TestCase("missing")]
     [TestCase("invalid")]
     [TestCase("dependency")]
     public async Task NewProjectApplication_InvalidSourceDoesNotCreateOrFallBackToDefaults(string failure)
@@ -143,15 +135,28 @@ public sealed partial class ProjectWorkspaceLifecycleTests
         panel.ProjectName = "Rejected";
         panel.ProjectRoot = _root;
         panel.ApplicationPath = executable;
-        if (failure is "missing")
-        {
-            Assert.That(panel.ContractsDirectory, Is.Empty);
-            Assert.That(panel.Message, Is.Not.Empty);
-        }
         await panel.CreateCommand.ExecuteAsync(null);
         Assert.That(panel.Message, Is.Not.Empty);
         Assert.That(services.GetRequiredService<IProjectService>().Current, Is.Null);
         Assert.That(Directory.Exists(Path.Combine(_root, "Rejected")), Is.False);
+    }
+
+    [Test]
+    public async Task NewProjectApplication_MissingContractFallsBackWithoutCopy()
+    {
+        using var services = Services();
+        var (executable, contracts) = CreateApplication();
+        File.Delete(Path.Combine(contracts, ProjectSchemaContext.AssemblyFileName));
+        var panel = services.GetRequiredService<NewProjectPanelViewModel>();
+        panel.ProjectName = "Fallback";
+        panel.ProjectRoot = _root;
+        panel.ApplicationPath = executable;
+        Assert.That(panel.Message, Is.Not.Empty);
+        await panel.CreateCommand.ExecuteAsync(null);
+        var projects = services.GetRequiredService<IProjectService>();
+        Assert.That(projects.Current, Is.Not.Null, panel.Message);
+        Assert.That(Directory.Exists(Path.Combine(projects.Current!.RootPath, "Contracts")), Is.False);
+        await projects.CloseAsync();
     }
 
     [Test]

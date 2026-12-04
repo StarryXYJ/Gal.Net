@@ -1,3 +1,4 @@
+using GalNet.Editor.Abstraction.Commands;
 using System.Text.Json;
 using GalNet.Editor.Shared.Commands;
 using GalNet.Editor.Shared.Services;
@@ -54,6 +55,18 @@ public sealed class ProjectCreationTests
         Assert.That(validation.Success, Is.True, JsonSerializer.Serialize(validation.Diagnostics));
         Assert.That(File.Exists(Path.Combine(_target, "Contracts/SchemaDependency.dll")), Is.True);
         Assert.That(Directory.GetDirectories(_parent, ".galnet-create-*"), Is.Empty);
+    }
+
+    [Test]
+    public async Task ExplicitContract_IsCopiedAndReferencedFromProject()
+    {
+        var reference = new ProjectContractReference(Contract: "Contracts/" + ProjectSchemaContext.AssemblyFileName);
+        var result = await EditorProjectCreator.CreateAsync(new(_target, "Referenced", _contracts, ContractReference: reference));
+        Assert.That(result.Success, Is.True);
+        Assert.That(File.Exists(Path.Combine(_target, "Contracts", ProjectSchemaContext.AssemblyFileName)), Is.True);
+        using var context = ProjectSchemaContext.Load(_target);
+        Assert.That(context.Catalog.TryGet("custom.bundle", out _), Is.True);
+        Assert.That(File.Exists(Path.Combine(_target, ProjectContractSource.ReferenceFileName)), Is.True);
     }
 
     [Test]

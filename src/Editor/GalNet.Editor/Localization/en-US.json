@@ -1,4 +1,5 @@
 {
+  "NewProject.AppContractFallback": "App contract not found; using the default contract.",
   "Settings.DefaultApplication": "Default game app",
   "Settings.DefaultContracts": "Default contracts directory",
   "Settings.OfferDefaultApplication": "Also use this app as the editor default?",

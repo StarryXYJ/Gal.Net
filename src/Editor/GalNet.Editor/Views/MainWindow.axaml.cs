@@ -1,3 +1,6 @@
+using GalNet.Editor.Abstraction.Project;
+using GalNet.Editor.Shared.Services;
+using Microsoft.Extensions.DependencyInjection;
 using Avalonia.Controls;
 using Avalonia.Controls.Notifications;
 using GalNet.Editor.Abstraction.Services;
@@ -39,6 +42,7 @@ public partial class MainWindow : UrsaWindow
         _toastManager = new WindowToastManager(this);
 
         _navigation.CurrentPageChanged += OnCurrentPageChanged;
+        _projects.CurrentChanged += OnProjectChanged;
         Closed += OnClosed;
         Closing += OnClosing;
 #if BENCHMARK
@@ -83,8 +87,16 @@ public partial class MainWindow : UrsaWindow
     private void OnClosed(object? sender, System.EventArgs e)
     {
         _navigation.CurrentPageChanged -= OnCurrentPageChanged;
+        _projects.CurrentChanged -= OnProjectChanged;
         Closed -= OnClosed;
         Closing -= OnClosing;
+    }
+
+    private void OnProjectChanged(GalProject? project)
+    {
+        if (project?.Services.GetService<ProjectSchemaSession>()?.Context.SourceWarning is null) return;
+        var text = EditorLocalizationService.Current?["NewProject.AppContractFallback"] ?? "App contract not found; using the default contract.";
+        ShowToast(text, NotificationType.Warning);
     }
 
     private void OnCurrentPageChanged(object? page)

@@ -4,7 +4,16 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <DefaultContractsOutputRoot Condition="'$(Benchmark)' == 'true'">benchmark/</DefaultContractsOutputRoot>
+    <DefaultContractsOutputRoot Condition="'$(PublishProfile)' == 'WindowsReadyToRun' And '$(Benchmark)' != 'true'">publish/WindowsReadyToRun/</DefaultContractsOutputRoot>
+    <DefaultContractsOutputRoot Condition="'$(PublishProfile)' == 'Desktop' And '$(Benchmark)' != 'true'">publish/Desktop/$(GalNetDesktopPublishTarget)/$(GalNetBuildHost)/</DefaultContractsOutputRoot>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\GalNet.Editor.DefaultContracts\GalNet.Editor.DefaultContracts.csproj" ReferenceOutputAssembly="false" GlobalPropertiesToRemove="OutputPath;OutDir" />
+    <Content Include="..\GalNet.Editor.DefaultContracts\bin\$(DefaultContractsOutputRoot)$(Configuration)\net10.0\GalNet.Project.Contracts.dll" Link="DefaultContracts\GalNet.Project.Contracts.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\GalNet.Editor.DefaultContracts\bin\$(DefaultContractsOutputRoot)$(Configuration)\net10.0\GalNet.Core.dll" Link="DefaultContracts\GalNet.Core.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="..\GalNet.Editor.DefaultContracts\bin\$(DefaultContractsOutputRoot)$(Configuration)\net10.0\GalNet.Contracts.Builtins.dll" Link="DefaultContracts\GalNet.Contracts.Builtins.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <Content Include="..\..\..\skills\galnet-project-authoring\**\*" Link="Skills\galnet-project-authoring\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="README.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

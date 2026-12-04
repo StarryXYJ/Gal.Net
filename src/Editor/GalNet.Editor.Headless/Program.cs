@@ -155,6 +155,7 @@ internal static class Program
             if (_operationId is "schema.list" or "schema.show")
             {
                 using var schema = ProjectSchemaContext.Load(projectPath);
+                if (schema.SourceWarning is { } schemaWarning) Console.Error.WriteLine(schemaWarning);
                 var result = ProjectSchemaQueryService.Describe(schema,
                     _operationId == "schema.show" ? invocation.Positionals[1] : null,
                     invocation.Get("--kind"), invocation.Get("--category"),
@@ -179,6 +180,7 @@ internal static class Program
                 return result.Success ? 0 : result.Diagnostics.Any(item => item.Code == "contract.load") ? 1 : result.Diagnostics.Any(item => item.Code == "object.notFound") ? 3 : 5;
             }
             using var projectSchema = ProjectSchemaContext.Load(projectPath);
+            if (projectSchema.SourceWarning is { } projectWarning) Console.Error.WriteLine(projectWarning);
             var entryCatalog = projectSchema.Catalog;
             if (verb == "project.visuals.install")
             {

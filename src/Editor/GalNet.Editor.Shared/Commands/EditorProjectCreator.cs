@@ -29,7 +29,7 @@ public static class EditorProjectCreator
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Project display name is required.");
         using var contract = request.ContractsDirectory is null ? null : ProjectSchemaContext.LoadContractsDirectory(request.ContractsDirectory);
         var contractFiles = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-        if (request.ContractsDirectory is not null)
+        if (request.ContractsDirectory is not null && (request.ContractReference is null || request.ContractReference.Contract is not null))
         {
             var reader = new ProjectRawReader(request.ContractsDirectory);
             var diagnostics = new List<ToolDiagnostic>();
@@ -46,6 +46,7 @@ public static class EditorProjectCreator
         configuration = visuals?.Configuration ?? configuration;
         var files = new[] { "Graph/graph.json", $"Graph/groups/{groupId}.rawgalgroup", "settings.json", ".galnet/editor-state.json" }
             .Concat(contractFiles.Keys.Select(file => "Contracts/" + file))
+            .Concat(request.ContractReference is null ? [] : [ProjectContractSource.ReferenceFileName])
             .Concat(visuals?.Files.Keys ?? Enumerable.Empty<string>())
             .Concat(contract is null ? ["Contracts/README.md"] : Array.Empty<string>()).Order(StringComparer.Ordinal).ToArray();
         var report = new ProjectCreateReport(root, name, request.DryRun, contract is not null, contract?.Fingerprint, files);
@@ -58,7 +59,7 @@ public static class EditorProjectCreator
         var removedEmptyTarget = false;
         try
         {
-            foreach (var directory in new[] { "Graph/groups", "Assets/Layer", "Assets/Audio", "Assets/Video", "I18n", "Output", "Temp", ".galnet", "Contracts" })
+            foreach (var directory in new[] { "Graph/groups", "Assets/Layer", "Assets/Audio", "Assets/Video", "I18n", "Output", "Temp", ".galnet" }.Concat(request.ContractReference is null || request.ContractReference.Contract is not null ? ["Contracts"] : Array.Empty<string>()))
                 Directory.CreateDirectory(Path.Combine(stage, directory));
             foreach (var (file, bytes) in contractFiles)
             {
@@ -73,6 +74,8 @@ public static class EditorProjectCreator
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
                 await File.WriteAllBytesAsync(path, bytes, cancellationToken);
             }
+            if (request.ContractReference is not null)
+                await File.WriteAllBytesAsync(Path.Combine(stage, ProjectContractSource.ReferenceFileName), JsonSerializer.SerializeToUtf8Bytes(request.ContractReference, JsonOptions), cancellationToken);
             if (contract is null)
                 await File.WriteAllTextAsync(Path.Combine(stage, "Contracts/README.md"),
                     "Deploy GalNet.Project.Contracts.dll and its managed dependencies here. The public static GalNet.Project.Contracts.ProjectSchemas.Modules property declares this project's schemas. No built-in fallback is used.\n", cancellationToken);

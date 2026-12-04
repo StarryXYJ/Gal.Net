@@ -343,7 +343,7 @@ public sealed class LocalizationReferenceIndexTests
         public GalProject? Current => project;
         public event Action<GalProject?>? CurrentChanged { add { } remove { } }
         public Task<GalProject> OpenAsync(string projectPath) => throw new NotSupportedException();
-        public Task<GalProject> CreateAsync(string projectPath, string name, ProjectConfiguration settings, string contractsDirectory) => throw new NotSupportedException();
+        public Task<GalProject> CreateAsync(string projectPath, string name, ProjectConfiguration settings, string contractsDirectory, GalNet.Editor.Abstraction.Commands.ProjectContractReference? contractReference = null) => throw new NotSupportedException();
         public Task CloseAsync() => throw new NotSupportedException();
         public Task SaveAsync() => throw new NotSupportedException();
         public IReadOnlyList<RecentProjectInfo> GetRecentProjects() => [];

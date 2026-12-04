@@ -1,4 +1,5 @@
 {
+  "NewProject.AppContractFallback": "未找到 App 契约，已使用默认契约。",
   "Settings.DefaultApplication": "默认游戏 App",
   "Settings.DefaultContracts": "默认契约目录",
   "Settings.OfferDefaultApplication": "是否同时将此 App 设为编辑器默认 App？",

@@ -16,3 +16,5 @@
 来源解析基础方法已覆盖显式 DLL 优先、缺失 App 时带提示回退和显式 DLL 缺失报错；Windows Debug 的 ProjectSchemaContextTests 16 项通过。此方法尚未接入项目创建或打开，工程/模板构建和用户界面提示仍待实现。
 
 项目加载已可读取 `project-contract.json` 中的外部来源，不要求项目持有 DLL；无该文件的旧项目继续读取 Contracts。Windows Debug 18 项契约加载测试通过，覆盖外部引用和缺失 App 提示回退；创建入口尚不生成引用配置，提示尚未接入界面。
+
+2026-12-04 用户修订已接入创建：显式 DLL 复制到 Contracts，默认和 App 使用 `project-contract.json` 记录来源。已发布 App、已构建的 csproj 或模板映射可解析；无可用 App 契约时 GUI 提示并使用默认。Windows Debug 契约/创建 27 项、GUI 创建及导出 10 项通过，Headless locked restore 通过；App 工程只定位已有 Debug 输出，尚未自动构建或验证源码变化。还需检查完整导出对显式 DLL 优先级、Android、已有内容与真实 App 工程端到端。
