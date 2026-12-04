@@ -65,7 +65,7 @@ Linux 本地候选归档见[引擎发布](engine-release.md)；macOS `compose` �
 
 `--msbuild-properties` 接受 JSON 对象，附加字符串、数字或布尔 MSBuild 属性；例如 `--msbuild-properties '{"ContinuousIntegrationBuild":true}'`。附加属性可覆盖一般默认值；构建模式、目标 RID、版本、配置、profile、调试 flavor 和严格 AOT 链接由对应 CLI 选项或既定要求控制，不能通过附加属性覆盖。按目标平台准备 AOT 原生工具链；不要从 Windows x64 的验证推断 Linux AOT 已验收。
 
-应用发布输出必须包含显式 `--entry-point` 文件及 Core/Builtins；桌面源码导出在没有 Project.Contracts 时使用默认契约并提示（显式指定时使用该契约）。AOT 仍要求原生编译捕获的完整契约。IL/R2R 发布还需要自包含运行时；AOT 不依赖 CoreCLR，GalNet Player 的发布目标从原生编译器实际使用的 IL 输入中捕获三份契约并验证构建期间未变化，放入 `lib/contracts` 供合包核对。封装统一使用 `lib/docs/pak`；Windows 入口为 `lib/<apphost.exe>`，Linux 根目录的 sh 入口设置自己的 loader 路径并调用 `lib/<apphost>`。应用需按 application-layout.json 定位内容和可写用户目录，不能硬编码工作目录。不同布局的定制宿主需自行适配后使用预编译 compose，不猜测任意 csproj 的入口。
+应用发布输出必须包含显式 `--entry-point` 文件及 Core/Builtins；桌面源码导出在没有 Project.Contracts 时使用默认契约并提示（显式指定时使用该契约）。AOT 捕获原生编译实际使用的 Core/Builtins 及可选项目契约；项目契约缺失时同样使用选定或默认契约。IL/R2R 发布还需要自包含运行时；AOT 不依赖 CoreCLR，GalNet Player 的发布目标捕获原生编译器实际使用的 Core/Builtins 和可选项目契约并验证构建期间未变化，放入 `lib/contracts`。封装统一使用 `lib/docs/pak`；Windows 入口为 `lib/<apphost.exe>`，Linux 根目录的 sh 入口设置自己的 loader 路径并调用 `lib/<apphost>`。应用需按 application-layout.json 定位内容和可写用户目录，不能硬编码工作目录。不同布局的定制宿主需自行适配后使用预编译 compose，不猜测任意 csproj 的入口。
 
 Linux 另需 `--media-directory <准备好的目录>`，其中包含 native、licenses、media-manifest.json，格式来自 prepare-linux-media.py；`--miniaudio-native <目标动态库>` 可把已编译的音频库交给项目。Windows 构建 Linux 时必须提供目标库，不能使用 Windows native。示例使用 `--runtime-id linux-x64 --entry-point GalNet.Sample.CrossPlatform.Desktop --publish-profile Desktop --miniaudio-native libgalnet_miniaudio.so --media-directory linux-media --output MyGame.tar.gz`。媒体库核对 ELF x64，完整目标系统加载仍需 Linux 实跑。
 

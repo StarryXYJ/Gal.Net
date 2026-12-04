@@ -155,12 +155,14 @@ public sealed partial class BuildComposeService(IBuildComposeProcessRunner? runn
             if (built.ExitCode != 0) return Fail("build.publishFailed", $"dotnet publish failed ({built.ExitCode}). See build logs.");
             if (authoringProject) explicitContract = ProjectContractSource.HasExplicitContract(content);
             string? contractWarning = null;
-            if ((authoringProject || exportContent is not null) && request.Compilation != "AOT" &&
-                !File.Exists(Path.Combine(publish, ProjectSchemaContext.AssemblyFileName)))
+            var publishedContracts = request.Compilation == "AOT" ? Path.Combine(publish, "contracts") : publish;
+            if ((authoringProject || exportContent is not null) &&
+                !File.Exists(Path.Combine(publishedContracts, ProjectSchemaContext.AssemblyFileName)))
             {
                 using var fallback = explicitContract ? ProjectSchemaContext.Load(content)
                     : ProjectSchemaContext.LoadContractsDirectory(Path.Combine(AppContext.BaseDirectory, "DefaultContracts"));
-                File.Copy(fallback.AssemblyPath, Path.Combine(publish, ProjectSchemaContext.AssemblyFileName));
+                Directory.CreateDirectory(publishedContracts);
+                File.Copy(fallback.AssemblyPath, Path.Combine(publishedContracts, ProjectSchemaContext.AssemblyFileName));
                 if (!explicitContract) contractWarning = "Application contract was not found; the default contract was used.";
             }
             var runtime = Path.Combine(stage, linux ? "runtime.tar.gz" : "runtime");
