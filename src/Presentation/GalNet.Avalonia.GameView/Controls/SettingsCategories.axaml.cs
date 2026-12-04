@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Markup.Xaml;
 using Avalonia.VisualTree;
 using Avalonia.Threading;
 using GalNet.Avalonia.GameView.Settings;
@@ -32,7 +31,7 @@ public sealed partial class SettingsCategories : UserControl
         get => GetValue(CategoriesProperty);
         set => SetValue(CategoriesProperty, value);
     }
-    public SettingsCategories() => AvaloniaXamlLoader.Load(this);
+    public SettingsCategories() { InitializeComponent(); }
 
     private void ContentPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {

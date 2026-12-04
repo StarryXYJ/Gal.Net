@@ -15,6 +15,18 @@ namespace GalNet.Game.Controls.Forms;
 /// <summary>Behavior-only controls. Host themes supply their appearance and may replace any factory.</summary>
 public static class DefaultFieldEditors
 {
+/// <summary>Concrete IDataTemplate for FieldEditorOption – avoids generic FuncDataTemplate delegate under NativeAOT.</summary>
+internal sealed class FieldEditorOptionTemplate : Avalonia.Controls.Templates.IDataTemplate
+{
+    public static readonly FieldEditorOptionTemplate Instance = new();
+    public Avalonia.Controls.Control? Build(object? param)
+    {
+        if (param is FieldEditorOption option)
+            return new ContentControl { Content = option.Label };
+        return new TextBlock { Text = param?.ToString() ?? "" };
+    }
+    public bool Match(object? data) => data is FieldEditorOption;
+}
     /// <summary>Preview selection visually without committing a field until the interaction is confirmed.</summary>
     public static readonly AttachedProperty<bool> IsSelectionPreviewProperty =
         AvaloniaProperty.RegisterAttached<Control, bool>("IsSelectionPreview", typeof(DefaultFieldEditors));
@@ -76,7 +88,7 @@ public static class DefaultFieldEditors
     {
         var control = new ComboBox
         {
-            ItemTemplate = new FuncDataTemplate<FieldEditorOption>((option, _) => new ContentControl { Content = option?.Label })
+            ItemTemplate = FieldEditorOptionTemplate.Instance
         };
         return Bind(control, context, () =>
         {

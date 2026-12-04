@@ -49,6 +49,7 @@
                   </StackPanel>
                   <StackPanel Spacing="4" VerticalAlignment="Center">
                     <ContentControl Content="{Binding}" IsEnabled="{Binding IsEnabled}" VerticalAlignment="Center">
+                    <ContentControl.VerticalContentAlignment>Center</ContentControl.VerticalContentAlignment>
                       <ContentControl.DataTemplates>
                         <DataTemplate DataType="settings:ActionSetting" x:DataType="settings:ActionSetting"><Button Content="{Binding Label}" Command="{Binding ExecuteCommand}" /></DataTemplate>
                         <DataTemplate DataType="settings:ICustomSetting"><settings:CustomSettingEditor /></DataTemplate>
@@ -63,7 +64,7 @@
                                       <DataTemplate x:DataType="forms:FieldEditorItem">
                                         <StackPanel Spacing="4">
                                           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="14">
-                                            <ContentControl Content="{Binding Control}" VerticalAlignment="Center" />
+                                            <ContentControl Content="{Binding Control}" VerticalAlignment="Center" VerticalContentAlignment="Center" />
                                             <ContentControl Grid.Column="1" Content="{Binding $parent[forms:DtoEditorHost].((settings:SettingItem)DataContext).InlineToggle}" ContentTemplate="{StaticResource MuteEditor}" VerticalAlignment="Center" />
                                           </Grid>
                                           <text:PlayerTextBlock Key="{Binding Context.Field.Editor.UnitKey}" Opacity="0.64" />
