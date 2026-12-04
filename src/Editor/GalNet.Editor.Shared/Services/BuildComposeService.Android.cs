@@ -166,20 +166,28 @@ public sealed partial class BuildComposeService
         }
     }
 
-    private static async Task VerifyAndroidContractsAsync(IReadOnlyList<GalpakFileEntry> contracts, IEnumerable<string> roots, CancellationToken ct)
+    private static Task VerifyAndroidContractsAsync(IReadOnlyList<GalpakFileEntry> contracts, IEnumerable<string> roots, CancellationToken ct)
     {
-        string[] required = ["GalNet.Core.dll", "GalNet.Contracts.Builtins.dll", "GalNet.Project.Contracts.dll"];
-        if (contracts.Count != required.Length || required.Any(name => contracts.Count(item => item.Path == name) != 1))
-            throw new InvalidDataException("Content has no complete contract identity.");
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var contract in contracts)
+            if (contract.Path != Path.GetFileName(contract.Path) || !names.Add(contract.Path))
+                throw new InvalidDataException("Invalid content contract identity.");
         foreach (var root in roots)
-            foreach (var contract in contracts)
+            foreach (var name in new[] { "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll" })
             {
-                var path = Path.Combine(root, contract.Path);
-                if (!File.Exists(path)) throw new InvalidDataException($"Android runtime contract is missing: '{contract.Path}'.");
-                await using var stream = File.OpenRead(path);
-                if (stream.Length != contract.Size || Convert.ToHexStringLower(await SHA256.HashDataAsync(stream, ct)) != contract.Sha256)
-                    throw new InvalidDataException($"Android runtime contract does not match the exported content: '{contract.Path}'.");
+                ct.ThrowIfCancellationRequested();
+                var path = Path.Combine(root, name);
+                if (!File.Exists(path)) throw new InvalidDataException($"Android runtime dependency is missing: '{name}'.");
+                try
+                {
+                    if (!string.Equals(System.Reflection.AssemblyName.GetAssemblyName(path).Name,
+                        Path.GetFileNameWithoutExtension(name), StringComparison.Ordinal))
+                        throw new InvalidDataException($"Android runtime dependency has the wrong name: '{name}'.");
+                }
+                catch (BadImageFormatException error)
+                { throw new InvalidDataException($"Android runtime dependency is invalid: '{name}'.", error); }
             }
+        return Task.CompletedTask;
     }
 
     private static async Task VerifyAndroidApkAsync(string apk, string package, BuildComposeRequest request, string videoProfile, CancellationToken ct)

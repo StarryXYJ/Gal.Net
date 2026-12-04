@@ -53,7 +53,7 @@ public sealed class DistributionComposeTests
     }
 
     [Test]
-    public async Task AndroidExportRejectsMismatchedRuntimeContractsBeforePublishing()
+    public async Task AndroidExportRejectsInvalidRuntimeDependenciesBeforePublishing()
     {
         var project = Path.Combine(_root, "Android.csproj");
         File.WriteAllText(project, "<Project />");
@@ -64,9 +64,25 @@ public sealed class DistributionComposeTests
         var request = new BuildComposeRequest(project, Content, Path.Combine(_root, "game.apk"), "android-arm64", "android", "1.0.0");
         var result = await new BuildComposeService(new AndroidBuildRunner { PublishSucceeds = true }).BuildAsync(request);
         Assert.That(result.Success, Is.False);
-        Assert.That(result.Diagnostics[0].Message, Does.Contain("contract"));
+        Assert.That(result.Diagnostics[0].Message, Does.Contain("dependency"));
         Assert.That(File.Exists(request.Output), Is.False);
         Assert.That(Directory.GetDirectories(_root, ".build-android-*"), Is.Empty);
+    }
+
+    [Test]
+    public async Task AndroidExportAcceptsDifferentCompatibleDependencyBytes()
+    {
+        var project = Path.Combine(_root, "Android.csproj");
+        File.WriteAllText(project, "<Project />");
+        var contracts = Path.Combine(_root, "bin", "Release", "net10.0-android", "android-arm64");
+        Directory.CreateDirectory(contracts);
+        foreach (var name in new[] { "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll" })
+            File.Copy(Path.Combine(Runtime, "lib", name), Path.Combine(contracts, name));
+        File.AppendAllText(Path.Combine(contracts, "GalNet.Core.dll"), "different build");
+        var request = new BuildComposeRequest(project, Content, Path.Combine(_root, "game.apk"), "android-arm64", "android", "1.0.0");
+        var result = await new BuildComposeService(new AndroidBuildRunner { PublishSucceeds = true }).BuildAsync(request);
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.Diagnostics[0].Message, Does.Contain("signed APK"));
     }
 
     private string _root = null!;
