@@ -8,9 +8,13 @@ using GalNet.Storage.FileSystem;
 
 namespace GalNet.Editor.Shared.Services;
 
+public sealed record ProjectContractReference(int SchemaVersion = 1, string? Contract = null, string? Application = null);
+
 /// <summary>Snapshots only a contract's managed dependency closure for project creation.</summary>
 public sealed class ProjectContractSource : IDisposable
 {
+    public const string ReferenceFileName = "project-contract.json";
+
     private static readonly HashSet<string> PlatformAssemblyNames = GetPlatformAssemblyNames();
     internal static bool IsPlatformAssembly(string name) => PlatformAssemblyNames.Contains(name);
 

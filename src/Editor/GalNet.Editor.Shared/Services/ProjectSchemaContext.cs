@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using System.Security.Cryptography;
+using System.Text.Json;
 using GalNet.Contracts.Builtins;
 using GalNet.Core.Configuration;
 using GalNet.Core.Entry;
@@ -36,13 +37,25 @@ public sealed class ProjectSchemaContext : IDisposable
     public ProjectConfigurationSchema Configurations { get; private set; }
     public string AssemblyPath { get; }
     public string Fingerprint { get; }
+    public string? SourceWarning { get; private set; }
     public IEntryCatalog Catalog => _catalog ?? throw new ObjectDisposedException(nameof(ProjectSchemaContext));
 
     /// <summary>Loads the declared project contract; never substitutes built-in schemas.</summary>
-    public static ProjectSchemaContext Load(string projectDirectory)
+    public static ProjectSchemaContext Load(string projectDirectory, string? defaultContractsDirectory = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(projectDirectory);
-        return LoadContractsDirectory(Path.Combine(projectDirectory, ContractsDirectory));
+        var reader = new ProjectRawReader(projectDirectory);
+        var referencePath = reader.Resolve(ProjectContractSource.ReferenceFileName);
+        if (!File.Exists(referencePath))
+            return LoadContractsDirectory(Path.Combine(projectDirectory, ContractsDirectory));
+        var reference = JsonSerializer.Deserialize<ProjectContractReference>(File.ReadAllBytes(referencePath),
+            new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? throw new InvalidDataException("Project contract reference is empty.");
+        if (reference.SchemaVersion != 1) throw new InvalidDataException("Unknown project contract reference version.");
+        var (directory, warning) = ProjectContractSource.Resolve(projectDirectory, reference.Contract, reference.Application,
+            defaultContractsDirectory ?? Path.Combine(AppContext.BaseDirectory, "DefaultContracts"));
+        var context = LoadContractsDirectory(directory);
+        context.SourceWarning = warning;
+        return context;
     }
 
     /// <summary>Validates a built contract directory before deployment or project creation.</summary>

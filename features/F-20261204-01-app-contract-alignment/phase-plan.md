@@ -14,3 +14,5 @@
 保存并解析显式 DLL、App 和默认来源，保留旧项目；缺失 App 契约给出提示并回退，显式 DLL 时跳过 App 契约检查。分别支持已发布 App、工程和模板映射，并处理项目 scope 生命周期与 Headless。针对同一 Windows 版本验证默认、App、显式覆盖、缺失回退、重新打开和实际导出。旧的复制同步方向被 2026-12-04 用户决定替代。
 
 来源解析基础方法已覆盖显式 DLL 优先、缺失 App 时带提示回退和显式 DLL 缺失报错；Windows Debug 的 ProjectSchemaContextTests 16 项通过。此方法尚未接入项目创建或打开，工程/模板构建和用户界面提示仍待实现。
+
+项目加载已可读取 `project-contract.json` 中的外部来源，不要求项目持有 DLL；无该文件的旧项目继续读取 Contracts。Windows Debug 18 项契约加载测试通过，覆盖外部引用和缺失 App 提示回退；创建入口尚不生成引用配置，提示尚未接入界面。

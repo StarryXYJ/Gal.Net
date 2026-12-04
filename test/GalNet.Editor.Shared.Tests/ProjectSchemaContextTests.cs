@@ -68,6 +68,30 @@ public sealed class ProjectSchemaContextTests
     }
 
     [Test]
+    public void ProjectReference_UsesExternalContractWithoutProjectCopy()
+    {
+        var project = Directory.CreateDirectory(Path.Combine(_directory, "referenced")).FullName;
+        var source = Path.Combine(Deploy("SchemaA"), "Contracts");
+        File.WriteAllText(Path.Combine(project, ProjectContractSource.ReferenceFileName),
+            System.Text.Json.JsonSerializer.Serialize(new ProjectContractReference(Contract: source), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+        using var schema = ProjectSchemaContext.Load(project);
+        Assert.That(schema.Catalog.TryGet("custom.example", out _), Is.True);
+        Assert.That(Directory.Exists(Path.Combine(project, "Contracts")), Is.False);
+        Assert.That(schema.SourceWarning, Is.Null);
+    }
+
+    [Test]
+    public void ProjectReference_MissingAppUsesDefaultAndExposesWarning()
+    {
+        var project = Directory.CreateDirectory(Path.Combine(_directory, "fallback")).FullName;
+        var fallback = Path.Combine(Deploy("SchemaB"), "Contracts");
+        File.WriteAllText(Path.Combine(project, ProjectContractSource.ReferenceFileName), """{"schemaVersion":1,"application":"missing.exe"}""");
+        using var schema = ProjectSchemaContext.Load(project, fallback);
+        Assert.That(schema.Catalog.TryGet("custom.marker", out _), Is.True);
+        Assert.That(schema.SourceWarning, Does.Contain("using default contract"));
+    }
+
+    [Test]
     public void ContractResolution_MissingExplicitContractDoesNotFallBack()
     {
         var project = Deploy("SchemaB");
