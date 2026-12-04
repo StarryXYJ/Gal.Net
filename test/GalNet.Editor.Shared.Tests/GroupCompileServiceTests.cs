@@ -91,6 +91,7 @@ public sealed class GroupCompileServiceTests
     public async Task MissingContract_PreservesOldArtifact_WithoutBuiltinFallback()
     {
         Put(Output, "old artifact");
+        Put("project-contract.json", """{"schemaVersion":1,"contract":"Contracts/GalNet.Project.Contracts.dll"}""");
         File.Delete(Path.Combine(_root, "Contracts", ProjectSchemaContext.AssemblyFileName));
         var before = Snapshot();
         var result = await new GroupCompileService(_root).CompileAsync(new(new(Id: "a")));

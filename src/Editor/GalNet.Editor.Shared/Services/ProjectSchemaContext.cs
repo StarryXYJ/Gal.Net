@@ -48,7 +48,11 @@ public sealed class ProjectSchemaContext : IDisposable
         var reader = new ProjectRawReader(projectDirectory);
         var referencePath = reader.Resolve(ProjectContractSource.ReferenceFileName);
         if (!File.Exists(referencePath))
-            return LoadContractsDirectory(Path.Combine(projectDirectory, ContractsDirectory));
+        {
+            var local = Path.Combine(projectDirectory, ContractsDirectory);
+            return LoadContractsDirectory(File.Exists(Path.Combine(local, AssemblyFileName)) ? local :
+                defaultContractsDirectory ?? Path.Combine(AppContext.BaseDirectory, "DefaultContracts"));
+        }
         var reference = JsonSerializer.Deserialize<ProjectContractReference>(File.ReadAllBytes(referencePath),
             new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? throw new InvalidDataException("Project contract reference is empty.");
         if (reference.SchemaVersion != 1) throw new InvalidDataException("Unknown project contract reference version.");

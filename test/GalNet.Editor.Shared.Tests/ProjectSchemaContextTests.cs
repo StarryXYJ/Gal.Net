@@ -155,10 +155,15 @@ public sealed class ProjectSchemaContextTests
     }
 
     [Test]
-    public void MissingContract_IsExplicit_WithoutBuiltinFallback()
+    public void UnspecifiedContract_UsesDefaultWithoutCreatingProjectCopy()
     {
-        var error = Assert.Throws<FileNotFoundException>(() => ProjectSchemaContext.Load(_directory));
-        Assert.That(error!.Message, Does.Contain("Contracts").And.Contain("GalNet.Project.Contracts.dll"));
+        var fallback = Path.Combine(Deploy("SchemaB"), "Contracts");
+        using var context = ProjectSchemaContext.Load(_directory, fallback);
+        Assert.That(context.Catalog.TryGet("custom.marker", out _), Is.True);
+        Assert.That(Directory.Exists(Path.Combine(_directory, "Contracts")), Is.False);
+        Directory.CreateDirectory(Path.Combine(_directory, "Contracts"));
+        using var emptyDirectory = ProjectSchemaContext.Load(_directory, fallback);
+        Assert.That(emptyDirectory.Catalog.TryGet("custom.marker", out _), Is.True);
     }
 
     [Test]
