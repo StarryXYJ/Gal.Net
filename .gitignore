@@ -476,3 +476,6 @@ Temp/
 
 # Local archives are deliberately excluded from repository synchronization.
 /local-only/
+
+# GameApp template keeps its desktop publish profile.
+!/Templates/GameApp/src/GameApp/GalNet.GameApp/GalNet.GameApp.Desktop/Properties/PublishProfiles/Desktop.pubxml

@@ -4,6 +4,11 @@
     "dependencies": [],
     "description": "GalNet extension contracts and built-in authoring schemas."
   },
+  "GalNet.DefaultProjectContracts": {
+    "projects": ["Editor/GalNet.Editor.DefaultContracts"],
+    "dependencies": ["GalNet.Contracts"],
+    "description": "Default GalNet project authoring contract for standard game applications."
+  },
   "GalNet.Engine": {
     "projects": ["Shared/GalNet.Runtime", "Shared/GalNet.Primitives.Builtins", "Shared/GalNet.Presentation.Abstractions", "Shared/GalNet.GameHost", "Shared/GalNet.Assets", "Shared/GalNet.Debugging", "Shared/GalNet.Diagnostics"],
     "dependencies": ["GalNet.Contracts"],

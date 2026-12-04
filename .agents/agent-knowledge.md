@@ -1,4 +1,5 @@
 # GalNet Agent Knowledge
+- [dotnet 模板 C# 条件编译](lessons/L-20261204-02-dotnet-template-csharp-directives.md)：模板引擎会处理 C# `#if`；staging 包围禁用条件处理指令，生成后检查并运行消费者。
 - [契约来源与字节兼容](lessons/L-20261204-01-contract-bytes-are-not-compatibility.md)：显式 DLL > App > 默认；仅显式 DLL 复制，App 缺失提示回退；哈希差异不等于不兼容，合包不能证明自定义运行实现。
 - [Android 增量打包载荷切换](lessons/L-20261203-02-android-incremental-packaging-payload-switch.md)：按时间戳切换较旧 galpak 或 VLC 库可能复用旧 APK；核对最终游戏包和库的哈希并刷新相关 SDK 中间产物。
 - [Linux VLC 载荷归属](lessons/L-20261203-01-linux-vlc-media-bundle-ownership.md)：旧包混放媒体依赖，精简 VLC 本身不能自动移除旧库；隔离 VLC 载荷并在目标系统验证动态依赖，保守处理旧模板。

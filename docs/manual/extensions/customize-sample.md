@@ -64,19 +64,19 @@ dotnet build src/Samples/GalNet.Sample.CrossPlatform/GalNet.Sample.CrossPlatform
 
 原 Sample 的 `ConfigureServices` 参数 `enableDebug` 只允许在已经编入调试能力的构建中抑制服务注册，不能给玩家构建重新启用调试。普通关闭模式使用独立的 `packages.lock.NoGameDebugging.json`；切换开关后必须重新 restore，不能复用另一种依赖图的 `--no-restore` 输出。两个宿主 Desktop 发布的开发版使用 `packages.lock.Desktop.<rid>.Debugging.json`，玩家版使用 `packages.lock.Desktop.<rid>.json`，同时传入全局 `GalNetDesktopPublishTarget=<rid>`。原 Sample 的 WindowsReadyToRun 开发版使用 `packages.lock.WindowsReadyToRun.Debugging.json`。
 
-仓库发行脚本默认 `-SampleFlavor Player`，显式关闭游戏调试和启动参数；`-SampleFlavor Developer` 使用带调试和参数能力的 Release 构建，ZIP 名追加 `-developer`。两种发行包都排除 PDB；外部调试通过协议，不提供源码级单步调试。两者均不改变契约程序集的编译参数和严格字节身份，也不改变 PAK 覆盖顺序或补丁策略。
+仓库发行脚本默认 `-SampleFlavor Player`，显式关闭游戏调试和启动参数；`-SampleFlavor Developer` 使用带调试和参数能力的 Release 构建，ZIP 名追加 `-developer`。两种发行包都排除 PDB；外部调试通过协议，不提供源码级单步调试。两者不改变 PAK 覆盖顺序或补丁策略。
 
 默认宿主的扩展目标是让项目自己实现功能。手机、小游戏、商城等可以使用项目服务、XAML、primitive 与状态恢复组合，不需要给框架增加同名业务系统。
 
 ## 推荐改造顺序
 
-从源码建立独立产品时，在仓库根执行 `python scripts/samples/export-template.py --output C:/work/MyGame`，选择尚不存在的输出目录。脚本按 Sample 的 `Template/files.json` 原样复制共享应用、平台入口、自有契约、Branding、移动 native 源码和必要构建附件，并记录文件来源与哈希；不复制引擎 C# 工程、测试和 CI，也不重写工程 XML。
+从源码建立独立产品时，在仓库根执行 `python scripts/samples/export-template.py --output C:/work/MyGame`，选择尚不存在的输出目录。脚本复制独立维护的 `Templates/GameApp` 和必要构建附件，并记录文件来源与哈希；Sample 保留自定义契约演示，GameApp 使用默认契约。
 
-进入输出目录，配置可取得所选 GalNet 版本的 NuGet 源，再按根 README 在 restore/build/publish 时传入 `-p:GalNetPackageVersion=<version>`。交付根设置 `GalNetUsePackages=true`，应用使用同版本 `GalNet.Avalonia` 和可选 `GalNet.Avalonia.Debugging`，契约使用 `GalNet.Contracts` 和构建期 `GalNet.SchemaGenerator`；仓库内默认仍使用源码引用。保留交付目录层级以复用 Import、资源和 native 相对路径。模板不附游戏内容，也不负责重命名和自动升级合并。
+进入输出目录，配置可取得所选 GalNet 版本的 NuGet 源，再按根 README 在 restore/build/publish 时传入 `-p:GalNetPackageVersion=<version>`。模板使用同版本的引擎包及 `GalNet.DefaultProjectContracts`。保留交付目录层级以复用 Import、资源和 native 相对路径。模板不附游戏内容，也不负责自动升级合并；也可使用 `dotnet new galnet-game -n MyGame` 生成并重命名项目。
 
 只改标题按钮通常只需修改一份 XAML；新增行为再修改对应 VM。新增普通页面需要 View/XAML、VM、组合映射和调用入口。换配色修改 `SampleCustomization.PlayerPalette`，单按钮完全自定义可直接写局部 `ControlTheme`。修改这些文件不会要求复制播放、取消、媒体或存档机制。
 
-CLI/Editor、应用和内容必须使用同一套冻结契约产物。跨机器或跨 OS 重新编译相同源码不等于程序集字节一致；先确定实际交付的契约，再让导出工具与玩家共同消费它。
+创建游戏项目时可指定应用工程；编辑器使用其已构建契约，找不到时提示并回退默认契约。仅显式指定契约 DLL 时复制到游戏项目的 `Contracts/`。程序集字节不同不会单独判为不兼容，实际契约或运行错误仍需处理。
 
 1. **建立项目契约。** 复制或引用 `GalNet.Sample.Contracts`，在 `ProjectSchemas.Modules` 中列出项目允许的 `IEntryModule`。构建后用 `scripts/contracts/build-project-contracts.ps1` 部署到内容项目的 `Contracts/`。CLI/Editor 与玩家必须消费同一契约集合。
 2. **配置运行组合。** 在共享主项目的 `SampleCustomization` 中配置 catalog、执行模块、资源/玩家存储、音频 host 和项目启动策略。把项目专属 primitive 注册在组合入口，不为一条业务能力修改通用 Session 或关闭链。

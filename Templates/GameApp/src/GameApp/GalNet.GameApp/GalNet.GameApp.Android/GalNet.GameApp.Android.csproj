@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>23</SupportedOSPlatformVersion>
+    <Nullable>enable</Nullable>
+    <ApplicationId>org.galnet.sample</ApplicationId>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
+    <!-- The fixed VLC package selects native libraries from the plural property. -->
+    <RuntimeIdentifiers Condition="'$(RuntimeIdentifiers)' == '' And '$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</RuntimeIdentifiers>
+    <UseMonoRuntime Condition="'$(GalNetAndroidCompilation)' == 'IL' Or '$(GalNetAndroidCompilation)' == 'MonoAOT'">true</UseMonoRuntime>
+    <UseMonoRuntime Condition="'$(GalNetAndroidCompilation)' == 'AOT'">false</UseMonoRuntime>
+    <PublishAot Condition="'$(GalNetAndroidCompilation)' == 'IL' Or '$(GalNetAndroidCompilation)' == 'MonoAOT'">false</PublishAot>
+    <PublishAot Condition="'$(GalNetAndroidCompilation)' == 'AOT'">true</PublishAot>
+    <RunAOTCompilation Condition="'$(GalNetAndroidCompilation)' == 'IL' Or '$(GalNetAndroidCompilation)' == 'AOT'">false</RunAOTCompilation>
+    <RunAOTCompilation Condition="'$(GalNetAndroidCompilation)' == 'MonoAOT'">true</RunAOTCompilation>
+    <UseMonoRuntime Condition="'$(UseMonoRuntime)' == '' And '$(PublishAot)' != 'true'">true</UseMonoRuntime>
+    <PublishAot Condition="'$(PublishAot)' == ''">false</PublishAot>
+    <GalNetBuildMiniaudio>false</GalNetBuildMiniaudio>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AndroidAsset Include="$(GalNetGamePackage)" Link="game.galpak" Condition="'$(GalNetGamePackage)' != ''" />
+    <AndroidResource Include="Icon.png">
+      <Link>Resources\drawable\Icon.png</Link>
+    </AndroidResource>
+  </ItemGroup>
+
+  <Target Name="ValidateBundledGamePackage" BeforeTargets="PrepareForBuild" Condition="'$(GalNetGamePackage)' != ''">
+    <Error Condition="!Exists('$(GalNetGamePackage)')" Text="GalNetGamePackage must point to an exported complete .galpak." />
+  </Target>
+  <Target Name="ValidateAndroidCompilation" BeforeTargets="PrepareForBuild" Condition="'$(GalNetAndroidCompilation)' != ''">
+    <Error Condition="'$(GalNetAndroidCompilation)' != 'IL' And '$(GalNetAndroidCompilation)' != 'MonoAOT' And '$(GalNetAndroidCompilation)' != 'AOT'" Text="GalNetAndroidCompilation must be IL, MonoAOT or AOT." />
+    <Error Condition="('$(GalNetAndroidCompilation)' == 'AOT' And ('$(PublishAot)' != 'true' Or '$(UseMonoRuntime)' != 'false' Or '$(RunAOTCompilation)' != 'false')) Or ('$(GalNetAndroidCompilation)' != 'AOT' And ('$(PublishAot)' != 'false' Or '$(UseMonoRuntime)' != 'true')) Or ('$(GalNetAndroidCompilation)' == 'IL' And '$(RunAOTCompilation)' != 'false') Or ('$(GalNetAndroidCompilation)' == 'MonoAOT' And '$(RunAOTCompilation)' != 'true')" Text="Android compilation settings conflict with GalNetAndroidCompilation." />
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Android" />
+    <PackageReference Include="LibVLCSharp" />
+    <PackageReference Include="VideoLAN.LibVLC.Android" />
+    <PackageReference Include="Xamarin.AndroidX.Core.SplashScreen" />
+    <!-- Android's RID fallback can select glibc Linux native assets. The current
+         SDL adapter is desktop-only; a mobile adapter must deploy Android binaries. -->
+    <PackageReference Include="SDL3-CS.Windows" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="SDL3-CS.Linux" ExcludeAssets="all" PrivateAssets="all" />
+    <PackageReference Include="SDL3-CS.MacOS" ExcludeAssets="all" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GalNet.GameApp\GalNet.GameApp.csproj" />
+  </ItemGroup>
+  <Import Project="../AndroidNativeAudio.targets" />
+  <Import Project="../AndroidVideoProfiles.targets" />
+</Project>

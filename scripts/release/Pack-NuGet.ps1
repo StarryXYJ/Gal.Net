@@ -45,15 +45,16 @@ foreach ($packageId in $mapping.Keys) {
     foreach ($dependency in $spec.dependencies) { $dependencies[$dependency] = @{ version = "[$Version]"; exclude = 'Build,Analyzers' } }
     foreach ($project in $spec.projects) {
         $name = Split-Path $project -Leaf
+        $assemblyName = if ($name -eq 'GalNet.Editor.DefaultContracts') { 'GalNet.Project.Contracts' } else { $name }
         $projectRoot = Join-Path $repoRoot "src/$project"
         $dllRoot = Join-Path $projectRoot "bin/Release/$framework"
-        $assemblyVersion = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $dllRoot "$name.dll")).Version.ToString()
+        $assemblyVersion = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $dllRoot "$assemblyName.dll")).Version.ToString()
         $expectedVersion = $Version.Split('-')[0] + '.0'
         if ($assemblyVersion -ne $expectedVersion) { throw "Stale assembly $name ($assemblyVersion); expected $expectedVersion. Build this release version before packing." }
         $destination = Join-Path $payload $(if ($isGenerator) { 'analyzers/dotnet/cs' } else { "lib/$framework" })
         New-Item -ItemType Directory -Force -Path $destination | Out-Null
-        Copy-Item (Join-Path $dllRoot "$name.dll") $destination
-        if (Test-Path (Join-Path $dllRoot "$name.xml")) { Copy-Item (Join-Path $dllRoot "$name.xml") $destination }
+        Copy-Item (Join-Path $dllRoot "$assemblyName.dll") $destination
+        if (Test-Path (Join-Path $dllRoot "$assemblyName.xml")) { Copy-Item (Join-Path $dllRoot "$assemblyName.xml") $destination }
         $assets = Get-Content (Join-Path $projectRoot 'obj/project.assets.json') -Raw | ConvertFrom-Json -AsHashtable
         foreach ($reference in $assets.project.restore.frameworks[$framework].projectReferences.Keys) {
             $referenceName = [IO.Path]::GetFileNameWithoutExtension($reference)
