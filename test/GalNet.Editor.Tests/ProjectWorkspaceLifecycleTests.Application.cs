@@ -142,6 +142,23 @@ public sealed partial class ProjectWorkspaceLifecycleTests
     }
 
     [Test]
+    public async Task NewProjectApplication_UsesBuiltProjectContractWithoutCopy()
+    {
+        using var services = Services();
+        var panel = services.GetRequiredService<NewProjectPanelViewModel>();
+        panel.ProjectName = "FromProject";
+        panel.ProjectRoot = _root;
+        panel.ApplicationPath = Path.GetFullPath(Path.Combine(Contracts(), "..", "..", "..", "SchemaA.csproj"));
+        await panel.CreateCommand.ExecuteAsync(null);
+        var projects = services.GetRequiredService<IProjectService>();
+        Assert.That(projects.Current, Is.Not.Null, panel.Message);
+        var project = projects.Current!;
+        Assert.That(Directory.Exists(Path.Combine(project.RootPath, "Contracts")), Is.False);
+        Assert.That(project.Services.GetRequiredService<GalNet.Core.Entry.IEntryCatalog>().TryGet("custom.example", out _), Is.True);
+        await projects.CloseAsync();
+    }
+
+    [Test]
     public async Task NewProjectApplication_MissingContractFallsBackWithoutCopy()
     {
         using var services = Services();
