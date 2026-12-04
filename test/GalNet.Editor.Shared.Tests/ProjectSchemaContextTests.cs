@@ -93,6 +93,25 @@ public sealed class ProjectSchemaContextTests
     }
 
     [Test]
+    public void ContractResolution_FindsPackagedApplicationBelowDistributionRoot()
+    {
+        var source = Path.Combine(Deploy("SchemaA"), "Contracts");
+        var app = Path.Combine(_directory, "published");
+        var lib = Path.Combine(app, "lib");
+        Directory.CreateDirectory(lib);
+        Directory.CreateDirectory(Path.Combine(app, "docs"));
+        foreach (var file in Directory.GetFiles(source, "*.dll")) File.Copy(file, Path.Combine(lib, Path.GetFileName(file)));
+        var entry = Path.Combine(lib, "Game.exe");
+        File.WriteAllBytes(entry, []);
+        File.WriteAllText(Path.Combine(app, "docs", "application-layout.json"),
+            """{"schemaVersion":1,"runtimeIdentifier":"win-x64","entryPoint":"lib/Game.exe","managedDirectory":"lib","contractsDirectory":"lib","contentDirectory":"pak"}""");
+        var result = ProjectContractSource.Resolve(_directory, null, entry, source);
+        Assert.That(result.Directory, Is.EqualTo(lib));
+        Assert.That(result.Warning, Is.Null);
+        Assert.That(ProjectContractSource.Resolve(_directory, null, app, source).Directory, Is.EqualTo(lib));
+    }
+
+    [Test]
     public void ContractResolution_UsesBuiltApplicationProjectAndTemplateMapping()
     {
         var sourceProject = Path.Combine(FindRepositoryRoot(), "test", "Fixtures", "SchemaA", "SchemaA.csproj");

@@ -1,3 +1,4 @@
+using GalNet.Assets;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using GalNet.Editor.Abstraction.Commands;
@@ -53,7 +54,7 @@ public sealed class ProjectContractSource : IDisposable
         var path = Path.GetFullPath(executable.Trim());
         if (!File.Exists(path))
             throw new EditorOperationException("project.applicationInvalid", "Select an existing game application.");
-        var root = Path.GetDirectoryName(path)!;
+        var root = ApplicationPackageLayout.FindApplicationRoot(Path.GetDirectoryName(path)!);
         if (!File.Exists(Path.Combine(root, ApplicationPackageLayout.FileName)))
             throw new EditorOperationException("project.applicationInvalid", "Select an existing game application executable.");
         var layout = ApplicationPackageLayout.Read(root);
@@ -69,6 +70,14 @@ public sealed class ProjectContractSource : IDisposable
     public static string FindForApplication(string application)
     {
         var selected = Path.GetFullPath(application);
+        if (Directory.Exists(selected) && File.Exists(Path.Combine(selected, ApplicationPackageLayout.FileName)))
+        {
+            var packaged = ApplicationPackageLayout.Read(selected);
+            var packagedContracts = FileSystemPaths.ResolveRelativeFile(selected, packaged.ContractsDirectory);
+            if (!File.Exists(Path.Combine(packagedContracts, ProjectSchemaContext.AssemblyFileName)))
+                throw new EditorOperationException("project.applicationContractMissing", "The application layout declares a missing project contract.");
+            return packagedContracts;
+        }
         if (Directory.Exists(selected) || selected.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
         {
             var project = Directory.Exists(selected)
@@ -95,7 +104,8 @@ public sealed class ProjectContractSource : IDisposable
                 throw new EditorOperationException("project.applicationContractMissing", "The application project has no built contract.");
             return directory;
         }
-        var root = Path.GetDirectoryName(RequireApplication(selected))!;
+        var executable = RequireApplication(selected);
+        var root = ApplicationPackageLayout.FindApplicationRoot(Path.GetDirectoryName(executable)!);
         var layout = ApplicationPackageLayout.Read(root);
         var contracts = Path.Combine(root, layout.ContractsDirectory);
         if (!File.Exists(Path.Combine(contracts, ProjectSchemaContext.AssemblyFileName)))
