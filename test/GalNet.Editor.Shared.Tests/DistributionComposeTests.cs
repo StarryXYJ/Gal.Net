@@ -162,7 +162,8 @@ public sealed class DistributionComposeTests
         var extracted = Path.Combine(_root, "extracted"); ZipFile.ExtractToDirectory(Output, extracted);
         Assert.That(ApplicationPackageLayout.FindApplicationRoot(Path.Combine(extracted, "lib")), Is.EqualTo(extracted));
         var game = PackedGameDocuments.ReadGame(File.ReadAllBytes(Path.Combine(extracted, "pak/game.pak")));
-        Assert.That(game.Manifest.ContractFiles.Count, Is.GreaterThanOrEqualTo(3));
+        using (var contentManifest = JsonDocument.Parse(game.Documents.GetText(GameContentManifest.FileName)))
+            Assert.That(contentManifest.RootElement.TryGetProperty("contractFiles", out _), Is.False);
         using var manifest = JsonDocument.Parse(File.ReadAllBytes(Path.Combine(extracted, GameDistributionComposer.ManifestPath)));
         Assert.That(manifest.RootElement.GetProperty("package").GetString(), Is.EqualTo("Sample-Game"));
         foreach (var entry in manifest.RootElement.GetProperty("files").EnumerateArray())
@@ -611,15 +612,15 @@ public sealed class DistributionComposeTests
     }
 
     [Test]
-    public void RefusesContentWithoutADeclaredContractIdentity()
+    public async Task ComposesContentWithoutContractIdentityMetadata()
     {
         var path = Path.Combine(Content, PackedGameDocuments.GameFileName);
         var packed = PackedGameDocuments.ReadGame(File.ReadAllBytes(path));
         var documents = packed.Documents.Documents.ToDictionary();
-        documents[GameContentManifest.FileName] = JsonSerializer.SerializeToUtf8Bytes(packed.Manifest with { ContractFiles = [] }, JsonOptions);
+        documents[GameContentManifest.FileName] = JsonSerializer.SerializeToUtf8Bytes(packed.Manifest, JsonOptions);
         File.WriteAllBytes(path, PackedGameDocuments.Build(packed.Manifest.ProjectId, packed.Manifest.BuildId, documents));
-        Assert.ThrowsAsync<InvalidDataException>(() => GameDistributionComposer.ComposeAsync(Runtime, Content, Output));
-        Assert.That(File.Exists(Output), Is.False);
+        var result = await GameDistributionComposer.ComposeAsync(Runtime, Content, Output);
+        Assert.That(result.PackagePath, Is.EqualTo(Output));
     }
 
     [Test]
@@ -762,11 +763,26 @@ public sealed class DistributionComposeTests
     private void FakePublish(IReadOnlyList<string> args, bool corruptContract = false)
     {
         var output = args[args.ToList().IndexOf("-o") + 1];
+        var aot = args.Contains("-p:PublishAot=true");
         Directory.CreateDirectory(output);
-        foreach (var file in Directory.GetFiles(Path.Combine(Runtime, "lib"))) File.Copy(file, Path.Combine(output, Path.GetFileName(file)));
+        foreach (var file in Directory.GetFiles(Path.Combine(Runtime, "lib")))
+            if (!aot || Path.GetFileName(file) is not ("GalNet.Core.dll" or "GalNet.Contracts.Builtins.dll" or "GalNet.Project.Contracts.dll"))
+                File.Copy(file, Path.Combine(output, Path.GetFileName(file)));
         File.Copy(Path.Combine(Runtime, "Player.exe"), Path.Combine(output, "Player.exe"));
-        File.WriteAllText(Path.Combine(output, "coreclr.dll"), "fixture, not executed");
-        if (corruptContract) File.AppendAllText(Path.Combine(output, "GalNet.Project.Contracts.dll"), "mismatch");
+        if (!aot) File.WriteAllText(Path.Combine(output, "coreclr.dll"), "fixture, not executed");
+        var snapshotArgument = args.FirstOrDefault(arg => arg.StartsWith("-p:GalNetAotContractSnapshotDirectory=", StringComparison.Ordinal));
+        if (snapshotArgument is not null)
+        {
+            var snapshot = snapshotArgument["-p:GalNetAotContractSnapshotDirectory=".Length..];
+            Directory.CreateDirectory(snapshot);
+            foreach (var name in new[] { "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll", "GalNet.Project.Contracts.dll" })
+            {
+                var path = Path.Combine(Runtime, "lib", name);
+                File.Copy(path, Path.Combine(snapshot, name));
+            }
+            if (corruptContract) File.AppendAllText(Path.Combine(snapshot, "GalNet.Project.Contracts.dll"), "mismatch");
+        }
+        else if (corruptContract) File.AppendAllText(Path.Combine(output, "GalNet.Project.Contracts.dll"), "mismatch");
     }
 
     [Test]
@@ -805,12 +821,9 @@ public sealed class DistributionComposeTests
             using var bytes = new MemoryStream();
             await stream.CopyToAsync(bytes);
             var packed = PackedGameDocuments.ReadGame(bytes.ToArray());
-            var appContract = archive.GetEntry("lib/GalNet.Project.Contracts.dll")!;
-            using var appStream = appContract.Open();
-            using var appBytes = new MemoryStream();
-            await appStream.CopyToAsync(appBytes);
-            Assert.That(packed.Manifest.ContractFiles.Single(file => file.Path == "GalNet.Project.Contracts.dll").Sha256,
-                Is.EqualTo(CryptoHelper.HashSHA256(appBytes.ToArray())));
+            Assert.That(archive.GetEntry("lib/GalNet.Project.Contracts.dll"), Is.Not.Null);
+            using var contentManifest = JsonDocument.Parse(packed.Documents.GetText(GameContentManifest.FileName));
+            Assert.That(contentManifest.RootElement.TryGetProperty("contractFiles", out _), Is.False);
             var distribution = ((BuildComposeReport)result.Data!).Distribution!;
             Assert.That(distribution.ProjectId, Is.EqualTo(Path.GetFileName(Source)));
         }
@@ -850,9 +863,8 @@ public sealed class DistributionComposeTests
         {
             FakePublish(args);
             var output = args[args.ToList().IndexOf("-o") + 1];
-            var contracts = Directory.CreateDirectory(Path.Combine(output, "contracts")).FullName;
-            foreach (var name in new[] { "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll" })
-                File.Copy(Path.Combine(output, name), Path.Combine(contracts, name));
+            var snapshot = args.Single(arg => arg.StartsWith("-p:GalNetAotContractSnapshotDirectory=", StringComparison.Ordinal))["-p:GalNetAotContractSnapshotDirectory=".Length..];
+            File.Delete(Path.Combine(snapshot, "GalNet.Project.Contracts.dll"));
             return Task.FromResult(new BuildProcessResult(0, "", ""));
         });
         var result = await new BuildComposeService(runner).BuildProjectAsync(BuildRequest() with { Content = Source, Compilation = "AOT" });

@@ -10,7 +10,7 @@ Editor 仅发布 R2R。CrossPlatform Player 已在 Windows x64 的一次试编�
 
 该诊断构建最终 ILLink/ILC 警告按错误处理。Player 使用仅排除未使用的 EnumSelector、Ursa NumericUpDown 和 RangeSlider 模板的 Ursa 主题索引；调整 Ursa 版本时需检查主题资源及 AOT 链接。Headless 的 AOT 自检仍见下文，不能据此宣称完整桌面玩家已支持。
 
-Windows x64 的 GameTestCase 基础视频档测试已通过严格 NativeAOT 发布、契约身份和基础视频格式检查；解压后启动观察到窗口、14 个立绘与 22 个特效资源预加载。此次使用独立构建中间目录避免并发构建冲突，CLI 以与原生编译器相同的契约导出内容。截图、完整剧情、视频实际播放、存读档和正常退出尚未在该包验收；不能据此宣称正式发行已完成。
+Windows x64 的 GameTestCase 基础视频档测试已通过 NativeAOT 发布和基础视频格式检查；解压后启动观察到窗口、14 个立绘与 22 个特效资源预加载。此次使用独立构建中间目录避免并发构建冲突，CLI 使用原生编译输入中的契约 DLL 读取 Entry 注册并导出内容；这些 DLL 不作为 AOT 发布包的 sidecar，也不写入内容身份清单。截图、完整剧情、视频实际播放、存读档和正常退出尚未在该包验收；不能据此宣称正式发行已完成。
 
 NativeAOT 是可执行宿主的发布选项，不需要独立 AOT 项目。当前复用 `GalNet.Sample.Headless` 验证引擎后端；普通构建仍使用 JIT。SDK 在 NativeAOT 发布时默认关闭反射 JSON。
 

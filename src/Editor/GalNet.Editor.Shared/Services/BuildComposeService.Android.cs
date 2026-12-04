@@ -36,7 +36,7 @@ public sealed partial class BuildComposeService
         FileSystemPaths.RequireNoLinks(target, "Build output cannot traverse links.");
         if (File.Exists(target) || Directory.Exists(target)) throw new IOException("Build output already exists.");
         var extra = ParseProperties(request.MsBuildProperties);
-        string[] reserved = ["GalNetAndroidCompilation", "UseMonoRuntime", "RunAOTCompilation", "GalNetGamePackage", "GalNetBoundProjectId", "GalNetPlayerMode", "GalNetVideoCheckTool", "GalNetEmitAotContracts", "RestorePackagesWithLockFile", "RestoreLockedMode", "EnableLaunchArguments"];
+        string[] reserved = ["GalNetAndroidCompilation", "UseMonoRuntime", "RunAOTCompilation", "GalNetGamePackage", "GalNetBoundProjectId", "GalNetPlayerMode", "GalNetVideoCheckTool", "RestorePackagesWithLockFile", "RestoreLockedMode", "EnableLaunchArguments"];
         if (extra.Any(arg => reserved.Any(name => arg.StartsWith("-p:" + name + "=", StringComparison.OrdinalIgnoreCase))))
             throw new ArgumentException("Android compilation and content properties are controlled by the export options.");
 
@@ -100,7 +100,7 @@ public sealed partial class BuildComposeService
             var checker = new[] { "GalNet.Editor.Headless.dll", "GalNet.Editor.Headless.exe", "GalNet.Editor.Headless" }
                 .Select(name => Path.Combine(AppContext.BaseDirectory, name)).FirstOrDefault(File.Exists);
             if (checker is not null) properties.Add("-p:GalNetVideoCheckTool=" + EscapeMsBuild(checker));
-            if (request.Compilation == "AOT") properties.AddRange(["-p:GalNetEmitAotContracts=true", "-p:RestorePackagesWithLockFile=false", "-p:RestoreLockedMode=false",
+            if (request.Compilation == "AOT") properties.AddRange(["-p:RestorePackagesWithLockFile=false", "-p:RestoreLockedMode=false",
                 "-p:NuGetLockFilePath=" + EscapeMsBuild(Path.Combine(stage, "unused.lock.json"))]);
             properties.AddRange(extra);
             var restore = new List<string> { "restore", project, "-p:RuntimeIdentifier=" + request.RuntimeIdentifier, "-p:Configuration=" + request.Configuration, "-m:1", "-nr:false" };
@@ -111,11 +111,6 @@ public sealed partial class BuildComposeService
             args.AddRange(properties);
             if ((await Run("publish", args)).ExitCode != 0) return Fail("build.publishFailed", "Android publish failed. See build logs.");
 
-            var roots = new List<string> { Path.Combine(Path.GetDirectoryName(project)!, "bin", request.Configuration, "net10.0-android", request.RuntimeIdentifier) };
-            var intermediate = Path.Combine(Path.GetDirectoryName(project)!, "obj", request.Configuration, "net10.0-android", request.RuntimeIdentifier);
-            if (request.Compilation == "AOT") roots.Add(Path.Combine(intermediate, "galnet-aot-contracts"));
-            else roots.AddRange(new[] { Path.Combine(intermediate, "linked"), Path.Combine(intermediate, "linked", "shrunk") }.Where(Directory.Exists));
-            await VerifyAndroidContractsAsync(packed.Manifest.ContractFiles, roots, ct);
             var apks = Directory.GetFiles(publish, "*-Signed.apk", SearchOption.AllDirectories);
             if (apks.Length != 1) throw new InvalidDataException("Android publish must produce exactly one signed APK.");
             await VerifyAndroidApkAsync(apks[0], package, request, videoProfile, ct);
@@ -165,30 +160,6 @@ public sealed partial class BuildComposeService
             await using var destination = entry.Open();
             await input.CopyToAsync(destination, ct);
         }
-    }
-
-    private static Task VerifyAndroidContractsAsync(IReadOnlyList<GalpakFileEntry> contracts, IEnumerable<string> roots, CancellationToken ct)
-    {
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var contract in contracts)
-            if (contract.Path != Path.GetFileName(contract.Path) || !names.Add(contract.Path))
-                throw new InvalidDataException("Invalid content contract identity.");
-        foreach (var root in roots)
-            foreach (var name in new[] { "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll" })
-            {
-                ct.ThrowIfCancellationRequested();
-                var path = Path.Combine(root, name);
-                if (!File.Exists(path)) throw new InvalidDataException($"Android runtime dependency is missing: '{name}'.");
-                try
-                {
-                    if (!string.Equals(System.Reflection.AssemblyName.GetAssemblyName(path).Name,
-                        Path.GetFileNameWithoutExtension(name), StringComparison.Ordinal))
-                        throw new InvalidDataException($"Android runtime dependency has the wrong name: '{name}'.");
-                }
-                catch (BadImageFormatException error)
-                { throw new InvalidDataException($"Android runtime dependency is invalid: '{name}'.", error); }
-            }
-        return Task.CompletedTask;
     }
 
     private static async Task VerifyAndroidApkAsync(string apk, string package, BuildComposeRequest request, string videoProfile, CancellationToken ct)

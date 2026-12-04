@@ -8,4 +8,8 @@ Windows .NET 10 Debug：来源/创建针对性测试、87 项发行组合测试�
 
 本轮未执行真实 Android、Linux、Native AOT 发行或真实图形调试；不能据此推断其运行结果。合包不能从已编译内容或契约 DLL 静态证明所有自定义运行实现，实际 App 仍需运行验证。独立 GameApp 模板为后续工作，先前未完成的模板工作区文件未纳入本 feature 提交。
 
+## 2026-12-04 发布边界修订
+
+用户确认契约 DLL 的唯一特别用途是 Editor 导出内容时加载 Entry 注册。galpak 不输出 `contractFiles`，契约哈希不参与 `buildId`；旧 `contractFiles` 字段也不保留反序列化兼容。内容合包、桌面/Android 发布及发行资产封存不再比较契约身份，也不再生成单独的 Sample 契约 ZIP。IL/R2R DLL 留在普通 `lib/` 依赖目录；Native AOT 发布不带 sidecar，只有构建内容时才将 ILC 输入复制到临时 Editor 工作目录。已更新发布脚本、CI 说明和当前契约边界文档；本轮未运行测试或构建。
+
 当前规范：[项目文件](../../docs/spec/content/file-formats.md)、[条目](../../docs/spec/runtime/entries.md)、[调试](../../docs/spec/editor/debugging.md)；操作：[项目与工作区](../../docs/manual/editor/projects-and-workspace.md)、[发行](../../docs/manual/publishing/game-distribution.md)。

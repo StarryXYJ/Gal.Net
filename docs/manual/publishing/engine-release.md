@@ -12,7 +12,7 @@ pwsh -NoProfile -File scripts/release/Release.ps1 -Target NuGet -Version 0.1.0-d
 
 应用使用 [跨平台发布矩阵](../../../scripts/ci/README-applications.md) 的 `publish-applications.py` 与 `cross-platform-release.py`；正式流水线见 `.github/workflows/release-build.yml`。分别保留每个宿主/部署方式的锁定还原、发布和封装证据。桌面包采用普通 IL 发布；Editor 的独立 ReadyToRun 配置见 [ReadyToRun](ready-to-run.md)。
 
-应用根包含入口程序、`lib/`、`docs/` 与 `pak/`。契约来自实际目标发布载荷，内容必须使用字节相同的 Core、Builtins、项目契约闭包导出。玩家数据按 projectId 摘要存储在用户 profile，不依赖安装目录或 buildId。
+应用根包含入口程序、`lib/`、`docs/` 与 `pak/`。Editor 从选定项目或 App 加载契约 DLL 读取 Entry schema；galpak 不携带契约 DLL 或字节身份清单，运行实现由目标 App 决定。玩家数据按 projectId 摘要存储在用户 profile，不依赖安装目录或 buildId。
 
 ## tag、CI 与公开上传
 
@@ -30,9 +30,9 @@ Release workflow 监听 master 与版本 tag push；发现候选后调用 `relea
 
 NuGet 候选同时生成同版本的 `GalNet.Templates`，用候选包源安装模板、生成项目并构建 Desktop 消费者。模板验证通过后才封存候选；发布前要求该验证结果与模板包均存在，并在引擎包之后推送模板。公开发布成功后可使用 `dotnet new install GalNet.Templates`；生成项目仍需取得对应版本的引擎包。
 
-公开应用矩阵为：Windows/Linux 各一份自包含 Editor 和包含 GameTestCase 的 Native AOT Sample Demo；Android 一份绑定 GameTestCase 的 ARM64 Native AOT APK，共五个应用附件。三个 Demo 使用基础 VLC 视频档。桌面 Demo 是 Player 模式；Developer、框架依赖版本和独立契约 ZIP 不作为 Release 附件。Windows 使用 ZIP，Linux 使用保留权限的 tar.gz。NuGet 与独立 GameApp 模板构建并通过外部消费者校验；需要自己的游戏时，可按[游戏分发](game-distribution.md)从源码构建。
+公开应用矩阵为：Windows/Linux 各一份自包含 Editor 和包含 GameTestCase 的 Native AOT Sample Demo；Android 一份绑定 GameTestCase 的 ARM64 Native AOT APK，共五个应用附件。三个 Demo 使用基础 VLC 视频档。桌面 Demo 是 Player 模式；Developer 与框架依赖版本不作为 Release 附件。Windows 使用 ZIP，Linux 使用保留权限的 tar.gz。NuGet 与独立 GameApp 模板构建并通过外部消费者校验；需要自己的游戏时，可按[游戏分发](game-distribution.md)从源码构建。
 
-`cross-platform-release.py` 校验原始载荷、内容/宿主契约身份与归档内容；最终按来源 commit、版本、完整平台/部署矩阵和文件哈希封存 schemaVersion 2 索引，附件缺失或混入其他版本时拒绝发布。publish 下载同一候选的全部平台产物后封存并上传，不重新编译；ZIP/tar.gz/APK/nupkg artifact 不再重复压缩。`workflow_dispatch` 也完成完整矩阵封存，但只上传候选 artifact，不公开发布。
+`cross-platform-release.py` 校验原始载荷、应用/内容完整性与归档内容；最终按来源 commit、版本、完整平台/部署矩阵和文件哈希封存 schemaVersion 2 索引，附件缺失或混入其他版本时拒绝发布。publish 下载同一候选的全部平台产物后封存并上传，不重新编译；ZIP/tar.gz/APK/nupkg artifact 不再重复压缩。`workflow_dispatch` 也完成完整矩阵封存，但只上传候选 artifact，不公开发布。
 
 公开上传需要 GitHub 权限和名为 `NUGET_API_KEY` 的 NuGet 发布凭据；可传入 Trusted Publishing 获取的短期 key。当前 workflow 从同名 GitHub secret 读取，首次发布前需配置。在本地也可上传已经验收的精确 tag 索引：
 
@@ -48,7 +48,7 @@ Push 先检查索引、全部文件哈希、版本和消费者验收状态；Git
 
 仓库 Sample 从共享 props/targets 使用这些规则，`GalNet.Desktop` NuGet 通过 buildTransitive 向其他项目提供同一编译规则。外部宿主按 `GalNetPlayerMode` 条件编写启动参数与调试入口；共享 `AvaloniaGameSession` 会在加载内容前执行 `GameLaunchPolicy`。默认从入口程序集读取编译元数据，移动平台或共享 UI 程序集可在 `AvaloniaGameHostOptions.LaunchPolicy` 中显式传入 `GameLaunchPolicy.FromAssembly(typeof(YourApp).Assembly)`；若该类型在类库中，还应在该类库设置 `GalNetPlayerAssembly=true`，让编译目标在该程序集写入模式与绑定元数据。宿主不得另开绕过这一策略的游戏加载入口。
 
-Bound 和 BoundDeveloper 构建需要 `GalNetGamePackage` 和从该包校验后提取的 `GalNetBoundProjectId`。绑定 `projectId`，不绑定每次内容更新都会变化的 buildId；它用于选择正确项目，不是防篡改或 DRM。打包工具必须同时检查游戏契约与目标宿主字节身份。
+Bound 和 BoundDeveloper 构建需要 `GalNetGamePackage` 和从该包校验后提取的 `GalNetBoundProjectId`。绑定 `projectId`，不绑定每次内容更新都会变化的 buildId；它用于选择正确项目，不是防篡改或 DRM。运行实现与已导出内容的语义兼容由目标 App 实际运行验证。
 
 其他项目可运行 Editor 随附的 `Tools/bind-game.ps1`：
 

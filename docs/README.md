@@ -18,9 +18,9 @@ GalNet 是一个用 .NET 制作视觉小说的引擎、Editor 和跨平台玩家
 
 GalNet 的“游戏内容”和“游戏应用”是两个可以独立迭代的项目：
 
-- 内容项目保存 Graph、Group、资源、文本和项目契约；Editor 或 Headless CLI 负责检查、编译和导出。
+- 内容项目保存 Graph、Group、资源、文本和项目契约；Editor 或 Headless CLI 加载契约 DLL 读取 Entry schema，再负责检查、编译和导出。
 - 应用项目提供窗口、页面、媒体后端、玩家设置和平台入口；`Templates/GameApp` 是面向独立产品的起点。
-- 引擎包提供运行时、Editor 服务和跨平台宿主。内容项目、应用项目和实际运行时必须使用可加载且相匹配的契约闭包。
+- 引擎包提供运行时、Editor 服务和跨平台宿主。内容包不保存契约 DLL 身份；目标应用提供实际的 Entry 执行实现。
 
 ## 推荐路径
 

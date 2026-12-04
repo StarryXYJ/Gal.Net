@@ -1,6 +1,6 @@
 # GalNet Agent Knowledge
 - [dotnet 模板 C# 条件编译](lessons/L-20261204-02-dotnet-template-csharp-directives.md)：模板引擎会处理 C# `#if`；staging 包围禁用条件处理指令，生成后检查并运行消费者。
-- [契约来源与字节兼容](lessons/L-20261204-01-contract-bytes-are-not-compatibility.md)：显式 DLL > App > 默认；仅显式 DLL 复制，App 缺失提示回退；哈希差异不等于不兼容，合包不能证明自定义运行实现。
+- [契约来源与内容分发边界](lessons/L-20261204-01-contract-bytes-are-not-compatibility.md)：Editor 仅为读取 Entry 注册而加载 DLL；galpak 无契约身份清单，合包/发布不做契约哈希比较；IL/R2R 按普通依赖，AOT 仅为内容导出使用临时输入快照。
 - [Android 增量打包载荷切换](lessons/L-20261203-02-android-incremental-packaging-payload-switch.md)：按时间戳切换较旧 galpak 或 VLC 库可能复用旧 APK；核对最终游戏包和库的哈希并刷新相关 SDK 中间产物。
 - [Linux VLC 载荷归属](lessons/L-20261203-01-linux-vlc-media-bundle-ownership.md)：旧包混放媒体依赖，精简 VLC 本身不能自动移除旧库；隔离 VLC 载荷并在目标系统验证动态依赖，保守处理旧模板。
 - Windows x64 视频档位：项目设置显式选择 none/basic/extended/full，合包验证 PAK 中的视频轨与固定 hash 的载荷，旧项目默认 full；完整组合、动态媒体/隔行限制及许可资料见 [实现总结](../features/F-20261201-01-libvlc-profiles/summary.md)。
@@ -41,9 +41,9 @@
 - [Gallery 异步资源归属](lessons/L-20261101-01-gallery-generation-resource-owner.md)：缩略图跨 await 捕获本次取消源和行快照；重播启动取消自行释放前清空 pending slot，禁止旧结果回写及重复释放。
 - [macOS CI 路径语义](lessons/L-20261030-21-macos-ci-path-semantics.md)：测试 TMPDIR 使用真实路径，保持 no-links；GetRelativePath 的大小写规则包含 macOS。
 - [apt 镜像下载计划](lessons/L-20261030-22-apt-mirror-download-plan.md)：解析 mirror+file 并保留签名索引 hash/size 验证；图形 loader 是宿主前置条件，不能打包 GPU 驱动。
-- [发行内容的契约来源](lessons/L-20261030-20-sample-release-contract-source.md)：Editor 默认项目契约与 Sample 同名契约不同；内容从目标发布载荷导出并严格核对全部契约。CLI 暂存目录名影响 projectId，须保留真实项目名。
+- [发行内容的契约来源](lessons/L-20261030-20-sample-release-contract-source.md)：历史上曾比较契约哈希；当前仍从目标 App 读取 Entry 注册，但内容包和发布不存储/比较契约身份。CLI 暂存目录名影响 projectId，须保留真实项目名。
 - [Release 构建产物门禁](lessons/L-20261030-19-release-build-only-gate.md)：常规 CI 承担测试；版本 tag release 仅校验精确 tag/master、构建正式版本、验证消费者与 ZIP/载荷、封存上传，不重复跑 `Invoke-CI.ps1 -Stage BuildTest`。
-- [Android 导出契约构建身份](lessons/L-20261030-18-android-export-contract-build-identity.md)：Android preview 的内容导出 Headless 必须与 Android 契约使用同一 Version 和 ContinuousIntegrationBuild；源生成 Contracts.Builtins 即使版本相同也可能字节不同。locked restore 保持提交的双 ABI 图，最终发布才传单 ABI RID。
+- [Android 内容导出注册来源](lessons/L-20261030-18-android-export-contract-build-identity.md)：临时作者项目从目标 Android 工程读取 Entry 注册；galpak/APK 不做契约身份比较。locked restore 保持提交的双 ABI 图，最终发布才传单 ABI RID。
 - 移动端玩家 UI 方向已延期保存于 [F-20261030-03](../features/F-20261030-03-mobile-player-ui/design.md)：桌面保持原版，仅局部研究对白/底栏跨画布与触屏适配；先确认 Classic 横屏对照稿再实施。本轮 UI 改造已撤回，当前未实现，不得据此继续改代码。
 - [ComboBox 本地化控件选项](lessons/L-20261030-17-combobox-localized-control-items.md)：Control 选项的选中区可能只是 VisualBrush 镜像；popup 关闭释放本地化绑定会清空镜像。使用数据 key + ItemTemplate，回归覆盖真实本地化和关闭后的文字。
 - [Android 更新签名](lessons/L-20261030-16-android-update-signature.md)：不同构建上下文不能假定同一开发密钥；覆盖安装前核对实际 APK 证书，显式使用旧密钥保留 profile，不用卸载绕过签名不匹配。
@@ -81,7 +81,7 @@
 
 - 2026-10-29 跨平台 P3a：剧情像素视频、Gallery 播放/缩略图、Editor 音频预览均通过 Media.LibVlc.LibVlcFactory 初始化；singleton 配置冻结 native/plugin 路径，各播放器仍独立释放。Windows 私有 VLC 已原生验证；Linux 默认 system loader 仅为开发基线，Core.Initialize(directory) 不支持 Linux，不能据此声称私有部署成功。Editor 默认契约目录须显式部署 Core、Builtins、Project.Contracts 完整闭包。
 
-- 2026-10-29 跨平台发行工具：compose 支持 win-x64 ZIP/目录、linux-x64 tar.gz/Unix 目录与完整内容，保持布局 v1 和严格契约；build-compose 显式 csproj/apphost/版本，经 SDK、锁定还原和普通自包含发布封装后复用 compose。Windows 宿主到 Windows/Linux 目标的真实 Sample 均已解包、验 hash、启动并正常退出；Editor.Shared 515 项通过，取消会停止自有 SDK 进程树。Linux 宿主 SDK、定制工程矩阵和 macOS 仍待验收；旧 dev.9/dev.10 候选未更新。已完成总结和剩余计划见 features/F-20261029-05-cross-platform-applications/。
+- 历史（契约哈希门禁已于 2026-12-04 移除）：2026-10-29 跨平台发行工具支持 win-x64 ZIP/目录、linux-x64 tar.gz/Unix 目录与完整内容；build-compose 显式 csproj/apphost/版本，经 SDK、锁定还原和普通自包含发布封装后复用 compose。历史验证与剩余平台计划见 features/F-20261029-05-cross-platform-applications/。
 - [SkiaSharp 与 R2R 原生字体验收](lessons/L-20261029-12-skia-r2r-native-fonts.md)：当前 win-x64/.NET 10/SkiaSharp 3.119.4 发布仅将 SkiaSharp 保持 IL，应用继续 R2R；真实窗口连续启动/正常退出不能由 PE 头检查替代。
 
 - 2026-10-29 跨平台 feature P1：用户明确不考虑向后兼容；galpak/目录统一包含全部剧情分片，installation.json v4 索引基础 PAK、localization.pak 和剧情 PAK，content/GPAK 仍 v3。安装器只接受完整 v4，不再提供旧归档安装或旁置剧情导出。Editor 仅提供 galpak/内容文件夹，目录模式在所选输出目录创建 pak；资源覆盖补丁显式独立导出。早期 v3 封装记录中的旧归档兼容与旁置剧情规则已被本项取代。见 features/F-20261029-05-cross-platform-applications。
@@ -118,7 +118,7 @@
 
 - [原生发布载荷](lessons/L-20261028-01-native-publish-payload.md)：RID/托管符号开关不能保证 native NuGet 内容自动裁掉多余架构与 PDB；在 manifest 前过滤最终应用载荷，并验收所需 x64 native 文件仍在。
 
-- 本地 CI 入口为 `scripts/ci/Invoke-CI.ps1`（默认 All，可 Coverage），Actions 调用同一脚本；SDK 精确固定为 global.json 版本。`scripts/release/Release.ps1` 生成并验收 5 个聚合 NuGet 与 Windows x64 R2R 的 Editor、纯/整合 Sample、Contracts 四 ZIP；包归属见 packaging/packages.json，操作见 docs/manual/publishing/engine-release.md。桌面 Sample AOT 尚未通过严格链接，不能从 Headless 自检推导支持；F-20261027-04 的 summary 保留未完成项。
+- 历史：本地 CI 入口为 `scripts/ci/Invoke-CI.ps1`（默认 All，可 Coverage），Actions 调用同一脚本；SDK 精确固定为 global.json 版本。旧的 R2R Editor/Sample/Contracts ZIP 发行方案已退役；当前应用发布矩阵见 docs/manual/publishing/engine-release.md。桌面 Sample AOT 的历史限制见 F-20261027-04 summary。
 
 - [Solution fixture 配置](lessons/L-20261027-11-solution-fixture-configuration.md)：solution 外引用工程可能回到 Debug，测试却读取 Release；契约 fixture 已加入 GalNet.slnx，验证构建日志和实际输出配置。
 - [源生成 init 默认值](lessons/L-20261027-12-generated-init-defaults.md)：音轨/Bus 精简 JSON 会丢失 init 属性初始化值；显式 JsonConstructor 可选参数保留容量/增益默认值，不放宽校验或改成可变 DTO。
@@ -163,7 +163,6 @@
 
 - [必填字符串与 schema 默认值](lessons/L-20261024-01-required-string-defaults.md)：Required 字段有默认值仍会被 Normalize 补齐；要求显式提供且空串合法时不声明 schema 默认，并显式 AllowNull=false。DTO 构造函数赋值不导出为 schema 默认。
 
-- [契约与 Git 构建元数据](lessons/L-20261023-02-contract-git-metadata.md)：SDK 的 InformationalVersion 可包含 commit；严格 DLL 哈希需要稳定非功能元数据，并用不同 SourceRevisionId 重建比较验证。
 
 - [调试 Step 与异步呈现](lessons/L-20261023-02-debug-step-async-presentation.md)：Step 响应不保证异步截图等呈现任务已完成；按具体完成信号有限等待，CatchUp 不产生截图副作用。
 
@@ -445,7 +444,7 @@
 - [启动固定快照交错对照](lessons/L-20261025-05-paired-startup-baselines.md)：机器缓存/负载可使同一 exe 跨轮大幅漂移；固定 SHA256、AB/BA 配对和同一 ready 口径，不用单次 smoke 宣称收益。
 - Editor 启动在 MainWindow 构造完成时准备欢迎页；Loaded 不再重置导航。20 对交错实验确认小幅收益，主题与 Acrylic 探测均回退；见 features/F-20261025-01-cpu-startup-benchmark/experiments.md。
 
-- [ReadyToRun 与契约身份](lessons/L-20261025-06-r2r-contract-identity.md)：发布转换必须排除严格契约闭包并验证原始字节。Editor/Sample 的 WindowsReadyToRun 配置隔离 bin/obj/lock；仅发布程序获得预编译收益，见 docs/manual/publishing/ready-to-run.md。
+- Editor/Sample 的 WindowsReadyToRun 配置隔离 bin/obj/lock；当前契约 DLL 按普通依赖参与 R2R，不再因身份要求而排除。
 - 启动调用栈：scripts/profile-startup.ps1 显式打开 Benchmark 的 GalNet-CPU EventPipe 镜像，scripts/analyze-startup-trace.cs 对齐 JIT/采样；采样只做诊断，收益仍用无采样固定快照交错比较。
 
 - [TraceEvent 事件保留](lessons/L-20261025-07-traceevent-retained-events.md)：迭代器复用事件对象；立即提取字段，或 Clone 后再保留。原生启动诊断使用 scripts/profile-startup-native.ps1 和 analyze-startup-native.cs，拒绝已有 WPR 会话和丢事件 trace，见 docs/manual/development/cpu-benchmark.md。

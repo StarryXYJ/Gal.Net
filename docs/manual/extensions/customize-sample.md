@@ -76,7 +76,7 @@ dotnet build src/Samples/GalNet.Sample.CrossPlatform/GalNet.Sample.CrossPlatform
 
 只改标题按钮通常只需修改一份 XAML；新增行为再修改对应 VM。新增普通页面需要 View/XAML、VM、组合映射和调用入口。换配色修改 `SampleCustomization.PlayerPalette`，单按钮完全自定义可直接写局部 `ControlTheme`。修改这些文件不会要求复制播放、取消、媒体或存档机制。
 
-创建游戏项目时的契约优先级、App 工程来源和 `Contracts/` 复制边界见[Editor 创作工作区](../editor/projects-and-workspace.md#项目契约来源)；定制宿主只需保证最终应用能加载项目导出所记录的契约闭包。程序集字节不同不会单独判为不兼容，实际契约或运行错误仍需处理。
+创建游戏项目时的契约优先级、App 工程来源和 `Contracts/` 复制边界见[Editor 创作工作区](../editor/projects-and-workspace.md#项目契约来源)。契约 DLL 供 Editor 读取 schema；游戏内容包不保留契约文件清单，定制宿主通过自己的程序集注册执行模块。内容与运行实现的语义兼容仍需用目标 App 实际运行验证。
 
 1. **建立项目契约。** 复制或引用 `GalNet.Sample.Contracts`，在 `ProjectSchemas.Modules` 中列出项目允许的 `IEntryModule`。构建后用 `scripts/contracts/build-project-contracts.ps1` 部署到内容项目的 `Contracts/`。CLI/Editor 与玩家必须消费同一契约集合。
 2. **配置运行组合。** 在共享主项目的 `SampleCustomization` 中配置 catalog、执行模块、资源/玩家存储、音频 host 和项目启动策略。把项目专属 primitive 注册在组合入口，不为一条业务能力修改通用 Session 或关闭链。

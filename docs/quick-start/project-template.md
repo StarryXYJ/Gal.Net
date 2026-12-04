@@ -53,7 +53,7 @@ dotnet new galnet-game -n MyGame --title "我的游戏" -o MyGame
 3. 将最终内容放入应用的 `pak/`，或按[游戏分发](../manual/publishing/game-distribution.md)合包。
 4. 先在 Headless 验证剧情逻辑，再在 Desktop 验证页面、输入、音视频、存档和正常退出。
 
-应用契约、项目契约和默认契约不是同一个东西；只要契约来源发生变化，就重新打开项目并重新导出内容。不要用“版本号相同”替代实际契约闭包检查。
+应用契约、项目契约和默认契约不是同一个东西；只要契约来源发生变化，就重新打开项目，让 Editor 重新读取 Entry 注册并重新导出内容。不要只凭程序集版本号推断 Entry schema 相同。
 
 ## 推荐开发流程
 

@@ -42,8 +42,8 @@ public static partial class GameDistributionComposer
         FileSystemPaths.RequireNoLinks(target, "Output cannot use links.");
         if (File.Exists(target) || Directory.Exists(target)) throw new IOException("Runtime output already exists.");
         var requiredFiles = options.NativeAot
-            ? new[] { options.EntryPoint, "contracts/GalNet.Core.dll", "contracts/GalNet.Contracts.Builtins.dll", "contracts/GalNet.Project.Contracts.dll" }
-            : new[] { options.EntryPoint, linux ? "libcoreclr.so" : "coreclr.dll", "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll", "GalNet.Project.Contracts.dll" };
+            ? new[] { options.EntryPoint }
+            : new[] { options.EntryPoint, linux ? "libcoreclr.so" : "coreclr.dll" };
         foreach (var required in requiredFiles)
             if (!File.Exists(FileSystemPaths.ResolveRelativeFile(source, required)))
                 throw new InvalidDataException($"Self-contained publish is missing '{required}'.");
@@ -94,7 +94,7 @@ public static partial class GameDistributionComposer
             var layout = new ApplicationPackageLayout
             {
                 RuntimeIdentifier = options.RuntimeIdentifier, EntryPoint = linux ? options.EntryPoint : entry,
-                ManagedDirectory = "lib", ContractsDirectory = options.NativeAot ? "lib/contracts" : "lib", ContentDirectory = "pak"
+                ManagedDirectory = "lib", ContractsDirectory = "lib", ContentDirectory = "pak"
             };
             await File.WriteAllTextAsync(Path.Combine(root, "docs/README.txt"),
                 $"Source-built GalNet application {options.Version}\nStart {layout.EntryPoint} from the package root. Keep the complete directory together.\n"

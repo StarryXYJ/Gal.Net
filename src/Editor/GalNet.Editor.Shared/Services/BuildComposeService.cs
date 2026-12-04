@@ -127,7 +127,8 @@ public sealed partial class BuildComposeService(IBuildComposeProcessRunner? runn
                 "-p:EnableLaunchArguments=true" };
             if (request.Compilation == "AOT")
             {
-                args.Add("-p:GalNetEmitAotContracts=true");
+                if (authoringProject || exportContent is not null)
+                    args.Add("-p:GalNetAotContractSnapshotDirectory=" + EscapeMsBuild(Path.Combine(stage, "editor-contracts")));
                 args.Add("-p:IlcTreatWarningsAsErrors=true");
                 args.Add("-p:ILLinkTreatWarningsAsErrors=true");
                 args.Add("-p:RestorePackagesWithLockFile=false");
@@ -155,7 +156,7 @@ public sealed partial class BuildComposeService(IBuildComposeProcessRunner? runn
             if (built.ExitCode != 0) return Fail("build.publishFailed", $"dotnet publish failed ({built.ExitCode}). See build logs.");
             if (authoringProject) explicitContract = ProjectContractSource.HasExplicitContract(content);
             string? contractWarning = null;
-            var publishedContracts = request.Compilation == "AOT" ? Path.Combine(publish, "contracts") : publish;
+            var publishedContracts = request.Compilation == "AOT" ? Path.Combine(stage, "editor-contracts") : publish;
             if ((authoringProject || exportContent is not null) &&
                 !File.Exists(Path.Combine(publishedContracts, ProjectSchemaContext.AssemblyFileName)))
             {
@@ -174,13 +175,13 @@ public sealed partial class BuildComposeService(IBuildComposeProcessRunner? runn
             if (exportContent is not null)
             {
                 preparedContent = Path.Combine(stage, "content");
-                var contractDirectory = request.Compilation == "AOT" ? Path.Combine(publish, "contracts") : publish;
+                var contractDirectory = request.Compilation == "AOT" ? Path.Combine(stage, "editor-contracts") : publish;
                 var error = await exportContent(contractDirectory, preparedContent, cancellationToken);
                 if (error is not null) return Fail("build.contentExportFailed", error);
             }
             else if (authoringProject)
             {
-                var contractDirectory = request.Compilation == "AOT" ? Path.Combine(publish, "contracts") : publish;
+                var contractDirectory = request.Compilation == "AOT" ? Path.Combine(stage, "editor-contracts") : publish;
                 using var schema = explicitContract ? ProjectSchemaContext.Load(content) : ProjectSchemaContext.LoadContractsDirectory(contractDirectory);
                 var types = BuiltinResourceTypes.CreateCatalog();
                 var projectName = Path.GetFileName(Path.TrimEndingDirectorySeparator(content));
@@ -223,7 +224,7 @@ public sealed partial class BuildComposeService(IBuildComposeProcessRunner? runn
                 throw new ArgumentException("MSBuild property names must be unique valid identifiers.");
             if (new[] { "PublishAot", "PublishReadyToRun", "PublishTrimmed", "Version", "Configuration", "RuntimeIdentifier",
                     "PublishProfile", "EnableGameDebugging", "IlcTreatWarningsAsErrors", "ILLinkTreatWarningsAsErrors" }
-                .Contains(property.Name, StringComparer.OrdinalIgnoreCase))
+                .Append("GalNetAotContractSnapshotDirectory").Contains(property.Name, StringComparer.OrdinalIgnoreCase))
                 throw new ArgumentException($"Set '{property.Name}' using its CLI option; AOT linker warnings remain errors.");
             var value = property.Value.ValueKind switch
             {

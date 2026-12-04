@@ -172,13 +172,12 @@ public static class GamePackageExporter
             var complete = options.DeclaredCompleteResources.Select(id => available.Any(file => StringComparer.OrdinalIgnoreCase.Equals(file.Id, id)) ? id : StoryResourceIds.Group(id)).ToArray();
             var plan = ContentPackagePlanner.Plan(available, roots, types, options.MaxPakBytes, complete, token);
             var content = ContentFiles(privateStage, gallery).ToArray();
-            var contracts = ReadContractIdentity(catalog);
+            EnsureContractSourceStable(catalog);
             using var buildHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             buildHash.AppendData(Encoding.UTF8.GetBytes(projectId + "\n"));
             // The same logical resources can be split differently after a default/algorithm change.
             // Keep immutable story directories distinct for those physical part sets as well.
-            buildHash.AppendData("galnet-content-v3/gpak-v3/documents-v1/brotli\n"u8);
-            buildHash.AppendData(JsonSerializer.SerializeToUtf8Bytes(contracts, CompactOptions));
+            buildHash.AppendData("galnet-content-v4/gpak-v3/documents-v1/brotli\n"u8);
             buildHash.AppendData(JsonSerializer.SerializeToUtf8Bytes(plan.Paks.Select(part => new
             {
                 part.PackageId,
@@ -253,8 +252,7 @@ public static class GamePackageExporter
                 BuildId = buildId,
                 BasePaks = baseline.Select(file => file.Entry).ToList(),
                 Stories = storyEntries.Select(pair => new StoryPackageManifest(pair.Key, pair.Value)).ToList(),
-                LocalizationPak = languagePayload.Entry,
-                ContractFiles = contracts
+                LocalizationPak = languagePayload.Entry
             };
             baseline.Add(languagePayload);
             var manifest = new GalpakManifest(4, projectId, projectName, DateTimeOffset.UnixEpoch, baseline.Concat(stories).Select(file => file.Entry).ToArray());
@@ -281,13 +279,12 @@ public static class GamePackageExporter
         return JsonSerializer.SerializeToUtf8Bytes(document.RootElement);
     }
 
-    private static List<GalpakFileEntry> ReadContractIdentity(IEntryCatalog catalog)
+    private static void EnsureContractSourceStable(IEntryCatalog catalog)
     {
         var captured = ProjectSchemaContext.GetContractIdentity(catalog);
-        if (captured is null) return [];
+        if (captured is null) return;
         if (!captured.Files.SequenceEqual(ProjectContractSource.ReadIdentity(captured.Directory)))
             throw new InvalidOperationException("Project contracts changed. Reopen the project before exporting.");
-        return captured.Files.ToList();
     }
 
     private static string DecodeJson(byte[] bytes) => LocalizationJson.Decode(bytes);

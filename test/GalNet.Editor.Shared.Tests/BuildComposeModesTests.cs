@@ -14,12 +14,9 @@ public sealed class BuildComposeModesTests
         while (!File.Exists(Path.Combine(repo.FullName, "GalNet.slnx"))) repo = repo.Parent!;
         var root = Path.Combine(repo.FullName, "output", "build-compose-mode-tests", Guid.NewGuid().ToString("N"));
         var publish = Path.Combine(root, "publish");
-        Directory.CreateDirectory(Path.Combine(publish, "contracts"));
         try
         {
             File.WriteAllText(Path.Combine(publish, "Player.exe"), "native fixture");
-            foreach (var name in new[] { "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll", "GalNet.Project.Contracts.dll" })
-                File.WriteAllText(Path.Combine(publish, "contracts", name), name);
             var runtime = Path.Combine(root, "runtime");
             var options = new PublishedApplicationOptions("win-x64", "Player.exe", "1.0.0", NativeAot: true);
             await GameDistributionComposer.PreparePublishedRuntimeDirectoryAsync(publish, runtime, options);
@@ -32,18 +29,15 @@ public sealed class BuildComposeModesTests
     }
 
     [Test]
-    public async Task NativeAotRuntimeRetainsCompilerContractsWithoutCoreClr()
+    public async Task NativeAotRuntimeUsesOnlyNativeEntryWithoutCoreClr()
     {
         var repo = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
         while (!File.Exists(Path.Combine(repo.FullName, "GalNet.slnx"))) repo = repo.Parent!;
         var root = Path.Combine(repo.FullName, "output", "build-compose-mode-tests", Guid.NewGuid().ToString("N"));
         var publish = Path.Combine(root, "publish");
-        Directory.CreateDirectory(Path.Combine(publish, "contracts"));
         try
         {
             File.WriteAllText(Path.Combine(publish, "Player.exe"), "native fixture");
-            foreach (var name in new[] { "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll", "GalNet.Project.Contracts.dll" })
-                File.WriteAllText(Path.Combine(publish, "contracts", name), name);
             var archive = Path.Combine(root, "runtime.zip");
             await GameDistributionComposer.PreparePublishedRuntimeAsync(publish, archive,
                 new("win-x64", "Player.exe", "1.0.0", NativeAot: true));
@@ -51,12 +45,9 @@ public sealed class BuildComposeModesTests
             using var manifest = JsonDocument.Parse(zip.GetEntry("docs/release-manifest.json")!.Open());
             using var layout = JsonDocument.Parse(zip.GetEntry("docs/application-layout.json")!.Open());
             Assert.That(manifest.RootElement.GetProperty("nativeAot").GetBoolean(), Is.True);
-            Assert.That(layout.RootElement.GetProperty("contractsDirectory").GetString(), Is.EqualTo("lib/contracts"));
-            Assert.That(zip.GetEntry("lib/contracts/GalNet.Core.dll"), Is.Not.Null);
+            Assert.That(layout.RootElement.GetProperty("contractsDirectory").GetString(), Is.EqualTo("lib"));
+            Assert.That(zip.GetEntry("lib/contracts/GalNet.Core.dll"), Is.Null);
             Assert.That(zip.GetEntry("lib/coreclr.dll"), Is.Null);
-            File.Delete(Path.Combine(publish, "contracts", "GalNet.Project.Contracts.dll"));
-            Assert.ThrowsAsync<InvalidDataException>(() => GameDistributionComposer.PreparePublishedRuntimeAsync(publish,
-                Path.Combine(root, "incomplete.zip"), new("win-x64", "Player.exe", "1.0.0", NativeAot: true)));
         }
         finally { Directory.Delete(root, recursive: true); }
     }
@@ -135,7 +126,7 @@ public sealed class BuildComposeModesTests
             Assert.That(runner.Calls[2], Does.Contain("-p:EnableLaunchArguments=true"));
             if (mode == "AOT")
             {
-                Assert.That(runner.Calls[2], Does.Contain("-p:GalNetEmitAotContracts=true"));
+                Assert.That(runner.Calls[2].Any(arg => arg.StartsWith("-p:GalNetAotContractSnapshotDirectory=", StringComparison.Ordinal)), Is.False);
                 Assert.That(runner.Calls[2], Does.Contain("-p:IlcTreatWarningsAsErrors=true"));
             }
         }
