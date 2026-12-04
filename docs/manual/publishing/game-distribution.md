@@ -10,7 +10,7 @@
 ./GalNet.Editor.Headless.exe compose --runtime 'Sample目录' --content '导出的pak目录' --output 'MyGame.zip'
 ```
 
-接受带布局元数据的纯 `win-x64` Sample ZIP/目录或 `linux-x64` Sample tar.gz/目录，以及完整 v4 galpak/内容目录；Windows 输出新 ZIP，Linux 输出新 tar.gz。已有输出、已有游戏内容的运行包、损坏或未声明的文件、越界路径、软/硬链接及特殊设备条目、契约不匹配均拒绝。输入不被修改，最终清单重建为 `Sample-Game`，包含内容 projectId/buildId 与所有发行文件 hash。内容目录中显式部署的 I18n JSON 与 ResourcePatches PAK 随包复制；这些覆盖内容仍由运行时执行语义校验。
+接受带布局元数据的纯 `win-x64` Sample ZIP/目录或 `linux-x64` Sample tar.gz/目录，以及完整 v4 galpak/内容目录；Windows 输出新 ZIP，Linux 输出新 tar.gz。已有输出、已有游戏内容的运行包、损坏或未声明的文件、越界路径、软/硬链接及特殊设备条目、缺少必要运行程序集均拒绝；契约 DLL 字节不同不会单独导致拒绝。输入不被修改，最终清单重建为 `Sample-Game`，包含内容 projectId/buildId 与所有发行文件 hash。内容目录中显式部署的 I18n JSON 与 ResourcePatches PAK 随包复制；这些覆盖内容仍由运行时执行语义校验。
 
 ## 视频播放格式
 
@@ -59,9 +59,9 @@ Linux 本地候选归档见[引擎发布](engine-release.md)；macOS `compose` �
   --version 1.0.0 --configuration Release --publish-profile WindowsReadyToRun --output MyGame.zip
 ```
 
-也可直接运行 `GalNet.Editor.Headless[.exe] build-compose ...` 或 `Tools/build-compose.sh`。只接受 win-x64/linux-x64；配置默认 Release，flavor 默认 Player，可传 `--sample-flavor Developer`。`--publish-profile` 是应用项目中已存在的 profile 名称，不接受路径。`--compilation` 可选 `IL`、`R2R`、`AOT`，默认 `IL`；AOT 隐含裁剪，最终链接警告视为错误，并使用临时还原图而不改日常锁文件。Player 和 Developer 均支持启动参数；仅 Developer 启用调试工具。
+也可直接运行 `GalNet.Editor.Headless[.exe] build-compose ...` 或 `Tools/build-compose.sh`。目标可选 `win-x64`、`linux-x64`、`android-arm64`、`android-x64`；Android 一键导出尚需端到端验收。配置默认 Release，flavor 默认 Player，可传 `--sample-flavor Developer`。`--publish-profile` 是应用项目中已存在的 profile 名称，不接受路径。桌面 `--compilation` 可选 `IL`、`R2R`、`AOT`，Android 可选 `IL`、`MonoAOT`、`AOT`；默认 `IL`。桌面 AOT 隐含裁剪，最终链接警告视为错误，并使用临时还原图而不改日常锁文件。仅 Developer 启用调试工具。
 
-`--app-project` 也可指向包含 `app-projects.json` 的应用模板目录；工具按 `--runtime-id` 查找明确声明的 `.csproj`，映射缺失或无效时失败。仍需提供入口、版本等参数；输出须位于模板目录之外。桌面 `--game-project` 读取磁盘上已保存的项目，使用本次 App 实际发布的契约检查并导出内容，不会更新或替换项目目录中的契约。GUI 桌面完整导出同样使用 App 契约，内容在发布后捕获；无法加载契约或内容不符合该契约时失败。Android 目前仍使用项目现有契约。
+`--app-project` 也可指向包含 `app-projects.json` 的应用模板目录；工具按 `--runtime-id` 查找明确声明的 `.csproj`，映射缺失或无效时失败。桌面需提供入口，Android 不使用该参数；输出须位于模板目录之外。桌面 `--game-project` 读取磁盘上已保存的项目，使用显式指定的契约，否则使用本次 App 发布契约或默认回退，不会更新或替换项目目录中的契约。GUI 桌面完整导出同样选择契约，内容在发布后捕获；无法加载所选契约或内容不符合该契约时失败。Android 目前仍使用项目现有契约。
 
 `--msbuild-properties` 接受 JSON 对象，附加字符串、数字或布尔 MSBuild 属性；例如 `--msbuild-properties '{"ContinuousIntegrationBuild":true}'`。附加属性可覆盖一般默认值；构建模式、目标 RID、版本、配置、profile、调试 flavor 和严格 AOT 链接由对应 CLI 选项或既定要求控制，不能通过附加属性覆盖。按目标平台准备 AOT 原生工具链；不要从 Windows x64 的验证推断 Linux AOT 已验收。
 
