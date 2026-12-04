@@ -1,3 +1,6 @@
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Notifications;
 using System.Threading;
 using System.Threading.Tasks;
 using GalNet.Contracts.Builtins.Gallery;
@@ -67,7 +70,12 @@ public sealed class GameExportService(
                 return exported.Success ? null : exported.Error ?? "Game content export failed.";
             }, explicitContract, cancellationToken), cancellationToken);
         if (result.Success && result.Data is BuildComposeReport { Distribution: { } distribution })
+        {
+            if (result.Diagnostics.Any(diagnostic => diagnostic.Code == "contract.fallback") &&
+                (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow is GalNet.Editor.Views.MainWindow window)
+                window.ShowToast(EditorLocalizationService.Current?["NewProject.AppContractFallback"] ?? "App contract not found; using the default contract.", NotificationType.Warning);
             return GameExportResult.Succeeded(distribution.PackagePath);
+        }
         var message = string.Join(Environment.NewLine, result.Diagnostics.Select(diagnostic => diagnostic.Message));
         if (result.Data is BuildComposeReport report) message += $"{Environment.NewLine}{report.LogDirectory}";
         return GameExportResult.Failed(message);
