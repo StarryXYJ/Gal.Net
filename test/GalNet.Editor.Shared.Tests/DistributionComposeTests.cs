@@ -762,14 +762,13 @@ public sealed class DistributionComposeTests
 
     [TestCase(false)]
     [TestCase(true)]
-    public async Task SourceBuildExportsSavedGameProjectAndStillChecksContracts(bool corruptContract)
+    public async Task SourceBuildExportsSavedGameProjectUsingPublishedContracts(bool corruptContract)
     {
         var runner = new BuildRunner((args, _) => { FakePublish(args, corruptContract); return Task.FromResult(new BuildProcessResult(0, "", "")); });
         var request = BuildRequest() with { Content = Source };
         var result = await new BuildComposeService(runner).BuildProjectAsync(request);
-        Assert.That(result.Success, Is.EqualTo(!corruptContract), JsonSerializer.Serialize(result));
-        Assert.That(File.Exists(Output), Is.EqualTo(!corruptContract));
-        if (!corruptContract)
+        Assert.That(result.Success, Is.True, JsonSerializer.Serialize(result));
+        Assert.That(File.Exists(Output), Is.True);
         {
             using var archive = ZipFile.OpenRead(Output);
             Assert.That(archive.GetEntry("pak/game.pak"), Is.Not.Null);
@@ -780,15 +779,24 @@ public sealed class DistributionComposeTests
     }
 
     [Test]
-    public async Task SourceBuildRejectsMissingProjectContractBeforeStartingSdk()
+    public async Task SourceBuildUsesAppContractWhenProjectContractIsMissing()
     {
-        var project = Path.Combine(_root, "missing-contract-project");
-        Directory.CreateDirectory(project);
-        var runner = new BuildRunner((_, _) => throw new AssertionException("SDK must not run"));
-        var result = await new BuildComposeService(runner).BuildProjectAsync(BuildRequest() with { Content = project });
+        File.Delete(Path.Combine(Source, "Contracts", "GalNet.Project.Contracts.dll"));
+        var runner = new BuildRunner((args, _) => { FakePublish(args); return Task.FromResult(new BuildProcessResult(0, "", "")); });
+        var result = await new BuildComposeService(runner).BuildProjectAsync(BuildRequest() with { Content = Source });
+        Assert.That(result.Success, Is.True, JsonSerializer.Serialize(result));
+        Assert.That(File.Exists(Output), Is.True);
+    }
+
+    [Test]
+    public async Task SourceBuildRejectsEntriesMissingFromPublishedContract()
+    {
+        File.WriteAllText(Path.Combine(Source, "Graph/groups/main.rawgalgroup"),
+            """{"version":2,"kind":"Raw","entries":[{"id":"custom","type":"missing.custom","parameters":{}}]}""");
+        var runner = new BuildRunner((args, _) => { FakePublish(args); return Task.FromResult(new BuildProcessResult(0, "", "")); });
+        var result = await new BuildComposeService(runner).BuildProjectAsync(BuildRequest() with { Content = Source });
         Assert.That(result.Success, Is.False);
-        Assert.That(result.Diagnostics.Single().Message, Does.Contain("contract"));
-        Assert.That(runner.Calls, Is.Empty);
+        Assert.That(string.Join(" ", result.Diagnostics.Select(d => d.Message)), Does.Contain("missing.custom"));
         Assert.That(File.Exists(Output), Is.False);
     }
 

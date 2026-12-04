@@ -30,17 +30,26 @@ public sealed partial class BuildComposeService(IBuildComposeProcessRunner? runn
     private readonly IBuildComposeProcessRunner _runner = runner ?? new BuildComposeProcessRunner();
 
     public async Task<ToolResult> BuildAsync(BuildComposeRequest request, CancellationToken cancellationToken = default)
-        => await BuildCoreAsync(request, false, cancellationToken);
+        => await BuildCoreAsync(request, false, null, cancellationToken);
 
     /// <summary>Builds an application and exports a saved authoring project before composing the result.</summary>
     public async Task<ToolResult> BuildProjectAsync(BuildComposeRequest request, CancellationToken cancellationToken = default)
-        => await BuildCoreAsync(request, true, cancellationToken);
+        => await BuildCoreAsync(request, true, null, cancellationToken);
 
-    private async Task<ToolResult> BuildCoreAsync(BuildComposeRequest request, bool authoringProject, CancellationToken cancellationToken)
+    /// <summary>Builds the app before capturing content with its published contract.</summary>
+    public async Task<ToolResult> BuildWithContentAsync(BuildComposeRequest request,
+        Func<string, string, CancellationToken, Task<string?>> exportContent, CancellationToken cancellationToken = default)
+        => await BuildCoreAsync(request, false, exportContent, cancellationToken);
+
+    private async Task<ToolResult> BuildCoreAsync(BuildComposeRequest request, bool authoringProject,
+        Func<string, string, CancellationToken, Task<string?>>? exportContent, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (request.RuntimeIdentifier is "android-arm64" or "android-x64")
+        {
+            if (exportContent is not null) throw new NotSupportedException("Android app-contract export is not yet supported.");
             return await BuildAndroidAsync(request, authoringProject, cancellationToken);
+        }
         var applicationInput = Path.GetFullPath(request.AppProject);
         var content = Path.GetFullPath(request.Content);
         var target = Path.GetFullPath(request.Output);
@@ -99,9 +108,6 @@ public sealed partial class BuildComposeService(IBuildComposeProcessRunner? runn
         }
         try
         {
-            // Fail before invoking the SDK if the saved author's schema cannot be loaded
-            // by this editor. The final compose still compares the exported identity with the application.
-            using var schema = authoringProject ? ProjectSchemaContext.Load(content) : null;
             BuildProcessResult sdkResult;
             try { sdkResult = await Run("sdk", ["--version"]); }
             catch (System.ComponentModel.Win32Exception error) { return Fail("build.sdkUnavailable", error.Message); }
@@ -153,13 +159,22 @@ public sealed partial class BuildComposeService(IBuildComposeProcessRunner? runn
             if (linux) await GameDistributionComposer.PreparePublishedRuntimeAsync(publish, runtime, runtimeOptions, cancellationToken);
             else await GameDistributionComposer.PreparePublishedRuntimeDirectoryAsync(publish, runtime, runtimeOptions, cancellationToken);
             var preparedContent = content;
-            if (authoringProject)
+            if (exportContent is not null)
             {
+                preparedContent = Path.Combine(stage, "content");
+                var contractDirectory = request.Compilation == "AOT" ? Path.Combine(publish, "contracts") : publish;
+                var error = await exportContent(contractDirectory, preparedContent, cancellationToken);
+                if (error is not null) return Fail("build.contentExportFailed", error);
+            }
+            else if (authoringProject)
+            {
+                var contractDirectory = request.Compilation == "AOT" ? Path.Combine(publish, "contracts") : publish;
+                using var schema = ProjectSchemaContext.LoadContractsDirectory(contractDirectory);
                 var types = BuiltinResourceTypes.CreateCatalog();
                 var projectName = Path.GetFileName(Path.TrimEndingDirectorySeparator(content));
                 preparedContent = Path.Combine(stage, "content");
                 var exported = await GamePackageExporter.ExportDirectoryAsync(projectName, projectName, content, preparedContent,
-                    types, BuiltinGalleryTypes.CreateCatalog(types), schema!.Catalog, schema.Configurations, cancellationToken);
+                    types, BuiltinGalleryTypes.CreateCatalog(types), schema.Catalog, schema.Configurations, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!exported.Success) return Fail("build.contentExportFailed", exported.Error ?? "Game content export failed.");
             }

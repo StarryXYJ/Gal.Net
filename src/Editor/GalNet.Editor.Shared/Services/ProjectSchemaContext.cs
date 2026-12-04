@@ -12,8 +12,9 @@ namespace GalNet.Editor.Shared.Services;
 /// <summary>Owns one project's schema catalog and collectible assembly context.</summary>
 public sealed class ProjectSchemaContext : IDisposable
 {
-    private static readonly ConditionalWeakTable<IEntryCatalog, List<GalpakFileEntry>> CatalogIdentities = new();
-    internal static IReadOnlyList<GalpakFileEntry>? GetContractIdentity(IEntryCatalog catalog) =>
+    private static readonly ConditionalWeakTable<IEntryCatalog, ContractIdentity> CatalogIdentities = new();
+    internal sealed record ContractIdentity(string Directory, IReadOnlyList<GalpakFileEntry> Files);
+    internal static ContractIdentity? GetContractIdentity(IEntryCatalog catalog) =>
         CatalogIdentities.TryGetValue(catalog, out var identity) ? identity : null;
     public const string ContractsDirectory = "Contracts";
     public const string AssemblyFileName = "GalNet.Project.Contracts.dll";
@@ -89,7 +90,7 @@ public sealed class ProjectSchemaContext : IDisposable
             if (!identity.SequenceEqual(ProjectContractSource.ReadIdentity(contractsDirectory)))
                 throw new IOException("Project contracts changed while their schemas were being loaded.");
             var catalog = new TargetProfileEntryCatalog(modules);
-            CatalogIdentities.Add(catalog, identity);
+            CatalogIdentities.Add(catalog, new ContractIdentity(Path.GetFullPath(contractsDirectory), identity));
             return new ProjectSchemaContext(path, fingerprint, context, catalog, configurations);
         }
         catch (Exception exception)
