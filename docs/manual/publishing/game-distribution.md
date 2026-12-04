@@ -61,7 +61,7 @@ Linux 本地候选归档见[引擎发布](engine-release.md)；macOS `compose` �
 
 也可直接运行 `GalNet.Editor.Headless[.exe] build-compose ...` 或 `Tools/build-compose.sh`。只接受 win-x64/linux-x64；配置默认 Release，flavor 默认 Player，可传 `--sample-flavor Developer`。`--publish-profile` 是应用项目中已存在的 profile 名称，不接受路径。`--compilation` 可选 `IL`、`R2R`、`AOT`，默认 `IL`；AOT 隐含裁剪，最终链接警告视为错误，并使用临时还原图而不改日常锁文件。Player 和 Developer 均支持启动参数；仅 Developer 启用调试工具。
 
-`--app-project` 也可指向包含 `app-projects.json` 的应用模板目录；工具按 `--runtime-id` 查找明确声明的 `.csproj`，映射缺失或无效时失败。仍需提供入口、版本等参数；输出须位于模板目录之外。`--game-project` 读取磁盘上已保存的项目及其契约，不会更新或替换项目契约；契约与应用发布产物不匹配时合包失败。
+`--app-project` 也可指向包含 `app-projects.json` 的应用模板目录；工具按 `--runtime-id` 查找明确声明的 `.csproj`，映射缺失或无效时失败。仍需提供入口、版本等参数；输出须位于模板目录之外。桌面 `--game-project` 读取磁盘上已保存的项目，使用本次 App 实际发布的契约检查并导出内容，不会更新或替换项目目录中的契约。GUI 桌面完整导出同样使用 App 契约，内容在发布后捕获；无法加载契约或内容不符合该契约时失败。Android 目前仍使用项目现有契约。
 
 `--msbuild-properties` 接受 JSON 对象，附加字符串、数字或布尔 MSBuild 属性；例如 `--msbuild-properties '{"ContinuousIntegrationBuild":true}'`。附加属性可覆盖一般默认值；构建模式、目标 RID、版本、配置、profile、调试 flavor 和严格 AOT 链接由对应 CLI 选项或既定要求控制，不能通过附加属性覆盖。按目标平台准备 AOT 原生工具链；不要从 Windows x64 的验证推断 Linux AOT 已验收。
 
@@ -69,9 +69,9 @@ Linux 本地候选归档见[引擎发布](engine-release.md)；macOS `compose` �
 
 Linux 另需 `--media-directory <准备好的目录>`，其中包含 native、licenses、media-manifest.json，格式来自 prepare-linux-media.py；`--miniaudio-native <目标动态库>` 可把已编译的音频库交给项目。Windows 构建 Linux 时必须提供目标库，不能使用 Windows native。示例使用 `--runtime-id linux-x64 --entry-point GalNet.Sample.CrossPlatform.Desktop --publish-profile Desktop --miniaudio-native libgalnet_miniaudio.so --media-directory linux-media --output MyGame.tar.gz`。媒体库核对 ELF x64，完整目标系统加载仍需 Linux 实跑。
 
-`--version` 必须与内容导出所用契约版本匹配；修改契约或其版本后需重建契约、重新导出内容，不能通过放宽 hash 校验沿用旧内容。SDK、还原、发布分别保留 stdout/stderr 和退出码，日志目录随 JSON 结果返回；失败不发布最终游戏包，清理自有暂存目录，保留诊断日志。Ctrl+C 停止本次 SDK 进程树并返回 130，普通构建失败返回 5，参数错误返回 2。构建可能产生应用项目正常的 bin/obj 和原生编译缓存，不清除这些项目缓存。
+使用 `--content` 时，已导出内容记录的契约必须与发布的 App 契约一致；修改契约后需使用目标 App 的契约重新导出内容。桌面 `--game-project` 在本次构建后自动使用发布的 App 契约。SDK、还原、发布分别保留 stdout/stderr 和退出码，日志目录随 JSON 结果返回；失败不发布最终游戏包，清理自有暂存目录，保留诊断日志。Ctrl+C 停止本次 SDK 进程树并返回 130，普通构建失败返回 5，参数错误返回 2。构建可能产生应用项目正常的 bin/obj 和原生编译缓存，不清除这些项目缓存。
 
-契约身份也受源码字节、构建配置和源码路径上下文影响，不能只看 `--version`。可靠流程是先发布所选应用，把实际发布的 Core/Builtins/Project.Contracts 完整闭包交给 `project create --contracts` 或作者项目，再使用同一源码/配置/版本执行 build-compose。换构建宿主或源码快照后，应重新核对三份 DLL hash；不一致时使用该构建的契约重新导出内容。Windows 与 Linux 原生 SDK 均已有实际源码合包证据，Linux 还验证了遵守上述协议的仓库外独立 csproj；这不承诺任意工程布局或跨宿主重编译工件可互换。
+契约字节可能因构建配置和源码路径上下文不同而变化。桌面一键导出从本次发布结果取得契约，无需手动将 App 契约部署到项目即可用于该次内容导出；项目打开和编辑仍使用其 `Contracts/` 副本，尚不会自动持久同步。已导出内容的独立合包仍使用契约文件身份检查，不能仅凭版本号判断能否合包。该流程只验证可加载契约和项目内容，不能证明自定义运行时代码的一切行为。
 
 需要联调时，在 `scripts/ci/publish-applications.py` 使用 `--debug`；同时传入 `--bind-game` 可构建绑定 GameTestCase 的调试播放器。BoundDeveloper 接受调试启动参数，但仍校验加载内容的项目身份。正式发布仍封装 Developer、Player、Bound 三种模式，均不分发 PDB。见 [应用发布矩阵](../../../scripts/ci/README-applications.md)。
 
