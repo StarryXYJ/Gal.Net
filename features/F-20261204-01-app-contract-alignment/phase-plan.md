@@ -28,3 +28,5 @@ Android 的打包路径不再将契约字节差异视为不兼容，仍检查运
 独立 compose 不再按 DLL 字节判定不兼容，仍检查发行文件完整性与必要程序集；Windows Debug DistributionComposeTests 87 项通过。已导出内容缺少作者语义，独立合包无法证明 App 具备所有运行实现。
 
 AOT 发布目标允许无项目契约，仍要求唯一 Core/Builtins；MSBuild 探针验证两个输入成功、缺少 Builtins 失败，IL/AOT 模拟导出回退 2 项通过。未执行真实 Native AOT 发行或设备运行。
+
+Headless `project create --app` 支持已发布 App、已构建工程与映射模板；`--contracts` 可直接指定 DLL，优先于 App，并只复制显式契约。2 项真实 CLI 测试通过，覆盖工程引用、缺失回退警告及显式优先。

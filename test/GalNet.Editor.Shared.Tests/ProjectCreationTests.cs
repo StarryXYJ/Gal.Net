@@ -98,6 +98,33 @@ public sealed class ProjectCreationTests
     }
 
     [Test]
+    public async Task RealCli_UsesAppProjectAndFallsBackWhenAppMissing()
+    {
+        var project = Path.GetFullPath(Path.Combine(_contracts, "..", "..", "..", "SchemaA.csproj"));
+        var create = await CliHelpTests.Invoke(["project", "create", _target, "--app", project]);
+        Assert.That(create.ExitCode, Is.Zero, create.Output + create.Error);
+        Assert.That(Directory.Exists(Path.Combine(_target, "Contracts")), Is.False);
+        using (var schema = ProjectSchemaContext.Load(_target)) Assert.That(schema.Catalog.TryGet("custom.bundle", out _), Is.True);
+        var fallback = Path.Combine(_parent, "Fallback");
+        var missing = await CliHelpTests.Invoke(["project", "create", fallback, "--app", Path.Combine(_parent, "missing.exe")]);
+        Assert.That(missing.ExitCode, Is.Zero, missing.Output + missing.Error);
+        Assert.That(missing.Output, Does.Contain("contract.fallback"));
+        Assert.That(Directory.Exists(Path.Combine(fallback, "Contracts")), Is.False);
+    }
+
+    [Test]
+    public async Task RealCli_ExplicitDllTakesPriorityOverMissingApp()
+    {
+        var dll = Path.Combine(_contracts, ProjectSchemaContext.AssemblyFileName);
+        var create = await CliHelpTests.Invoke(["project", "create", _target, "--contracts", dll, "--app", Path.Combine(_parent, "missing.exe")]);
+        Assert.That(create.ExitCode, Is.Zero, create.Output + create.Error);
+        Assert.That(create.Output, Does.Not.Contain("contract.fallback"));
+        Assert.That(File.Exists(Path.Combine(_target, "Contracts", ProjectSchemaContext.AssemblyFileName)), Is.True);
+        using var schema = ProjectSchemaContext.Load(_target);
+        Assert.That(schema.Catalog.TryGet("custom.bundle", out _), Is.True);
+    }
+
+    [Test]
     public async Task RealCli_CreateAddCustomCompositeValidateAndCompile()
     {
         var creation = await CliHelpTests.Invoke(["project", "create", _target, "--name", "CLI Custom", "--contracts", _contracts]);

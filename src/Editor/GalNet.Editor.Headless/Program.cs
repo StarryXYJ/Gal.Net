@@ -138,10 +138,18 @@ internal static class Program
 
             if (args[0].Equals("project.create", StringComparison.OrdinalIgnoreCase))
             {
-                var result = await EditorProjectCreator.CreateAsync(new(invocation.Positionals[0], invocation.Get("--name"),
-                    invocation.Get("--contracts"), invocation.Has("--dry-run")));
+                var projectRoot = Path.GetFullPath(invocation.Positionals[0]);
+                var contract = invocation.Get("--contracts") is { } selected ? Path.GetFullPath(selected) : null;
+                var application = invocation.Get("--app") is { } app ? Path.GetFullPath(app) : null;
+                var (directory, warning) = ProjectContractSource.Resolve(projectRoot, contract, application, Path.Combine(AppContext.BaseDirectory, "DefaultContracts"));
+                using var prepared = contract is null ? null : ProjectContractSource.Prepare(directory);
+                var reference = new ProjectContractReference(Contract: contract is null ? null : "Contracts/" + ProjectSchemaContext.AssemblyFileName,
+                    Application: application is null ? null : Path.GetRelativePath(projectRoot, application));
+                var result = await EditorProjectCreator.CreateAsync(new(projectRoot, invocation.Get("--name"), prepared?.DirectoryPath ?? directory,
+                    invocation.Has("--dry-run"), reference));
+                if (warning is not null) result = result with { Diagnostics = [.. result.Diagnostics, new("contract.fallback", "warning", warning)] };
                 WriteJson(result);
-                return 0;
+                return result.Success ? 0 : 4;
             }
             if (args.Length < 2) return Fail("A project path is required.");
 
