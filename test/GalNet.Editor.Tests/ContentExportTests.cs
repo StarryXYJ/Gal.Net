@@ -60,7 +60,7 @@ public sealed partial class ProjectWorkspaceLifecycleTests
         }, CancellationToken.None);
     }
 
-    private sealed class ApplicationExportRunner(string contracts) : IBuildComposeProcessRunner
+    private sealed class ApplicationExportRunner(string contracts, bool changeContract = false) : IBuildComposeProcessRunner
     {
         public Task<BuildProcessResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments,
             string stdoutLog, string stderrLog, CancellationToken cancellationToken)
@@ -71,6 +71,7 @@ public sealed partial class ProjectWorkspaceLifecycleTests
                 var output = arguments[arguments.ToList().IndexOf("-o") + 1];
                 Directory.CreateDirectory(output);
                 foreach (var file in Directory.GetFiles(contracts, "*.dll")) File.Copy(file, Path.Combine(output, Path.GetFileName(file)));
+                if (changeContract) File.AppendAllText(Path.Combine(output, "GalNet.Project.Contracts.dll"), "different build");
                 File.Copy(Environment.ProcessPath!, Path.Combine(output, "Player.exe"));
                 File.WriteAllText(Path.Combine(output, "coreclr.dll"), "test fixture");
             }
@@ -155,7 +156,7 @@ public sealed partial class ProjectWorkspaceLifecycleTests
             File.WriteAllText(Path.Combine(template, "Properties", "PublishProfiles", "Desktop.pubxml"), "<Project />");
             File.WriteAllText(Path.Combine(template, "app-projects.json"), "{\"schemaVersion\":1,\"projects\":{\"win-x64\":\"Player.csproj\"}}");
             var exporter = new GameExportService(projects, services.GetRequiredService<IResourceTypeCatalog>(),
-                services.GetRequiredService<IGalleryTypeCatalog>(), new ApplicationExportRunner(Path.Combine(project.RootPath, "Contracts")));
+                services.GetRequiredService<IGalleryTypeCatalog>(), new ApplicationExportRunner(Path.Combine(project.RootPath, "Contracts"), changeContract: true));
             var vm = new ExportPanelViewModel(projects, services.GetRequiredService<IFileDialogService>(), exporter,
                 services.GetRequiredService<IEditorLocalizationService>());
             vm.OutputDirectory = Path.Combine(_root, "export");
