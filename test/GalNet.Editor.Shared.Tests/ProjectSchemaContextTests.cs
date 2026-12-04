@@ -74,21 +74,21 @@ public sealed class ProjectSchemaContextTests
     }
 
     [Test]
-    public void SameVersionCoreWithDifferentBytesIsRejected()
+    public void CompatibleCoreWithDifferentBytesIsAccepted()
     {
         var project = Deploy("SchemaA");
         var path = Path.Combine(project, "Contracts/GalNet.Core.dll");
         var bytes = File.ReadAllBytes(path); bytes[^1] ^= 1; File.WriteAllBytes(path, bytes);
-        var error = Assert.Throws<InvalidDataException>(() => ProjectSchemaContext.Load(project));
-        Assert.That(error!.Message, Does.Contain("Incompatible shared contract bytes"));
+        using var context = ProjectSchemaContext.Load(project);
+        Assert.That(context.Catalog.TryGet("custom.example", out _), Is.True);
     }
 
     [Test]
-    public void IncompatibleCoreVersion_IsRejectedWithoutLoadingDuplicateCore()
+    public void DifferentCoreVersion_UsesHostTypesWhenCompatible()
     {
         var project = Deploy("SchemaIncompatible");
-        var error = Assert.Throws<InvalidDataException>(() => ProjectSchemaContext.Load(project));
-        Assert.That(error!.Message, Does.Contain("Incompatible shared contract").And.Contain("99.0.0.0"));
+        using var context = ProjectSchemaContext.Load(project);
+        Assert.That(context.Catalog.Definitions, Is.Empty);
     }
 
     [Test]

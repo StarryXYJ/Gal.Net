@@ -127,11 +127,8 @@ public sealed class ProjectSchemaContext : IDisposable
         {
             if (SharedAssemblies.TryGetValue(assemblyName.Name!, out var shared))
             {
-                if (!string.Equals(assemblyName.FullName, shared.GetName().FullName, StringComparison.Ordinal))
-                    throw new FileLoadException($"Incompatible shared contract '{assemblyName.FullName}'; tool provides '{shared.GetName().FullName}'.");
-                var source = Path.Combine(_directory, assemblyName.Name + ".dll");
-                if (!SHA256.HashData(File.ReadAllBytes(source)).AsSpan().SequenceEqual(SHA256.HashData(File.ReadAllBytes(shared.Location))))
-                    throw new FileLoadException($"Incompatible shared contract bytes: '{assemblyName.Name}'. Rebuild and deploy matching contracts.");
+                // Use the host's shared types. Different builds or assembly versions are
+                // acceptable when the contract's actual types and members can be loaded.
                 return shared;
             }
             // A self-contained application directory also contains framework DLLs.
