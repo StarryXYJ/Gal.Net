@@ -771,7 +771,16 @@ public sealed class DistributionComposeTests
         Assert.That(File.Exists(Output), Is.True);
         {
             using var archive = ZipFile.OpenRead(Output);
-            Assert.That(archive.GetEntry("pak/game.pak"), Is.Not.Null);
+            using var stream = archive.GetEntry("pak/game.pak")!.Open();
+            using var bytes = new MemoryStream();
+            await stream.CopyToAsync(bytes);
+            var packed = PackedGameDocuments.ReadGame(bytes.ToArray());
+            var appContract = archive.GetEntry("lib/GalNet.Project.Contracts.dll")!;
+            using var appStream = appContract.Open();
+            using var appBytes = new MemoryStream();
+            await appStream.CopyToAsync(appBytes);
+            Assert.That(packed.Manifest.ContractFiles.Single(file => file.Path == "GalNet.Project.Contracts.dll").Sha256,
+                Is.EqualTo(CryptoHelper.HashSHA256(appBytes.ToArray())));
             var distribution = ((BuildComposeReport)result.Data!).Distribution!;
             Assert.That(distribution.ProjectId, Is.EqualTo(Path.GetFileName(Source)));
         }
