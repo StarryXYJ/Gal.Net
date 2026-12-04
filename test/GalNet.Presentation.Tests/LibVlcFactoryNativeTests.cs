@@ -12,6 +12,46 @@ namespace GeneralTest.Presentation;
 [NonParallelizable]
 public sealed class LibVlcFactoryNativeTests
 {
+    [Explicit("Requires GALNET_VIDEO_LIBVLC; checks actual video-gallery decoding and thumbnails.")]
+    [TestCase("mp4-h264-aac.mp4")]
+    [TestCase("mp4-hevc-aac.mp4")]
+    [TestCase("webm-vp8-vorbis.webm")]
+    [TestCase("webm-vp9-vorbis.webm")]
+    [TestCase("webm-vp9-opus.webm")]
+    [TestCase("webm-av1-opus.webm")]
+    [TestCase("mkv-h264-aac.mkv")]
+    [TestCase("mkv-h264-opus.mkv")]
+    [TestCase("avi-mpeg4-mp3.avi")]
+    [TestCase("avi-mpeg4-pcm.avi")]
+    public Task GalleryDecodesSelectedVideoFormats(string name) =>
+        HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ThemeTestApplication).Assembly).Dispatch(async () =>
+        {
+            var native = Environment.GetEnvironmentVariable("GALNET_VIDEO_LIBVLC") ?? throw new InvalidOperationException("Set GALNET_VIDEO_LIBVLC.");
+            var repository = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+            while (repository is not null && !File.Exists(Path.Combine(repository.FullName, "GalNet.slnx"))) repository = repository.Parent;
+            var media = Path.Combine(repository!.FullName, "test/GalNet.Editor.Shared.Tests/Fixtures/VideoProfiles", name);
+            var factory = new LibVlcFactory(new() { NativeLibraryDirectory = native, PluginDirectory = Path.Combine(native, "plugins") });
+            using var gallery = new GalleryMediaService(new Session(media), factory);
+            var item = new GalleryItemData(new GalleryItem { Id = 1, TypeId = "video", ResourceId = "video" }, true);
+            using var thumbnail = await gallery.LoadVideoThumbnailAsync(item);
+            Assert.That(thumbnail?.PixelSize.Width, Is.GreaterThan(0), gallery.LastError);
+            gallery.PlayVideo(item);
+            var deadline = DateTime.UtcNow.AddSeconds(8);
+            while (DateTime.UtcNow < deadline && gallery.VideoPlayer?.IsPlaying != true) await Task.Delay(30);
+            Assert.That(gallery.VideoPlayer?.IsPlaying, Is.True, gallery.LastError);
+            while (DateTime.UtcNow < deadline)
+            {
+                using var frame = gallery.VideoLayer.FrameSource?.AcquireFrame();
+                if (frame?.Texture?.SkBitmap?.Width > 0) break;
+                await Task.Delay(30);
+            }
+            using (var frame = gallery.VideoLayer.FrameSource?.AcquireFrame())
+                Assert.That(frame?.Texture?.SkBitmap?.Width, Is.GreaterThan(0), name);
+            gallery.StopVideo();
+            Assert.That(gallery.VideoLayer.FrameSource, Is.Null);
+            return true;
+        }, TestContext.CurrentContext.CancellationToken);
+
     [Test, Explicit("Requires GALNET_VIDEO_ASSETS and GALNET_VIDEO_LIBVLC; exercises real Gallery playback and thumbnails.")]
     public Task Sessions_share_native_configuration_and_keep_independent_ownership() =>
         HeadlessUnitTestSession.GetOrStartForAssembly(typeof(ThemeTestApplication).Assembly).Dispatch(async () =>

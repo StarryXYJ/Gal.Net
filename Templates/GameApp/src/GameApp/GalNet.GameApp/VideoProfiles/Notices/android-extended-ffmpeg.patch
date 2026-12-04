@@ -1,0 +1,39 @@
+--- a/contrib/src/ffmpeg/rules.mak
++++ b/contrib/src/ffmpeg/rules.mak
+@@ -32,7 +32,11 @@
+ 	--disable-doc \
+ 	--disable-encoder=vorbis \
+ 	--disable-decoder=opus \
+-	--enable-libgsm \
++	--disable-everything \
++	--enable-decoder=h264,hevc,mpeg4,aac,vp8,vp9,opus,vorbis,mp3,pcm_s16le \
++	--enable-parser=h264,hevc,av1,mpeg4video,aac,vp8,vp9,opus,vorbis,mpegaudio \
++	--enable-demuxer=mov,matroska,avi,mpegts,ogg \
++	--enable-protocol=file \
+ 	--disable-debug \
+ 	--disable-avdevice \
+ 	--disable-devices \
+@@ -47,7 +51,7 @@
+ 
+ ifdef USE_FFMPEG
+ FFMPEGCONF += \
+-	--disable-swresample \
++	--enable-swresample \
+ 	--disable-iconv \
+ 	--disable-avisynth \
+ 	--disable-nvenc \
+@@ -59,12 +63,10 @@
+ endif
+ endif
+ 
+-DEPS_ffmpeg = zlib gsm
++DEPS_ffmpeg = zlib
+ 
+ ifndef USE_LIBAV
+-FFMPEGCONF += \
+-	--enable-libopenjpeg
+-DEPS_ffmpeg += openjpeg
++FFMPEGCONF += --disable-libopenjpeg
+ endif
+ 
+ # Optional dependencies

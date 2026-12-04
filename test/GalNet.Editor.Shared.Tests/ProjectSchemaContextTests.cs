@@ -1,3 +1,4 @@
+using GalNet.Editor.Abstraction.Commands;
 using System.Runtime.Loader;
 using GalNet.Contracts.Builtins;
 using GalNet.Core.Entry;
@@ -42,10 +43,127 @@ public sealed class ProjectSchemaContextTests
     }
 
     [Test]
-    public void MissingContract_IsExplicit_WithoutBuiltinFallback()
+    public void ContractResolution_ExplicitSourceWinsWithoutCheckingApplication()
     {
-        var error = Assert.Throws<FileNotFoundException>(() => ProjectSchemaContext.Load(_directory));
-        Assert.That(error!.Message, Does.Contain("Contracts").And.Contain("GalNet.Project.Contracts.dll"));
+        var project = Deploy("SchemaA");
+        var contracts = Path.Combine(project, "Contracts");
+        var (directory, warning) = ProjectContractSource.Resolve(project,
+            Path.Combine("Contracts", ProjectSchemaContext.AssemblyFileName), "missing.exe", "missing-default");
+        Assert.That(directory, Is.EqualTo(contracts));
+        Assert.That(warning, Is.Null);
+        using var context = ProjectSchemaContext.LoadContractsDirectory(directory);
+        Assert.That(context.Catalog.TryGet("custom.example", out _), Is.True);
+    }
+
+    [Test]
+    public void ContractResolution_MissingApplicationFallsBackWithWarning()
+    {
+        var project = Deploy("SchemaB");
+        var fallback = Path.Combine(project, "Contracts");
+        var (directory, warning) = ProjectContractSource.Resolve(project, null, "missing.exe", fallback);
+        Assert.That(directory, Is.EqualTo(fallback));
+        Assert.That(warning, Does.Contain("using default contract"));
+        using var context = ProjectSchemaContext.LoadContractsDirectory(directory);
+        Assert.That(context.Catalog.TryGet("custom.marker", out _), Is.True);
+        Assert.That(ProjectContractSource.Resolve(project, null, null, fallback).Warning, Is.Null);
+    }
+
+    [Test]
+    public void ProjectReference_UsesExternalContractWithoutProjectCopy()
+    {
+        var project = Directory.CreateDirectory(Path.Combine(_directory, "referenced")).FullName;
+        var source = Path.Combine(Deploy("SchemaA"), "Contracts");
+        File.WriteAllText(Path.Combine(project, ProjectContractSource.ReferenceFileName),
+            System.Text.Json.JsonSerializer.Serialize(new ProjectContractReference(Contract: source), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web)));
+        using var schema = ProjectSchemaContext.Load(project);
+        Assert.That(schema.Catalog.TryGet("custom.example", out _), Is.True);
+        Assert.That(Directory.Exists(Path.Combine(project, "Contracts")), Is.False);
+        Assert.That(schema.SourceWarning, Is.Null);
+    }
+
+    [Test]
+    public void ProjectReference_MissingAppUsesDefaultAndExposesWarning()
+    {
+        var project = Directory.CreateDirectory(Path.Combine(_directory, "fallback")).FullName;
+        var fallback = Path.Combine(Deploy("SchemaB"), "Contracts");
+        File.WriteAllText(Path.Combine(project, ProjectContractSource.ReferenceFileName), """{"schemaVersion":1,"application":"missing.exe"}""");
+        using var schema = ProjectSchemaContext.Load(project, fallback);
+        Assert.That(schema.Catalog.TryGet("custom.marker", out _), Is.True);
+        Assert.That(schema.SourceWarning, Does.Contain("using default contract"));
+    }
+
+    [Test]
+    public void ContractResolution_TemplateWithoutCurrentPlatformFallsBack()
+    {
+        var project = Deploy("SchemaB");
+        var fallback = Path.Combine(project, "Contracts");
+        var template = Directory.CreateDirectory(Path.Combine(_directory, "unsupported-template")).FullName;
+        File.WriteAllText(Path.Combine(template, "app-projects.json"), """{"schemaVersion":1,"projects":{}}""");
+        var result = ProjectContractSource.Resolve(project, null, template, fallback);
+        Assert.That(result.Directory, Is.EqualTo(fallback));
+        Assert.That(result.Warning, Does.Contain("using default contract"));
+    }
+
+    [Test]
+    public void ContractResolution_FindsPackagedApplicationBelowDistributionRoot()
+    {
+        var source = Path.Combine(Deploy("SchemaA"), "Contracts");
+        var app = Path.Combine(_directory, "published");
+        var lib = Path.Combine(app, "lib");
+        Directory.CreateDirectory(lib);
+        Directory.CreateDirectory(Path.Combine(app, "docs"));
+        foreach (var file in Directory.GetFiles(source, "*.dll")) File.Copy(file, Path.Combine(lib, Path.GetFileName(file)));
+        var entry = Path.Combine(lib, "Game.exe");
+        File.WriteAllBytes(entry, []);
+        File.WriteAllText(Path.Combine(app, "docs", "application-layout.json"),
+            """{"schemaVersion":1,"runtimeIdentifier":"win-x64","entryPoint":"lib/Game.exe","managedDirectory":"lib","contractsDirectory":"lib","contentDirectory":"pak"}""");
+        var result = ProjectContractSource.Resolve(_directory, null, entry, source);
+        Assert.That(result.Directory, Is.EqualTo(lib));
+        Assert.That(result.Warning, Is.Null);
+        Assert.That(ProjectContractSource.Resolve(_directory, null, app, source).Directory, Is.EqualTo(lib));
+    }
+
+    [Test]
+    public void ContractResolution_UsesBuiltApplicationProjectAndTemplateMapping()
+    {
+        var sourceProject = Path.Combine(FindRepositoryRoot(), "test", "Fixtures", "SchemaA", "SchemaA.csproj");
+        var fallback = Path.Combine(Deploy("SchemaB"), "Contracts");
+        var direct = ProjectContractSource.Resolve(_directory, null, sourceProject, fallback);
+        Assert.That(direct.Warning, Is.Null);
+        using (var schema = ProjectSchemaContext.LoadContractsDirectory(direct.Directory))
+            Assert.That(schema.Catalog.TryGet("custom.example", out _), Is.True);
+        var template = Path.Combine(_directory, "template");
+        Directory.CreateDirectory(template);
+        File.Copy(sourceProject, Path.Combine(template, "App.csproj"));
+        var output = Path.Combine(template, "bin", "Debug", "net10.0");
+        Directory.CreateDirectory(output);
+        foreach (var file in Directory.GetFiles(direct.Directory, "*.dll")) File.Copy(file, Path.Combine(output, Path.GetFileName(file)));
+        File.WriteAllText(Path.Combine(template, "app-projects.json"),
+            System.Text.Json.JsonSerializer.Serialize(new { schemaVersion = 1, projects = new Dictionary<string, string> { [System.Runtime.InteropServices.RuntimeInformation.RuntimeIdentifier] = "App.csproj" } }));
+        var mapped = ProjectContractSource.Resolve(_directory, null, template, fallback);
+        Assert.That(mapped.Warning, Is.Null);
+        using var mappedSchema = ProjectSchemaContext.LoadContractsDirectory(mapped.Directory);
+        Assert.That(mappedSchema.Catalog.TryGet("custom.example", out _), Is.True);
+    }
+
+    [Test]
+    public void ContractResolution_MissingExplicitContractDoesNotFallBack()
+    {
+        var project = Deploy("SchemaB");
+        Assert.Throws<FileNotFoundException>(() => ProjectContractSource.Resolve(project,
+            Path.Combine("missing", ProjectSchemaContext.AssemblyFileName), "missing.exe", Path.Combine(project, "Contracts")));
+    }
+
+    [Test]
+    public void UnspecifiedContract_UsesDefaultWithoutCreatingProjectCopy()
+    {
+        var fallback = Path.Combine(Deploy("SchemaB"), "Contracts");
+        using var context = ProjectSchemaContext.Load(_directory, fallback);
+        Assert.That(context.Catalog.TryGet("custom.marker", out _), Is.True);
+        Assert.That(Directory.Exists(Path.Combine(_directory, "Contracts")), Is.False);
+        Directory.CreateDirectory(Path.Combine(_directory, "Contracts"));
+        using var emptyDirectory = ProjectSchemaContext.Load(_directory, fallback);
+        Assert.That(emptyDirectory.Catalog.TryGet("custom.marker", out _), Is.True);
     }
 
     [Test]
@@ -74,21 +192,21 @@ public sealed class ProjectSchemaContextTests
     }
 
     [Test]
-    public void SameVersionCoreWithDifferentBytesIsRejected()
+    public void CompatibleCoreWithDifferentBytesIsAccepted()
     {
         var project = Deploy("SchemaA");
         var path = Path.Combine(project, "Contracts/GalNet.Core.dll");
         var bytes = File.ReadAllBytes(path); bytes[^1] ^= 1; File.WriteAllBytes(path, bytes);
-        var error = Assert.Throws<InvalidDataException>(() => ProjectSchemaContext.Load(project));
-        Assert.That(error!.Message, Does.Contain("Incompatible shared contract bytes"));
+        using var context = ProjectSchemaContext.Load(project);
+        Assert.That(context.Catalog.TryGet("custom.example", out _), Is.True);
     }
 
     [Test]
-    public void IncompatibleCoreVersion_IsRejectedWithoutLoadingDuplicateCore()
+    public void DifferentCoreVersion_UsesHostTypesWhenCompatible()
     {
         var project = Deploy("SchemaIncompatible");
-        var error = Assert.Throws<InvalidDataException>(() => ProjectSchemaContext.Load(project));
-        Assert.That(error!.Message, Does.Contain("Incompatible shared contract").And.Contain("99.0.0.0"));
+        using var context = ProjectSchemaContext.Load(project);
+        Assert.That(context.Catalog.Definitions, Is.Empty);
     }
 
     [Test]

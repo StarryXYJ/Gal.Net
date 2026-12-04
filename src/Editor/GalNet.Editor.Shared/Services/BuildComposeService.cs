@@ -1,6 +1,9 @@
 using System.Diagnostics;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using GalNet.Assets;
+using GalNet.Contracts.Builtins.Assets;
+using GalNet.Contracts.Builtins.Gallery;
 using GalNet.Editor.Abstraction.Commands;
 using GalNet.Storage.FileSystem;
 
@@ -8,7 +11,8 @@ namespace GalNet.Editor.Shared.Services;
 
 public sealed record BuildComposeRequest(string AppProject, string Content, string Output, string RuntimeIdentifier,
     string EntryPoint, string Version, string Configuration = "Release", string SampleFlavor = "Player",
-    string? PublishProfile = null, string? SdkVersion = null, string? MiniaudioNativePath = null, string? MediaDirectory = null);
+    string? PublishProfile = null, string? SdkVersion = null, string? MiniaudioNativePath = null, string? MediaDirectory = null,
+    string Compilation = "IL", string? MsBuildProperties = null);
 public sealed record BuildProcessResult(int ExitCode, string OutputTail, string ErrorTail);
 public sealed record BuildComposeStep(string Name, int? ExitCode, string StandardOutputLog, string StandardErrorLog);
 public sealed record BuildComposeReport(string? SdkVersion, string LogDirectory, IReadOnlyList<BuildComposeStep> Steps,
@@ -21,33 +25,57 @@ public interface IBuildComposeProcessRunner
 }
 
 /// <summary>Builds only explicitly selected application projects; content compilation stays a separate authoring operation.</summary>
-public sealed class BuildComposeService(IBuildComposeProcessRunner? runner = null)
+public sealed partial class BuildComposeService(IBuildComposeProcessRunner? runner = null)
 {
     private readonly IBuildComposeProcessRunner _runner = runner ?? new BuildComposeProcessRunner();
 
     public async Task<ToolResult> BuildAsync(BuildComposeRequest request, CancellationToken cancellationToken = default)
+        => await BuildCoreAsync(request, false, null, false, cancellationToken);
+
+    /// <summary>Builds an application and exports a saved authoring project before composing the result.</summary>
+    public async Task<ToolResult> BuildProjectAsync(BuildComposeRequest request, CancellationToken cancellationToken = default)
+        => await BuildCoreAsync(request, true, null, false, cancellationToken);
+
+    /// <summary>Builds the app before capturing content with its published contract.</summary>
+    public async Task<ToolResult> BuildWithContentAsync(BuildComposeRequest request,
+        Func<string, string, CancellationToken, Task<string?>> exportContent, bool explicitContract = false, CancellationToken cancellationToken = default)
+        => await BuildCoreAsync(request, false, exportContent, explicitContract, cancellationToken);
+
+    private async Task<ToolResult> BuildCoreAsync(BuildComposeRequest request, bool authoringProject,
+        Func<string, string, CancellationToken, Task<string?>>? exportContent, bool explicitContract, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var project = Path.GetFullPath(request.AppProject);
+        if (request.RuntimeIdentifier is "android-arm64" or "android-x64")
+        {
+            if (exportContent is not null) throw new NotSupportedException("Android app-contract export is not yet supported.");
+            return await BuildAndroidAsync(request, authoringProject, cancellationToken);
+        }
+        var applicationInput = Path.GetFullPath(request.AppProject);
         var content = Path.GetFullPath(request.Content);
         var target = Path.GetFullPath(request.Output);
-        if (!project.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || !File.Exists(project))
-            throw new ArgumentException("Select an existing application .csproj.");
         if (request.RuntimeIdentifier is not ("win-x64" or "linux-x64")) throw new ArgumentException("Only win-x64/linux-x64 builds are supported.");
+        var project = Directory.Exists(applicationInput)
+            ? ApplicationTemplateProjects.Resolve(applicationInput, request.RuntimeIdentifier)
+            : applicationInput;
+        if (!project.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || !File.Exists(project))
+            throw new ArgumentException("Select an existing application .csproj or a mapped template directory.");
         var linux = request.RuntimeIdentifier == "linux-x64";
         if (!target.EndsWith(linux ? ".tar.gz" : ".zip", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Output extension must match the target RID.");
         foreach (var value in new[] { request.Configuration, request.Version, request.SdkVersion, request.PublishProfile })
             if (value is not null && !Regex.IsMatch(value, @"\A[A-Za-z0-9][A-Za-z0-9_.-]*\z")) throw new ArgumentException("Invalid build configuration, version, SDK or profile.");
         if (request.SampleFlavor is not ("Player" or "Developer")) throw new ArgumentException("Select Player or Developer.");
+        if (request.Compilation is not ("IL" or "R2R" or "AOT")) throw new ArgumentException("Select IL, R2R or AOT compilation.");
+        var extraProperties = ParseProperties(request.MsBuildProperties);
         if (request.PublishProfile == "WindowsReadyToRun" && linux) throw new ArgumentException("WindowsReadyToRun is a win-x64 profile; use Desktop for Linux.");
         FileSystemPaths.ValidateRelativeFile(request.EntryPoint);
         if (request.EntryPoint.Contains('/') || request.EntryPoint.Any(char.IsControl)) throw new ArgumentException("Entry point must be a published apphost filename.");
-        if (!Directory.Exists(content) && !File.Exists(content)) throw new FileNotFoundException("Content input was not found.", content);
+        if (authoringProject ? !Directory.Exists(content) : !Directory.Exists(content) && !File.Exists(content))
+            throw new FileNotFoundException(authoringProject ? "Game project directory was not found." : "Content input was not found.", content);
         if (linux && request.MediaDirectory is null) throw new ArgumentException("Linux builds require a prepared private media directory.");
         if (!linux && request.MediaDirectory is not null) throw new ArgumentException("Media directory is Linux-only.");
         if (request.PublishProfile is { } profile && !File.Exists(Path.Combine(Path.GetDirectoryName(project)!, "Properties/PublishProfiles", profile + ".pubxml")))
             throw new ArgumentException("The selected publish profile does not exist in the application project.");
-        foreach (var input in new[] { project, content, request.MediaDirectory, request.MiniaudioNativePath })
+        foreach (var input in new[] { applicationInput, project, content, request.MediaDirectory, request.MiniaudioNativePath })
         {
             if (input is null) continue;
             var path = Path.GetFullPath(input);
@@ -89,14 +117,27 @@ public sealed class BuildComposeService(IBuildComposeProcessRunner? runner = nul
             if (request.SdkVersion is { } expected && sdk != expected) return Fail("build.sdkMismatch", $"Expected SDK {expected}, resolved {sdk}.");
             var publish = Path.Combine(stage, "publish");
             var args = new List<string> { "publish", project, "-c", request.Configuration, "-r", request.RuntimeIdentifier,
-                "--self-contained", "true", "-o", publish, "-p:UseAppHost=true", "-p:PublishSingleFile=false", "-p:PublishTrimmed=false",
-                "-p:PublishAot=false", "-p:PublishReadyToRun=false", "-p:RestoreLockedMode=true", "-p:NuGetAudit=false",
+                "--self-contained", "true", "-o", publish, "-p:UseAppHost=true", "-p:PublishSingleFile=false",
+                "-p:PublishAot=" + (request.Compilation == "AOT" ? "true" : "false"),
+                "-p:PublishReadyToRun=" + (request.Compilation == "R2R" ? "true" : "false"),
+                "-p:PublishTrimmed=" + (request.Compilation == "AOT" ? "true" : "false"),
+                "-p:RestoreLockedMode=true", "-p:NuGetAudit=false",
                 "-p:UseSharedCompilation=false", "-m:1", "-nr:false", "-p:Version=" + request.Version,
                 "-p:EnableGameDebugging=" + (request.SampleFlavor == "Developer" ? "true" : "false"),
-                "-p:EnableLaunchArguments=" + (request.SampleFlavor == "Developer" ? "true" : "false") };
+                "-p:EnableLaunchArguments=true" };
+            if (request.Compilation == "AOT")
+            {
+                args.Add("-p:GalNetEmitAotContracts=true");
+                args.Add("-p:IlcTreatWarningsAsErrors=true");
+                args.Add("-p:ILLinkTreatWarningsAsErrors=true");
+                args.Add("-p:RestorePackagesWithLockFile=false");
+                args.Add("-p:RestoreLockedMode=false");
+                args.Add("-p:NuGetLockFilePath=" + EscapeMsBuild(Path.Combine(stage, "unused.lock.json")));
+            }
             if (request.PublishProfile is { } selected) args.Add("-p:PublishProfile=" + selected);
             if (request.PublishProfile == "Desktop") args.Add("-p:GalNetDesktopPublishTarget=" + request.RuntimeIdentifier);
             if (request.MiniaudioNativePath is { } library) args.Add("-p:GalNetMiniaudioNativePath=" + EscapeMsBuild(Path.GetFullPath(library)));
+            args.AddRange(extraProperties);
             // Restore separately: publish's implicit restore can clear the RID for
             // portable analyzer references even though the selected profile lock is RID-specific.
             var restoreArgs = new List<string> { "restore", project,
@@ -112,11 +153,45 @@ public sealed class BuildComposeService(IBuildComposeProcessRunner? runner = nul
             args.Add("--no-restore");
             var built = await Run("publish", args);
             if (built.ExitCode != 0) return Fail("build.publishFailed", $"dotnet publish failed ({built.ExitCode}). See build logs.");
-            var runtime = Path.Combine(stage, linux ? "runtime.tar.gz" : "runtime.zip");
-            await GameDistributionComposer.PreparePublishedRuntimeAsync(publish, runtime,
-                new(request.RuntimeIdentifier, request.EntryPoint, request.Version, request.SampleFlavor, request.MediaDirectory), cancellationToken);
-            var distribution = await GameDistributionComposer.ComposeAsync(runtime, content, target, cancellationToken);
-            return new("distribution.build-compose", true, new BuildComposeReport(sdk, logs, steps.ToArray(), distribution), []);
+            if (authoringProject) explicitContract = ProjectContractSource.HasExplicitContract(content);
+            string? contractWarning = null;
+            var publishedContracts = request.Compilation == "AOT" ? Path.Combine(publish, "contracts") : publish;
+            if ((authoringProject || exportContent is not null) &&
+                !File.Exists(Path.Combine(publishedContracts, ProjectSchemaContext.AssemblyFileName)))
+            {
+                using var fallback = explicitContract ? ProjectSchemaContext.Load(content)
+                    : ProjectSchemaContext.LoadContractsDirectory(Path.Combine(AppContext.BaseDirectory, "DefaultContracts"));
+                Directory.CreateDirectory(publishedContracts);
+                File.Copy(fallback.AssemblyPath, Path.Combine(publishedContracts, ProjectSchemaContext.AssemblyFileName));
+                if (!explicitContract) contractWarning = "Application contract was not found; the default contract was used.";
+            }
+            var runtime = Path.Combine(stage, linux ? "runtime.tar.gz" : "runtime");
+            var runtimeOptions = new PublishedApplicationOptions(request.RuntimeIdentifier, request.EntryPoint, request.Version,
+                request.SampleFlavor, request.MediaDirectory, NativeAot: request.Compilation == "AOT", ReadyToRun: request.Compilation == "R2R");
+            if (linux) await GameDistributionComposer.PreparePublishedRuntimeAsync(publish, runtime, runtimeOptions, cancellationToken);
+            else await GameDistributionComposer.PreparePublishedRuntimeDirectoryAsync(publish, runtime, runtimeOptions, cancellationToken);
+            var preparedContent = content;
+            if (exportContent is not null)
+            {
+                preparedContent = Path.Combine(stage, "content");
+                var contractDirectory = request.Compilation == "AOT" ? Path.Combine(publish, "contracts") : publish;
+                var error = await exportContent(contractDirectory, preparedContent, cancellationToken);
+                if (error is not null) return Fail("build.contentExportFailed", error);
+            }
+            else if (authoringProject)
+            {
+                var contractDirectory = request.Compilation == "AOT" ? Path.Combine(publish, "contracts") : publish;
+                using var schema = explicitContract ? ProjectSchemaContext.Load(content) : ProjectSchemaContext.LoadContractsDirectory(contractDirectory);
+                var types = BuiltinResourceTypes.CreateCatalog();
+                var projectName = Path.GetFileName(Path.TrimEndingDirectorySeparator(content));
+                preparedContent = Path.Combine(stage, "content");
+                var exported = await GamePackageExporter.ExportDirectoryAsync(projectName, projectName, content, preparedContent,
+                    types, BuiltinGalleryTypes.CreateCatalog(types), schema.Catalog, schema.Configurations, cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
+                if (!exported.Success) return Fail("build.contentExportFailed", exported.Error ?? "Game content export failed.");
+            }
+            var distribution = await GameDistributionComposer.ComposeAsync(runtime, preparedContent, target, cancellationToken);
+            return new("distribution.build-compose", true, new BuildComposeReport(sdk, logs, steps.ToArray(), distribution), contractWarning is null ? [] : [new("contract.fallback", "warning", contractWarning)]);
         }
         catch (OperationCanceledException error)
         {
@@ -134,6 +209,34 @@ public sealed class BuildComposeService(IBuildComposeProcessRunner? runner = nul
 
     private static string EscapeMsBuild(string value) => string.Concat(value.Select(character => "%*?@$();,'".Contains(character)
         ? "%" + ((int)character).ToString("X2", System.Globalization.CultureInfo.InvariantCulture) : character.ToString()));
+
+    private static List<string> ParseProperties(string? json)
+    {
+        if (json is null) return [];
+        using var document = JsonDocument.Parse(json);
+        if (document.RootElement.ValueKind != JsonValueKind.Object) throw new ArgumentException("MSBuild properties must be a JSON object.");
+        var result = new List<string>();
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var property in document.RootElement.EnumerateObject())
+        {
+            if (!Regex.IsMatch(property.Name, @"\A[A-Za-z_][A-Za-z0-9_.-]*\z") || !names.Add(property.Name))
+                throw new ArgumentException("MSBuild property names must be unique valid identifiers.");
+            if (new[] { "PublishAot", "PublishReadyToRun", "PublishTrimmed", "Version", "Configuration", "RuntimeIdentifier",
+                    "PublishProfile", "EnableGameDebugging", "IlcTreatWarningsAsErrors", "ILLinkTreatWarningsAsErrors" }
+                .Contains(property.Name, StringComparer.OrdinalIgnoreCase))
+                throw new ArgumentException($"Set '{property.Name}' using its CLI option; AOT linker warnings remain errors.");
+            var value = property.Value.ValueKind switch
+            {
+                JsonValueKind.String => property.Value.GetString()!,
+                JsonValueKind.True => "true",
+                JsonValueKind.False => "false",
+                JsonValueKind.Number => property.Value.GetRawText(),
+                _ => throw new ArgumentException("MSBuild property values must be strings, numbers or booleans.")
+            };
+            result.Add("-p:" + property.Name + "=" + EscapeMsBuild(value));
+        }
+        return result;
+    }
 }
 
 public sealed class BuildComposeProcessRunner : IBuildComposeProcessRunner

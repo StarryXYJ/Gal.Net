@@ -69,7 +69,7 @@ public sealed class AudioRepeatTests
     }
 
     [Test]
-    public async Task RestoreContinuesRemainingIterationsAndLegacyItemsDefaultToOneDiscardedPlay()
+    public async Task RestoreContinuesRemainingIterations()
     {
         var builder = new StateCatalogBuilder();
         builder.Register<AudioTrackState>("builtin.audio.tracks", value => value.Id, AudioRuntime.ValidateTrack);
@@ -84,9 +84,18 @@ public sealed class AudioRepeatTests
         host.End(host.Starts.Last()); host.End(host.Starts.Last());
         Assert.That(restored.Table<AudioTrackState>().Get("bgm").Active, Is.Empty);
         Assert.That(host.Starts, Has.Count.EqualTo(4));
-        var legacy = JsonSerializer.Deserialize<AudioItemState>("""{"Id":"old","Request":{"TrackId":"bgm","AssetId":"old","Placement":0,"Gain":1,"FadeInSeconds":0}}""")!;
-        Assert.That(legacy.Request.LoopCount, Is.EqualTo(1)); Assert.That(legacy.Request.Completion, Is.EqualTo(AudioCompletion.Discard));
-        AudioRuntime.ValidateTrack(new() { Id = "bgm", Active = [legacy] });
+    }
+
+    [TestCase("CompletedIterations")]
+    [TestCase("LoopCount")]
+    [TestCase("Completion")]
+    public void PersistedAudioItemRequiresRepeatFields(string field)
+    {
+        var state = new AudioItemState { Request = new("bgm", "song", AudioPlacement.Enqueue) };
+        var item = JsonSerializer.SerializeToNode(state)!.AsObject();
+        var owner = field == "CompletedIterations" ? item : item["Request"]!.AsObject();
+        Assert.That(owner.Remove(field), Is.True);
+        Assert.Throws<JsonException>(() => item.Deserialize<AudioItemState>());
     }
 
     [Test]

@@ -1,3 +1,4 @@
+using GalNet.Editor.Abstraction.Commands;
 using System.Text.Json;
 using GalNet.Editor.Shared.Commands;
 using GalNet.Editor.Shared.Services;
@@ -28,18 +29,16 @@ public sealed class ProjectCreationTests
     public void TearDown() => Directory.Delete(_parent, true);
 
     [Test]
-    public async Task WithoutContract_CreatesOnlyAnEmptyScaffold_WithExplicitUnavailableSemantics()
+    public async Task WithoutContract_UsesDefaultWithoutCopyingDlls()
     {
-        var result = await EditorProjectCreator.CreateAsync(new(_target, "Scaffold"));
+        var result = await EditorProjectCreator.CreateAsync(new(_target, "Default"));
         Assert.That(result.Success, Is.True);
-        var graph = new ProjectValidationService(_target).Validate("graph");
-        Assert.That(graph.Success, Is.True, JsonSerializer.Serialize(graph.Diagnostics));
-        Assert.That(new ProjectValidationService(_target).Validate(structureOnly: true).Success, Is.True);
-        Assert.That(new ProjectValidationService(_target).Validate().Diagnostics.Any(item => item.Code == "contract.load"), Is.True);
-        Assert.That(File.Exists(Path.Combine(_target, "Contracts/README.md")), Is.True);
-        var group = Directory.GetFiles(Path.Combine(_target, "Graph/groups")).Single();
-        using var raw = JsonDocument.Parse(File.ReadAllBytes(group));
-        Assert.That(raw.RootElement.GetProperty("entries").GetArrayLength(), Is.Zero);
+        Assert.That(Directory.Exists(Path.Combine(_target, "Contracts")), Is.False);
+        Assert.That(File.Exists(Path.Combine(_target, ProjectContractSource.ReferenceFileName)), Is.True);
+        using var schema = ProjectSchemaContext.Load(_target);
+        Assert.That(schema.Catalog.TryGet("audio.play", out _), Is.True);
+        var validation = new ProjectValidationService(_target).Validate();
+        Assert.That(validation.Success, Is.True, JsonSerializer.Serialize(validation.Diagnostics));
     }
 
     [Test]
@@ -54,6 +53,18 @@ public sealed class ProjectCreationTests
         Assert.That(validation.Success, Is.True, JsonSerializer.Serialize(validation.Diagnostics));
         Assert.That(File.Exists(Path.Combine(_target, "Contracts/SchemaDependency.dll")), Is.True);
         Assert.That(Directory.GetDirectories(_parent, ".galnet-create-*"), Is.Empty);
+    }
+
+    [Test]
+    public async Task ExplicitContract_IsCopiedAndReferencedFromProject()
+    {
+        var reference = new ProjectContractReference(Contract: "Contracts/" + ProjectSchemaContext.AssemblyFileName);
+        var result = await EditorProjectCreator.CreateAsync(new(_target, "Referenced", _contracts, ContractReference: reference));
+        Assert.That(result.Success, Is.True);
+        Assert.That(File.Exists(Path.Combine(_target, "Contracts", ProjectSchemaContext.AssemblyFileName)), Is.True);
+        using var context = ProjectSchemaContext.Load(_target);
+        Assert.That(context.Catalog.TryGet("custom.bundle", out _), Is.True);
+        Assert.That(File.Exists(Path.Combine(_target, ProjectContractSource.ReferenceFileName)), Is.True);
     }
 
     [Test]
@@ -84,6 +95,33 @@ public sealed class ProjectCreationTests
         var original = File.ReadAllBytes(Path.Combine(_target, "Graph/graph.json"));
         Assert.ThrowsAsync<IOException>(() => EditorProjectCreator.CreateAsync(new(_target, "Overwrite")));
         Assert.That(File.ReadAllBytes(Path.Combine(_target, "Graph/graph.json")), Is.EqualTo(original));
+    }
+
+    [Test]
+    public async Task RealCli_UsesAppProjectAndFallsBackWhenAppMissing()
+    {
+        var project = Path.GetFullPath(Path.Combine(_contracts, "..", "..", "..", "SchemaA.csproj"));
+        var create = await CliHelpTests.Invoke(["project", "create", _target, "--app", project]);
+        Assert.That(create.ExitCode, Is.Zero, create.Output + create.Error);
+        Assert.That(Directory.Exists(Path.Combine(_target, "Contracts")), Is.False);
+        using (var schema = ProjectSchemaContext.Load(_target)) Assert.That(schema.Catalog.TryGet("custom.bundle", out _), Is.True);
+        var fallback = Path.Combine(_parent, "Fallback");
+        var missing = await CliHelpTests.Invoke(["project", "create", fallback, "--app", Path.Combine(_parent, "missing.exe")]);
+        Assert.That(missing.ExitCode, Is.Zero, missing.Output + missing.Error);
+        Assert.That(missing.Output, Does.Contain("contract.fallback"));
+        Assert.That(Directory.Exists(Path.Combine(fallback, "Contracts")), Is.False);
+    }
+
+    [Test]
+    public async Task RealCli_ExplicitDllTakesPriorityOverMissingApp()
+    {
+        var dll = Path.Combine(_contracts, ProjectSchemaContext.AssemblyFileName);
+        var create = await CliHelpTests.Invoke(["project", "create", _target, "--contracts", dll, "--app", Path.Combine(_parent, "missing.exe")]);
+        Assert.That(create.ExitCode, Is.Zero, create.Output + create.Error);
+        Assert.That(create.Output, Does.Not.Contain("contract.fallback"));
+        Assert.That(File.Exists(Path.Combine(_target, "Contracts", ProjectSchemaContext.AssemblyFileName)), Is.True);
+        using var schema = ProjectSchemaContext.Load(_target);
+        Assert.That(schema.Catalog.TryGet("custom.bundle", out _), Is.True);
     }
 
     [Test]

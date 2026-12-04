@@ -20,6 +20,7 @@ public sealed class AvaloniaWindowDisplayService : IPlayerDisplayService, IDispo
     });
     public PlayerDisplayMode Mode => _window?.WindowState == WindowState.FullScreen ? PlayerDisplayMode.BorderlessFullscreen : PlayerDisplayMode.Window;
     public PlayerWindowSize WindowSize { get; private set; } = new(1280, 720);
+    internal bool StoresWindowPlacement => _window is not null && DesktopWindowPlacement.GetNormalSize(_window) is not null;
     public event Action? Changed;
 
     public void Bind(Window? window)

@@ -1,7 +1,9 @@
+using GalNet.Editor.Abstraction.Commands;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using System.Security.Cryptography;
+using System.Text.Json;
 using GalNet.Contracts.Builtins;
 using GalNet.Core.Configuration;
 using GalNet.Core.Entry;
@@ -12,8 +14,9 @@ namespace GalNet.Editor.Shared.Services;
 /// <summary>Owns one project's schema catalog and collectible assembly context.</summary>
 public sealed class ProjectSchemaContext : IDisposable
 {
-    private static readonly ConditionalWeakTable<IEntryCatalog, List<GalpakFileEntry>> CatalogIdentities = new();
-    internal static IReadOnlyList<GalpakFileEntry>? GetContractIdentity(IEntryCatalog catalog) =>
+    private static readonly ConditionalWeakTable<IEntryCatalog, ContractIdentity> CatalogIdentities = new();
+    internal sealed record ContractIdentity(string Directory, IReadOnlyList<GalpakFileEntry> Files);
+    internal static ContractIdentity? GetContractIdentity(IEntryCatalog catalog) =>
         CatalogIdentities.TryGetValue(catalog, out var identity) ? identity : null;
     public const string ContractsDirectory = "Contracts";
     public const string AssemblyFileName = "GalNet.Project.Contracts.dll";
@@ -35,13 +38,29 @@ public sealed class ProjectSchemaContext : IDisposable
     public ProjectConfigurationSchema Configurations { get; private set; }
     public string AssemblyPath { get; }
     public string Fingerprint { get; }
+    public string? SourceWarning { get; private set; }
     public IEntryCatalog Catalog => _catalog ?? throw new ObjectDisposedException(nameof(ProjectSchemaContext));
 
     /// <summary>Loads the declared project contract; never substitutes built-in schemas.</summary>
-    public static ProjectSchemaContext Load(string projectDirectory)
+    public static ProjectSchemaContext Load(string projectDirectory, string? defaultContractsDirectory = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(projectDirectory);
-        return LoadContractsDirectory(Path.Combine(projectDirectory, ContractsDirectory));
+        var reader = new ProjectRawReader(projectDirectory);
+        var referencePath = reader.Resolve(ProjectContractSource.ReferenceFileName);
+        if (!File.Exists(referencePath))
+        {
+            var local = Path.Combine(projectDirectory, ContractsDirectory);
+            return LoadContractsDirectory(File.Exists(Path.Combine(local, AssemblyFileName)) ? local :
+                defaultContractsDirectory ?? Path.Combine(AppContext.BaseDirectory, "DefaultContracts"));
+        }
+        var reference = JsonSerializer.Deserialize<ProjectContractReference>(File.ReadAllBytes(referencePath),
+            new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? throw new InvalidDataException("Project contract reference is empty.");
+        if (reference.SchemaVersion != 1) throw new InvalidDataException("Unknown project contract reference version.");
+        var (directory, warning) = ProjectContractSource.Resolve(projectDirectory, reference.Contract, reference.Application,
+            defaultContractsDirectory ?? Path.Combine(AppContext.BaseDirectory, "DefaultContracts"));
+        var context = LoadContractsDirectory(directory);
+        context.SourceWarning = warning;
+        return context;
     }
 
     /// <summary>Validates a built contract directory before deployment or project creation.</summary>
@@ -89,7 +108,7 @@ public sealed class ProjectSchemaContext : IDisposable
             if (!identity.SequenceEqual(ProjectContractSource.ReadIdentity(contractsDirectory)))
                 throw new IOException("Project contracts changed while their schemas were being loaded.");
             var catalog = new TargetProfileEntryCatalog(modules);
-            CatalogIdentities.Add(catalog, identity);
+            CatalogIdentities.Add(catalog, new ContractIdentity(Path.GetFullPath(contractsDirectory), identity));
             return new ProjectSchemaContext(path, fingerprint, context, catalog, configurations);
         }
         catch (Exception exception)
@@ -127,11 +146,8 @@ public sealed class ProjectSchemaContext : IDisposable
         {
             if (SharedAssemblies.TryGetValue(assemblyName.Name!, out var shared))
             {
-                if (!string.Equals(assemblyName.FullName, shared.GetName().FullName, StringComparison.Ordinal))
-                    throw new FileLoadException($"Incompatible shared contract '{assemblyName.FullName}'; tool provides '{shared.GetName().FullName}'.");
-                var source = Path.Combine(_directory, assemblyName.Name + ".dll");
-                if (!SHA256.HashData(File.ReadAllBytes(source)).AsSpan().SequenceEqual(SHA256.HashData(File.ReadAllBytes(shared.Location))))
-                    throw new FileLoadException($"Incompatible shared contract bytes: '{assemblyName.Name}'. Rebuild and deploy matching contracts.");
+                // Use the host's shared types. Different builds or assembly versions are
+                // acceptable when the contract's actual types and members can be loaded.
                 return shared;
             }
             // A self-contained application directory also contains framework DLLs.

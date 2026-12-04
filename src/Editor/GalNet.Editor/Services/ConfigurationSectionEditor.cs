@@ -104,6 +104,7 @@ public sealed class ConfigurationSectionEditor : IDisposable
         ("galnet.packaging", "maxPakBytes") => "Settings.Project.Packaging.MaxPakBytes",
         ("galnet.packaging", "includeResources") => "Settings.Project.Packaging.IncludeResources",
         ("galnet.packaging", "declaredCompleteResources") => "Settings.Project.Packaging.DeclaredCompleteResources",
+        ("galnet.packaging", "videoProfile") => "Settings.Project.Packaging.VideoProfile",
         ("galnet.resourceOverrides", "packages") => "Settings.Project.ResourceOverrides.Packages",
         ("galnet.resourceOverrides", "additionalOriginals") => "Settings.Project.ResourceOverrides.AdditionalOriginals",
         _ => null
@@ -129,6 +130,9 @@ public sealed class ConfigurationSectionEditor : IDisposable
     }
     private IReadOnlyList<FieldEditorOption>? Options(FieldDescriptor descriptor)
     {
+        if (_section.Id == ContentPackagingOptions.Section.Id && descriptor.Id == "videoProfile")
+            return Choices(("none", "Settings.Project.VideoProfile.None"), ("basic", "Settings.Project.VideoProfile.Basic"),
+                ("extended", "Settings.Project.VideoProfile.Extended"), ("full", "Settings.Project.VideoProfile.Full"));
         if (_section.Id != DefaultProjectConfiguration.Section.Id) return null;
         return descriptor.Id switch
         {

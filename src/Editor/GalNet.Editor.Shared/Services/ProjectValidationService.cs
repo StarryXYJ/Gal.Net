@@ -70,7 +70,11 @@ public sealed class ProjectValidationService(string projectDirectory, string gra
         {
             if (!structureOnly && scope != "graph" && catalog is null)
             {
-                try { context = ProjectSchemaContext.Load(_reader.Root); catalog = context.Catalog; contractSha256 = context.Fingerprint; configurations = context.Configurations; }
+                try
+                {
+                    context = ProjectSchemaContext.Load(_reader.Root); catalog = context.Catalog; contractSha256 = context.Fingerprint; configurations = context.Configurations;
+                    if (context.SourceWarning is { } warning) diagnostics.Add(new("contract.fallback", "warning", warning, ProjectContractSource.ReferenceFileName));
+                }
                 catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
                 { Error(diagnostics, "contract.load", exception.Message, "Contracts/" + ProjectSchemaContext.AssemblyFileName, ""); }
             }

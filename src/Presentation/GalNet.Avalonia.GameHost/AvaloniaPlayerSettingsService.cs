@@ -84,7 +84,12 @@ public sealed partial class AvaloniaPlayerSettingsService : IAvaloniaPlayerSetti
         { EvaluateAvailability = () => new(_display.IsAvailable) };
         _windowSize = new ChoiceSetting<PlayerWindowSize>("windowSize", "Settings.WindowSize", new(1280, 720),
             _display.WindowSizes.Select(size => new SettingChoice<PlayerWindowSize>($"{size.Width}x{size.Height}", $"{size.Width} × {size.Height}", size)),
-            () => _display.WindowSize, async (value, token) => { await _display.ApplyWindowSizeAsync(value, token); Store("player.galnet.settings.windowSize", $"{value.Width}x{value.Height}"); }, localization.GetString("Settings.WindowSize"))
+            () => _display.WindowSize, async (value, token) =>
+            {
+                await _display.ApplyWindowSizeAsync(value, token);
+                if (_display is not AvaloniaWindowDisplayService { StoresWindowPlacement: true })
+                    Store("player.galnet.settings.windowSize", $"{value.Width}x{value.Height}");
+            }, localization.GetString("Settings.WindowSize"))
         { EvaluateAvailability = () => new(_display.IsAvailable, _display.Mode == PlayerDisplayMode.Window, _display.Mode == PlayerDisplayMode.Window ? null : "Settings.WindowSizeFullscreen") };
         _language = new ChoiceSetting<string>("locale", "Settings.Language", localization.CultureService.CurrentCulture.Name,
             Languages(), () => localization.CultureService.CurrentCulture.Name,
@@ -189,13 +194,15 @@ public sealed partial class AvaloniaPlayerSettingsService : IAvaloniaPlayerSetti
         var mode = _displayMode.DefaultValue;
         if (saved.TryGetValue("player.galnet.settings.displayMode", out var modeValue) && modeValue.Type == VariableType.String)
             mode = _displayMode.Choices.FirstOrDefault(choice => choice.Id == modeValue.AsString())?.Value ?? mode;
-        var size = _windowSize.DefaultValue;
-        if (saved.TryGetValue("player.galnet.settings.windowSize", out var sizeValue) && sizeValue.Type == VariableType.String)
-            size = _windowSize.Choices.FirstOrDefault(choice => choice.Id == sizeValue.AsString())?.Value ?? size;
         // Restore remembered window dimensions before entering fullscreen; no preference writes.
         await _display.ApplyModeAsync(PlayerDisplayMode.Window, cancellationToken);
-        if (_display is not AvaloniaWindowDisplayService desktop || !desktop.RestoreWindowPlacement(size))
+        if (_display is not AvaloniaWindowDisplayService desktop || !desktop.RestoreWindowPlacement(_windowSize.DefaultValue))
+        {
+            var size = _windowSize.DefaultValue;
+            if (saved.TryGetValue("player.galnet.settings.windowSize", out var sizeValue) && sizeValue.Type == VariableType.String)
+                size = _windowSize.Choices.FirstOrDefault(choice => choice.Id == sizeValue.AsString())?.Value ?? size;
             await _display.ApplyWindowSizeAsync(size, cancellationToken);
+        }
         await _display.ApplyModeAsync(mode, cancellationToken);
         OnDisplayChanged();
     }

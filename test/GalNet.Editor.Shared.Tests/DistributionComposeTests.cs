@@ -14,6 +14,83 @@ namespace GeneralTest.Editor.Shared;
 
 public sealed class DistributionComposeTests
 {
+    private sealed class AndroidBuildRunner : IBuildComposeProcessRunner
+    {
+        public List<IReadOnlyList<string>> Calls { get; } = [];
+        public bool PublishSucceeds { get; init; }
+        public Task<BuildProcessResult> RunAsync(string workingDirectory, IReadOnlyList<string> arguments,
+            string stdoutLog, string stderrLog, CancellationToken cancellationToken)
+        {
+            Calls.Add(arguments);
+            if (arguments[0] == "publish" && PublishSucceeds)
+            {
+                Directory.CreateDirectory(arguments[arguments.ToList().IndexOf("-o") + 1]);
+                return Task.FromResult(new BuildProcessResult(0, "", ""));
+            }
+            return Task.FromResult(arguments[0] == "--version" ? new BuildProcessResult(0, "10.0.401", "")
+                : arguments[0] == "restore" ? new BuildProcessResult(0, "", "") : new BuildProcessResult(1, "", "intentional failure"));
+        }
+    }
+
+    [TestCase("IL", "false", "true", "false")]
+    [TestCase("MonoAOT", "false", "true", "true")]
+    [TestCase("AOT", "true", "false", "false")]
+    public async Task AndroidExportPassesExplicitCompilationModeAndDoesNotFallBack(string compilation, string publishAot, string mono, string monoAot)
+    {
+        var project = Path.Combine(_root, "Android.csproj");
+        File.WriteAllText(project, "<Project />");
+        var runner = new AndroidBuildRunner();
+        var request = new BuildComposeRequest(project, Content, Path.Combine(_root, "game.apk"), "android-arm64", "android", "1.0.0", Compilation: compilation);
+        var result = await new BuildComposeService(runner).BuildAsync(request);
+        Assert.That(result.Success, Is.False);
+        var publish = runner.Calls.Single(call => call[0] == "publish");
+        Assert.That(publish, Does.Contain("-p:GalNetAndroidCompilation=" + compilation));
+        Assert.That(publish, Does.Contain("-p:PublishAot=" + publishAot));
+        Assert.That(publish, Does.Contain("-p:UseMonoRuntime=" + mono));
+        Assert.That(publish, Does.Contain("-p:RunAOTCompilation=" + monoAot));
+        if (compilation == "AOT")
+        {
+            var restore = runner.Calls.Single(call => call[0] == "restore");
+            Assert.That(restore, Has.Some.StartsWith("-p:NuGetLockFilePath="));
+            Assert.That(publish, Has.Some.StartsWith("-p:NuGetLockFilePath="));
+        }
+        Assert.That(runner.Calls.Count(call => call[0] == "publish"), Is.EqualTo(1));
+        Assert.That(File.Exists(request.Output), Is.False);
+    }
+
+    [Test]
+    public async Task AndroidExportRejectsInvalidRuntimeDependenciesBeforePublishing()
+    {
+        var project = Path.Combine(_root, "Android.csproj");
+        File.WriteAllText(project, "<Project />");
+        var contracts = Path.Combine(_root, "bin", "Release", "net10.0-android", "android-arm64");
+        Directory.CreateDirectory(contracts);
+        foreach (var name in new[] { "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll", "GalNet.Project.Contracts.dll" })
+            File.WriteAllText(Path.Combine(contracts, name), "wrong contract");
+        var request = new BuildComposeRequest(project, Content, Path.Combine(_root, "game.apk"), "android-arm64", "android", "1.0.0");
+        var result = await new BuildComposeService(new AndroidBuildRunner { PublishSucceeds = true }).BuildAsync(request);
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.Diagnostics[0].Message, Does.Contain("dependency"));
+        Assert.That(File.Exists(request.Output), Is.False);
+        Assert.That(Directory.GetDirectories(_root, ".build-android-*"), Is.Empty);
+    }
+
+    [Test]
+    public async Task AndroidExportAcceptsDifferentCompatibleDependencyBytes()
+    {
+        var project = Path.Combine(_root, "Android.csproj");
+        File.WriteAllText(project, "<Project />");
+        var contracts = Path.Combine(_root, "bin", "Release", "net10.0-android", "android-arm64");
+        Directory.CreateDirectory(contracts);
+        foreach (var name in new[] { "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll" })
+            File.Copy(Path.Combine(Runtime, "lib", name), Path.Combine(contracts, name));
+        File.AppendAllText(Path.Combine(contracts, "GalNet.Core.dll"), "different build");
+        var request = new BuildComposeRequest(project, Content, Path.Combine(_root, "game.apk"), "android-arm64", "android", "1.0.0");
+        var result = await new BuildComposeService(new AndroidBuildRunner { PublishSucceeds = true }).BuildAsync(request);
+        Assert.That(result.Success, Is.False);
+        Assert.That(result.Diagnostics[0].Message, Does.Contain("signed APK"));
+    }
+
     private string _root = null!;
     private string Source => Path.Combine(_root, "source");
     private string Runtime => Path.Combine(_root, "runtime");
@@ -95,8 +172,16 @@ public sealed class DistributionComposeTests
         Assert.That(Directory.Exists(Path.Combine(extracted, "pak/ResourcePatches")), Is.True);
     }
 
+    [Test]
+    public async Task CompositionAcceptsDifferentContractBuilds()
+    {
+        File.AppendAllText(Path.Combine(Runtime, "lib", "GalNet.Project.Contracts.dll"), "different build");
+        await WriteRuntimeManifest();
+        var result = await GameDistributionComposer.ComposeAsync(Runtime, Content, Output);
+        Assert.That(result.PackagePath, Is.EqualTo(Output));
+    }
+
     [TestCase("hash")]
-    [TestCase("contract")]
     [TestCase("undeclared-runtime")]
     [TestCase("undeclared-content")]
     [TestCase("overlap")]
@@ -120,6 +205,392 @@ public sealed class DistributionComposeTests
         Assert.That(File.Exists(Output), Is.False);
         Assert.That(File.ReadAllBytes(Path.Combine(Content, "game.pak")), Is.EqualTo(original));
         Assert.That(Directory.GetDirectories(Path.GetDirectoryName(Output)!, ".compose-*"), Is.Empty);
+    }
+
+    [TestCase("basic")]
+    [TestCase("extended")]
+    public void RejectsUnavailableVideoProfilesWithoutPublishing(string profile)
+    {
+        var path = Path.Combine(Content, PackedGameDocuments.GameFileName);
+        SetVideoProfile(profile);
+        var original = File.ReadAllBytes(path);
+
+        var error = Assert.ThrowsAsync<InvalidDataException>(() => GameDistributionComposer.ComposeAsync(Runtime, Content, Output));
+        Assert.That(error!.Message, Does.Contain($"'{profile}' video profile"));
+        Assert.That(File.Exists(Output), Is.False);
+        Assert.That(File.ReadAllBytes(path), Is.EqualTo(original));
+    }
+
+    [TestCase("basic", "mp4-h264-aac.mp4", true)]
+    [TestCase("basic", "mp4-h264-silent.mp4", true)]
+    [TestCase("basic", "mp4-hevc-aac.mp4", false)]
+    [TestCase("basic", "mp4-h264-10bit.mp4", false)]
+    [TestCase("basic", "mp4-h264-aac-51.mp4", false)]
+    [TestCase("basic", "mp4-h264-interlaced.mp4", false)]
+    [TestCase("basic", "corrupt.mp4", false)]
+    [TestCase("extended", "mp4-hevc-aac.mp4", true)]
+    [TestCase("extended", "webm-vp9-opus.webm", true)]
+    [TestCase("extended", "webm-vp9-vorbis.webm", true)]
+    [TestCase("extended", "webm-vp8-vorbis.webm", true)]
+    [TestCase("extended", "mkv-h264-aac.mkv", true)]
+    [TestCase("extended", "mkv-h264-opus.mkv", true)]
+    [TestCase("extended", "webm-av1-opus.webm", true)]
+    [TestCase("extended", "webm-av1-10bit.webm", false)]
+    [TestCase("extended", "avi-mpeg4-mp3.avi", true)]
+    [TestCase("extended", "avi-mpeg4-pcm.avi", true)]
+    public async Task SelectedVideoProfileChecksTracksAndInstallsOnlyItsPayload(string profile, string name, bool supported)
+    {
+        if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux())) Assert.Ignore("The media probe requires Windows or Linux x64.");
+        var repo = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (!File.Exists(Path.Combine(repo.FullName, "GalNet.slnx"))) repo = repo.Parent!;
+        var linux = OperatingSystem.IsLinux();
+        var rid = linux ? "linux-x64" : "win-x64";
+        var fixtures = Path.Combine(repo.FullName, "test/GalNet.Editor.Shared.Tests/Fixtures/VideoProfiles");
+        var profiles = Path.Combine(repo.FullName, "src/Samples/GalNet.Sample.CrossPlatform/VideoProfiles", rid);
+        Directory.CreateDirectory(Path.Combine(Runtime, "lib/video-profiles", rid));
+        foreach (var item in new[] { "basic", "extended" })
+            File.Copy(Path.Combine(profiles, item + ".zip"), Path.Combine(Runtime, "lib/video-profiles", rid, item + ".zip"));
+        var sentinel = linux ? "lib/native/vlc/full-sentinel" : "lib/libvlc/win-x64/full-sentinel";
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(Runtime, sentinel))!);
+        File.WriteAllText(Path.Combine(Runtime, sentinel), "full");
+        await WriteRuntimeManifest();
+        Directory.CreateDirectory(Path.Combine(Source, "Assets"));
+        if (name == "corrupt.mp4") File.WriteAllBytes(Path.Combine(Source, "Assets", name), [0, 0, 0, 16, (byte)'f', (byte)'t', (byte)'y', (byte)'p', (byte)'i', (byte)'s', (byte)'o', (byte)'m']);
+        else File.Copy(Path.Combine(fixtures, name), Path.Combine(Source, "Assets", name));
+        File.WriteAllText(Path.Combine(Source, "Assets", name + ".meta"), """{"id":"test-video","type":"video"}""");
+        File.WriteAllText(Path.Combine(Source, "settings.json"), JsonSerializer.Serialize(new
+        {
+            version = 1,
+            sections = new Dictionary<string, object> { ["galnet.packaging"] = new { version = 1, data = new { videoProfile = profile, includeResources = new[] { "test-video" } } } }
+        }));
+        using var schema = ProjectSchemaContext.Load(Source);
+        var types = BuiltinResourceTypes.CreateCatalog();
+        var content = Path.Combine(_root, "video-content");
+        var exported = await GamePackageExporter.ExportDirectoryAsync("compose-project", "Compose", Source, content,
+            types, BuiltinGalleryTypes.CreateCatalog(types), schema.Catalog, schema.Configurations);
+        Assert.That(exported.Success, Is.True, exported.Error);
+        var runtime = linux ? await LinuxRuntime() : Runtime;
+        var output = linux ? Path.Combine(_root, "profile.tar.gz") : Output;
+        if (!supported)
+        {
+            var inspection = Assert.ThrowsAsync<InvalidDataException>(() => GameDistributionComposer.VerifyContentVideoProfileAsync(content, Path.Combine(_root, "inspect-work")));
+            Assert.That(inspection!.Message, Does.Contain(name).And.Contain(profile));
+            var error = Assert.ThrowsAsync<InvalidDataException>(() => GameDistributionComposer.ComposeAsync(runtime, content, output));
+            Assert.That(error!.Message, Does.Contain(name).And.Contain(profile));
+            Assert.That(File.Exists(output), Is.False);
+            return;
+        }
+        Assert.That(await GameDistributionComposer.VerifyContentVideoProfileAsync(content, Path.Combine(_root, "inspect-work")), Is.EqualTo(profile));
+        await GameDistributionComposer.ComposeAsync(runtime, content, output);
+        if (linux)
+        {
+            using var gzip = new GZipStream(File.OpenRead(output), CompressionMode.Decompress);
+            using var reader = new TarReader(gzip);
+            var paths = new List<string>();
+            while (reader.GetNextEntry() is { } entry) paths.Add(entry.Name.TrimEnd('/'));
+            Assert.That(paths, Does.Contain("profile/lib/native/libvlc.so.5"));
+            Assert.That(paths, Does.Not.Contain("profile/" + sentinel));
+            Assert.That(paths.Any(path => path.Contains("video-profiles/", StringComparison.Ordinal)), Is.False);
+        }
+        else
+        {
+            using var archive = ZipFile.OpenRead(output);
+            Assert.That(archive.GetEntry("lib/libvlc/win-x64/libvlc.dll"), Is.Not.Null);
+            Assert.That(archive.GetEntry(sentinel), Is.Null);
+            Assert.That(archive.Entries.Any(entry => entry.FullName.StartsWith("lib/video-profiles/", StringComparison.OrdinalIgnoreCase)), Is.False);
+        }
+        Assert.That(File.Exists(Path.Combine(Runtime, sentinel)), Is.True);
+    }
+
+    [Test]
+    public async Task RejectsChangedProfileEvenWhenRuntimeManifestMatches()
+    {
+        var repo = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (!File.Exists(Path.Combine(repo.FullName, "GalNet.slnx"))) repo = repo.Parent!;
+        var path = Path.Combine(Runtime, "lib/video-profiles/win-x64/basic.zip");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.Copy(Path.Combine(repo.FullName, "src/Samples/GalNet.Sample.CrossPlatform/VideoProfiles/win-x64/basic.zip"), path);
+        File.AppendAllText(path, "modified");
+        await WriteRuntimeManifest();
+        SetVideoProfile("basic");
+        var error = Assert.ThrowsAsync<InvalidDataException>(() => GameDistributionComposer.ComposeAsync(Runtime, Content, Output));
+        Assert.That(error!.Message, Does.Contain("failed verification"));
+        Assert.That(File.Exists(Output), Is.False);
+    }
+
+    [Test]
+    public async Task FullProfileOmitsTheUnusedAlternatePayloads()
+    {
+        var path = Path.Combine(Runtime, "lib/video-profiles/win-x64/basic.zip");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "unused");
+        await WriteRuntimeManifest();
+        await GameDistributionComposer.ComposeAsync(Runtime, Content, Output);
+        using var archive = ZipFile.OpenRead(Output);
+        Assert.That(archive.GetEntry("lib/video-profiles/win-x64/basic.zip"), Is.Null);
+    }
+
+    [Test]
+    public async Task NoVideoProfileRemovesNativeVlcOnlyFromTheOutput()
+    {
+        var native = Path.Combine(Runtime, "lib/libvlc/win-x64/plugins");
+        Directory.CreateDirectory(native);
+        File.WriteAllText(Path.Combine(native, "plugin.dll"), "test payload");
+        await WriteRuntimeManifest();
+        SetVideoProfile("none");
+        await GameDistributionComposer.ComposeAsync(Runtime, Content, Output);
+        using var archive = ZipFile.OpenRead(Output);
+        Assert.That(archive.Entries.Any(entry => entry.FullName.StartsWith("lib/libvlc/", StringComparison.OrdinalIgnoreCase)), Is.False);
+        Assert.That(File.Exists(Path.Combine(native, "plugin.dll")), Is.True);
+    }
+
+    [Test]
+    public void NoVideoProfileRejectsUnverifiedResourcePatches()
+    {
+        SetVideoProfile("none");
+        var patches = Path.Combine(Content, "ResourcePatches");
+        Directory.CreateDirectory(patches);
+        File.WriteAllText(Path.Combine(patches, "patch.pak"), "unknown");
+        var error = Assert.ThrowsAsync<InvalidDataException>(() => GameDistributionComposer.ComposeAsync(Runtime, Content, Output));
+        Assert.That(error!.Message, Does.Contain("resource patches"));
+        Assert.That(File.Exists(Output), Is.False);
+    }
+
+    [TestCase("none")]
+    [TestCase("basic")]
+    [TestCase("extended")]
+    [TestCase("full")]
+    public async Task ContentVideoInspectionReadsTheSelectedProfileAndCleansItsWorkspace(string profile)
+    {
+        SetVideoProfile(profile);
+        var work = Path.Combine(_root, "inspect-work");
+        var before = File.ReadAllBytes(Path.Combine(Content, PackedGameDocuments.GameFileName));
+        Assert.That(await GameDistributionComposer.VerifyContentVideoProfileAsync(Content, work), Is.EqualTo(profile));
+        Assert.That(Directory.GetFileSystemEntries(work), Is.Empty);
+        Assert.That(File.ReadAllBytes(Path.Combine(Content, PackedGameDocuments.GameFileName)), Is.EqualTo(before));
+    }
+
+    [Test]
+    public async Task ContentVideoInspectionReadsTheActualGalpak()
+    {
+        var work = Path.Combine(_root, "inspect-work");
+        var package = Path.Combine(_root, "archives/Compose.galpak");
+        Assert.That(await GameDistributionComposer.VerifyContentVideoProfileAsync(package, work), Is.EqualTo("full"));
+        Assert.That(Directory.GetFileSystemEntries(work), Is.Empty);
+    }
+
+    [Test]
+    public void ContentVideoInspectionRejectsUnverifiedPatchesAndCleansItsWorkspace()
+    {
+        SetVideoProfile("none");
+        var patches = Path.Combine(Content, "ResourcePatches");
+        Directory.CreateDirectory(patches);
+        File.WriteAllText(Path.Combine(patches, "patch.pak"), "unknown");
+        var work = Path.Combine(_root, "inspect-work");
+        var error = Assert.ThrowsAsync<InvalidDataException>(() => GameDistributionComposer.VerifyContentVideoProfileAsync(Content, work));
+        Assert.That(error!.Message, Does.Contain("resource patches"));
+        Assert.That(Directory.GetFileSystemEntries(work), Is.Empty);
+    }
+
+    [Test]
+    public async Task LinuxNoVideoRemovesVlcButPreservesOtherNativeLibraries()
+    {
+        var native = Path.Combine(Runtime, "lib/native");
+        Directory.CreateDirectory(Path.Combine(native, "vlc/plugins/codec"));
+        File.WriteAllText(Path.Combine(native, "libvlc.so.5"), "vlc");
+        File.WriteAllText(Path.Combine(native, "libvlccore.so.9"), "core");
+        File.WriteAllText(Path.Combine(native, "libcustom.so"), "keep");
+        File.WriteAllText(Path.Combine(native, "vlc/plugins/codec/plugin.so"), "plugin");
+        var runtime = await LinuxRuntime();
+        SetVideoProfile("none");
+        var target = Path.Combine(_root, "none.tar.gz");
+        await GameDistributionComposer.ComposeAsync(runtime, Content, target);
+        using var gzip = new GZipStream(File.OpenRead(target), CompressionMode.Decompress);
+        using var reader = new TarReader(gzip);
+        var paths = new List<string>();
+        while (reader.GetNextEntry() is { } entry) paths.Add(entry.Name.TrimEnd('/'));
+        Assert.That(paths, Does.Contain("none/lib/native/libcustom.so"));
+        Assert.That(paths, Does.Not.Contain("none/lib/native/libvlc.so.5"));
+        Assert.That(paths, Does.Not.Contain("none/lib/native/libvlccore.so.9"));
+        Assert.That(paths.Any(path => path.StartsWith("none/lib/native/vlc/", StringComparison.Ordinal)), Is.False);
+        Assert.That(File.Exists(Path.Combine(native, "libvlc.so.5")), Is.True);
+    }
+
+    [TestCase("basic")]
+    [TestCase("extended")]
+    public async Task LinuxStillRejectsUnavailableVideoPayloads(string profile)
+    {
+        var runtime = await LinuxRuntime();
+        SetVideoProfile(profile);
+        var target = Path.Combine(_root, "video.tar.gz");
+        var error = Assert.ThrowsAsync<InvalidDataException>(() => GameDistributionComposer.ComposeAsync(runtime, Content, target));
+        Assert.That(error!.Message, Does.Contain("does not include"));
+        Assert.That(File.Exists(target), Is.False);
+    }
+
+    [TestCase("none")]
+    [TestCase("basic")]
+    [TestCase("extended")]
+    [TestCase("full")]
+    public async Task LinuxOwnedBundleIsReplacedWithoutRemovingHostLibraries(string profile)
+    {
+        var repo = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (!File.Exists(Path.Combine(repo.FullName, "GalNet.slnx"))) repo = repo.Parent!;
+        var profiles = Path.Combine(Runtime, "lib/video-profiles/linux-x64");
+        Directory.CreateDirectory(profiles);
+        foreach (var name in new[] { "basic", "extended" })
+            File.Copy(Path.Combine(repo.FullName, "src/Samples/GalNet.Sample.CrossPlatform/VideoProfiles/linux-x64", name + ".zip"), Path.Combine(profiles, name + ".zip"));
+        var native = Path.Combine(Runtime, "lib/native");
+        Directory.CreateDirectory(Path.Combine(native, "vlc-bundle/vlc/plugins"));
+        File.WriteAllText(Path.Combine(native, "host.so"), "host");
+        File.WriteAllText(Path.Combine(native, "vlc-bundle/full-dependency.so"), "full only");
+        File.WriteAllText(Path.Combine(native, "vlc-bundle/vlc/plugins/full.so"), "full plugin");
+        File.WriteAllText(Path.Combine(Runtime, "docs/vlc-bundle.json"), "{\"schemaVersion\":1}");
+        var runtime = await LinuxRuntime();
+        SetVideoProfile(profile);
+        var target = Path.Combine(_root, "owned.tar.gz");
+        await GameDistributionComposer.ComposeAsync(runtime, Content, target);
+        using var gzip = new GZipStream(File.OpenRead(target), CompressionMode.Decompress);
+        using var reader = new TarReader(gzip);
+        var paths = new List<string>();
+        while (reader.GetNextEntry() is { } entry) paths.Add(entry.Name.TrimEnd('/'));
+        Assert.That(paths, Does.Contain("owned/lib/native/host.so"));
+        Assert.That(paths.Contains("owned/lib/native/vlc-bundle/full-dependency.so"), Is.EqualTo(profile == "full"));
+        Assert.That(paths.Contains("owned/lib/native/vlc-bundle/vlc/plugins/full.so"), Is.EqualTo(profile == "full"));
+        Assert.That(paths.Contains("owned/lib/native/vlc-bundle/libvlc.so.5"), Is.EqualTo(profile is "basic" or "extended"));
+        Assert.That(File.Exists(Path.Combine(native, "vlc-bundle/full-dependency.so")), Is.True);
+    }
+
+    [Test]
+    public async Task LinuxLegacyRuntimeDoesNotTreatUnmarkedDirectoryAsVlcOwned()
+    {
+        var bundle = Path.Combine(Runtime, "lib/native/vlc-bundle");
+        Directory.CreateDirectory(bundle);
+        File.WriteAllText(Path.Combine(bundle, "host.so"), "host");
+        var runtime = await LinuxRuntime();
+        SetVideoProfile("none");
+        var target = Path.Combine(_root, "legacy.tar.gz");
+        await GameDistributionComposer.ComposeAsync(runtime, Content, target);
+        using var gzip = new GZipStream(File.OpenRead(target), CompressionMode.Decompress);
+        using var reader = new TarReader(gzip);
+        var paths = new List<string>();
+        while (reader.GetNextEntry() is { } entry) paths.Add(entry.Name.TrimEnd('/'));
+        Assert.That(paths, Does.Contain("legacy/lib/native/vlc-bundle/host.so"));
+    }
+
+    [Test]
+    public async Task LinuxRejectsUnknownVlcBundleSchema()
+    {
+        Directory.CreateDirectory(Path.Combine(Runtime, "lib/native/vlc-bundle"));
+        File.WriteAllText(Path.Combine(Runtime, "docs/vlc-bundle.json"), "{\"schemaVersion\":2}");
+        var runtime = await LinuxRuntime();
+        SetVideoProfile("none");
+        var target = Path.Combine(_root, "invalid.tar.gz");
+        var error = Assert.ThrowsAsync<InvalidDataException>(() => GameDistributionComposer.ComposeAsync(runtime, Content, target));
+        Assert.That(error!.Message, Does.Contain("Unknown Linux VLC bundle schema"));
+        Assert.That(File.Exists(target), Is.False);
+    }
+
+    [TestCase("basic")]
+    [TestCase("extended")]
+    public async Task LinuxInstallsOnlySelectedVideoPayload(string profile)
+    {
+        var repo = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (!File.Exists(Path.Combine(repo.FullName, "GalNet.slnx"))) repo = repo.Parent!;
+        var profiles = Path.Combine(Runtime, "lib/video-profiles/linux-x64");
+        Directory.CreateDirectory(profiles);
+        foreach (var name in new[] { "basic", "extended" })
+            File.Copy(Path.Combine(repo.FullName, "src/Samples/GalNet.Sample.CrossPlatform/VideoProfiles/linux-x64", name + ".zip"), Path.Combine(profiles, name + ".zip"));
+        var native = Path.Combine(Runtime, "lib/native");
+        Directory.CreateDirectory(Path.Combine(native, "vlc/plugins/codec"));
+        File.WriteAllText(Path.Combine(native, "libvlc.so.5"), "old");
+        File.WriteAllText(Path.Combine(native, "libvlccore.so.9"), "old");
+        File.WriteAllText(Path.Combine(native, "libcustom.so"), "keep");
+        File.WriteAllText(Path.Combine(native, "vlc/plugins/codec/old.so"), "old");
+        var runtime = await LinuxRuntime();
+        SetVideoProfile(profile);
+        var target = Path.Combine(_root, "profile.tar.gz");
+        await GameDistributionComposer.ComposeAsync(runtime, Content, target);
+        using var gzip = new GZipStream(File.OpenRead(target), CompressionMode.Decompress);
+        using var reader = new TarReader(gzip);
+        var paths = new List<string>();
+        while (reader.GetNextEntry() is { } entry) paths.Add(entry.Name.TrimEnd('/'));
+        Assert.That(paths, Does.Contain("profile/lib/native/libvlc.so.5"));
+        Assert.That(paths, Does.Contain("profile/lib/native/libcustom.so"));
+        Assert.That(paths, Does.Contain("profile/lib/native/vlc/plugins/libavcodec_plugin.so"));
+        Assert.That(paths, Does.Not.Contain("profile/lib/native/vlc/plugins/codec/old.so"));
+        Assert.That(paths.Any(path => path.Contains("video-profiles/", StringComparison.Ordinal)), Is.False);
+        Assert.That(paths.Contains("profile/lib/native/vlc/plugins/libdav1d_plugin.so"), Is.EqualTo(profile == "extended"));
+    }
+
+    [Test]
+    public async Task LinuxRejectsChangedVideoPayload()
+    {
+        var repo = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (!File.Exists(Path.Combine(repo.FullName, "GalNet.slnx"))) repo = repo.Parent!;
+        var path = Path.Combine(Runtime, "lib/video-profiles/linux-x64/basic.zip");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.Copy(Path.Combine(repo.FullName, "src/Samples/GalNet.Sample.CrossPlatform/VideoProfiles/linux-x64/basic.zip"), path);
+        File.AppendAllText(path, "modified");
+        var runtime = await LinuxRuntime();
+        SetVideoProfile("basic");
+        var target = Path.Combine(_root, "profile.tar.gz");
+        var error = Assert.ThrowsAsync<InvalidDataException>(() => GameDistributionComposer.ComposeAsync(runtime, Content, target));
+        Assert.That(error!.Message, Does.Contain("failed verification"));
+        Assert.That(File.Exists(target), Is.False);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task NoVideoProfileRejectsIncludedVideoResource(bool omitTypeFromLayout)
+    {
+        const string videoId = "video-test";
+        Directory.CreateDirectory(Path.Combine(Source, "Assets"));
+        File.WriteAllText(Path.Combine(Source, "Assets/test.mp4"), "video bytes");
+        File.WriteAllText(Path.Combine(Source, "Assets/test.mp4.meta"), JsonSerializer.Serialize(new { id = videoId, type = "video" }));
+        File.WriteAllText(Path.Combine(Source, "settings.json"), JsonSerializer.Serialize(new
+        {
+            version = 1,
+            sections = new Dictionary<string, object> { ["galnet.packaging"] = new { version = 1, data = new { videoProfile = "none", includeResources = new[] { videoId } } } }
+        }));
+        using var schema = ProjectSchemaContext.Load(Source);
+        var types = BuiltinResourceTypes.CreateCatalog();
+        var content = Path.Combine(_root, "video-content");
+        var exported = await GamePackageExporter.ExportDirectoryAsync("compose-project", "Compose", Source, content,
+            types, BuiltinGalleryTypes.CreateCatalog(types), schema.Catalog, schema.Configurations);
+        Assert.That(exported.Success, Is.True, exported.Error);
+        if (omitTypeFromLayout)
+        {
+            var path = Path.Combine(content, PackedGameDocuments.GameFileName);
+            var packed = PackedGameDocuments.ReadGame(File.ReadAllBytes(path));
+            var documents = packed.Documents.Documents.ToDictionary();
+            var layout = JsonNode.Parse(packed.Documents.GetText("packaging-layout.json"))!;
+            var resources = layout["resources"]!.AsArray();
+            var video = resources.Single(item => item!["typeId"]!.GetValue<string>() == "video");
+            resources.Remove(video);
+            documents["packaging-layout.json"] = JsonSerializer.SerializeToUtf8Bytes(layout);
+            File.WriteAllBytes(path, PackedGameDocuments.Build(packed.Manifest.ProjectId, packed.Manifest.BuildId, documents));
+        }
+        var error = Assert.ThrowsAsync<InvalidDataException>(() => GameDistributionComposer.ComposeAsync(Runtime, content, Output));
+        Assert.That(error!.Message, Does.Contain(omitTypeFromLayout ? "resource layout" : "test.mp4"));
+        Assert.That(File.Exists(Output), Is.False);
+        var work = Path.Combine(_root, "inspect-work");
+        var inspectionError = Assert.ThrowsAsync<InvalidDataException>(() => GameDistributionComposer.VerifyContentVideoProfileAsync(content, work));
+        Assert.That(inspectionError!.Message, Does.Contain(omitTypeFromLayout ? "resource layout" : "test.mp4"));
+        Assert.That(Directory.GetFileSystemEntries(work), Is.Empty);
+    }
+
+    private void SetVideoProfile(string profile)
+    {
+        var path = Path.Combine(Content, PackedGameDocuments.GameFileName);
+        var packed = PackedGameDocuments.ReadGame(File.ReadAllBytes(path));
+        var documents = packed.Documents.Documents.ToDictionary();
+        documents["settings.json"] = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            version = 1,
+            sections = new Dictionary<string, object> { ["galnet.packaging"] = new { version = 1, data = new { videoProfile = profile } } }
+        });
+        File.WriteAllBytes(path, PackedGameDocuments.Build(packed.Manifest.ProjectId, packed.Manifest.BuildId, documents));
     }
 
     [TestCase("../escape")]
@@ -319,10 +790,102 @@ public sealed class DistributionComposeTests
         Assert.That(Directory.GetDirectories(_root, ".build-compose-*"), Is.Empty);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task SourceBuildExportsSavedGameProjectUsingPublishedContracts(bool corruptContract)
+    {
+        var runner = new BuildRunner((args, _) => { FakePublish(args, corruptContract); return Task.FromResult(new BuildProcessResult(0, "", "")); });
+        var request = BuildRequest() with { Content = Source };
+        var result = await new BuildComposeService(runner).BuildProjectAsync(request);
+        Assert.That(result.Success, Is.True, JsonSerializer.Serialize(result));
+        Assert.That(File.Exists(Output), Is.True);
+        {
+            using var archive = ZipFile.OpenRead(Output);
+            using var stream = archive.GetEntry("pak/game.pak")!.Open();
+            using var bytes = new MemoryStream();
+            await stream.CopyToAsync(bytes);
+            var packed = PackedGameDocuments.ReadGame(bytes.ToArray());
+            var appContract = archive.GetEntry("lib/GalNet.Project.Contracts.dll")!;
+            using var appStream = appContract.Open();
+            using var appBytes = new MemoryStream();
+            await appStream.CopyToAsync(appBytes);
+            Assert.That(packed.Manifest.ContractFiles.Single(file => file.Path == "GalNet.Project.Contracts.dll").Sha256,
+                Is.EqualTo(CryptoHelper.HashSHA256(appBytes.ToArray())));
+            var distribution = ((BuildComposeReport)result.Data!).Distribution!;
+            Assert.That(distribution.ProjectId, Is.EqualTo(Path.GetFileName(Source)));
+        }
+        Assert.That(Directory.GetDirectories(Path.GetDirectoryName(Output)!, ".build-compose-*"), Is.Empty);
+    }
+
+    [Test]
+    public async Task SourceBuildUsesAppContractWhenProjectContractIsMissing()
+    {
+        File.Delete(Path.Combine(Source, "Contracts", "GalNet.Project.Contracts.dll"));
+        var runner = new BuildRunner((args, _) => { FakePublish(args); return Task.FromResult(new BuildProcessResult(0, "", "")); });
+        var result = await new BuildComposeService(runner).BuildProjectAsync(BuildRequest() with { Content = Source });
+        Assert.That(result.Success, Is.True, JsonSerializer.Serialize(result));
+        Assert.That(File.Exists(Output), Is.True);
+    }
+
+    [Test]
+    public async Task SourceBuildFallsBackWhenPublishedAppHasNoProjectContract()
+    {
+        var runner = new BuildRunner((args, _) =>
+        {
+            FakePublish(args);
+            var output = args[args.ToList().IndexOf("-o") + 1];
+            File.Delete(Path.Combine(output, ProjectSchemaContext.AssemblyFileName));
+            return Task.FromResult(new BuildProcessResult(0, "", ""));
+        });
+        var result = await new BuildComposeService(runner).BuildProjectAsync(BuildRequest() with { Content = Source });
+        Assert.That(result.Success, Is.True, JsonSerializer.Serialize(result));
+        Assert.That(result.Diagnostics.Any(d => d.Code == "contract.fallback"), Is.True);
+        Assert.That(File.Exists(Output), Is.True);
+    }
+
+    [Test]
+    public async Task NativeAotSourceBuildFallsBackWhenAppHasNoProjectContract()
+    {
+        var runner = new BuildRunner((args, _) =>
+        {
+            FakePublish(args);
+            var output = args[args.ToList().IndexOf("-o") + 1];
+            var contracts = Directory.CreateDirectory(Path.Combine(output, "contracts")).FullName;
+            foreach (var name in new[] { "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll" })
+                File.Copy(Path.Combine(output, name), Path.Combine(contracts, name));
+            return Task.FromResult(new BuildProcessResult(0, "", ""));
+        });
+        var result = await new BuildComposeService(runner).BuildProjectAsync(BuildRequest() with { Content = Source, Compilation = "AOT" });
+        Assert.That(result.Success, Is.True, JsonSerializer.Serialize(result));
+        Assert.That(result.Diagnostics.Any(d => d.Code == "contract.fallback"), Is.True);
+    }
+
+    [Test]
+    public async Task SourceBuildUsesExplicitContractWithoutComparingAppBytes()
+    {
+        File.WriteAllText(Path.Combine(Source, ProjectContractSource.ReferenceFileName),
+            """{"schemaVersion":1,"contract":"Contracts/GalNet.Project.Contracts.dll","application":"missing.exe"}""");
+        var runner = new BuildRunner((args, _) => { FakePublish(args, corruptContract: true); return Task.FromResult(new BuildProcessResult(0, "", "")); });
+        var result = await new BuildComposeService(runner).BuildProjectAsync(BuildRequest() with { Content = Source });
+        Assert.That(result.Success, Is.True, JsonSerializer.Serialize(result));
+        Assert.That(File.Exists(Output), Is.True);
+    }
+
+    [Test]
+    public async Task SourceBuildRejectsEntriesMissingFromPublishedContract()
+    {
+        File.WriteAllText(Path.Combine(Source, "Graph/groups/main.rawgalgroup"),
+            """{"version":2,"kind":"Raw","entries":[{"id":"custom","type":"missing.custom","parameters":{}}]}""");
+        var runner = new BuildRunner((args, _) => { FakePublish(args); return Task.FromResult(new BuildProcessResult(0, "", "")); });
+        var result = await new BuildComposeService(runner).BuildProjectAsync(BuildRequest() with { Content = Source });
+        Assert.That(result.Success, Is.False);
+        Assert.That(string.Join(" ", result.Diagnostics.Select(d => d.Message)), Does.Contain("missing.custom"));
+        Assert.That(File.Exists(Output), Is.False);
+    }
+
     [TestCase("sdk")]
     [TestCase("publish")]
     [TestCase("restore")]
-    [TestCase("contract")]
     public async Task SourceBuildPreservesLogsExitCodesAndInputsOnFailure(string failure)
     {
         var request = BuildRequest();
@@ -359,23 +922,26 @@ public sealed class DistributionComposeTests
         Assert.That(await File.ReadAllTextAsync(Output), Is.EqualTo("keep"));
     }
 
-    [Test]
-    public async Task SourceBuildCancellationRemovesOnlyOwnedStage()
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task SourceBuildCancellationRemovesOnlyOwnedStage(bool authoringProject)
     {
-        var request = BuildRequest();
+        var request = authoringProject ? BuildRequest() with { Content = Source } : BuildRequest();
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var runner = new BuildRunner(async (args, ct) =>
         {
             FakePublish(args); entered.SetResult(); await Task.Delay(Timeout.Infinite, ct); return new(0, "", "");
         });
         using var cancellation = new CancellationTokenSource();
-        var operation = new BuildComposeService(runner).BuildAsync(request, cancellation.Token);
+        var service = new BuildComposeService(runner);
+        var operation = authoringProject ? service.BuildProjectAsync(request, cancellation.Token) : service.BuildAsync(request, cancellation.Token);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(5)); cancellation.Cancel();
         var error = Assert.CatchAsync<OperationCanceledException>(async () => await operation);
         Assert.That(error!.Data["buildReport"], Is.TypeOf<BuildComposeReport>());
         Assert.That(File.Exists(Output), Is.False);
         Assert.That(Directory.GetDirectories(_root, ".build-compose-*"), Is.Empty);
         Assert.That(File.Exists(Path.Combine(Content, "game.pak")), Is.True);
+        Assert.That(File.Exists(Path.Combine(Source, "Graph/graph.json")), Is.True);
     }
 
     [Test]

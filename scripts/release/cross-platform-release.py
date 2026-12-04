@@ -157,8 +157,8 @@ def desktop(raw, output, media=None, demo_only=False, game_only=False):
                 (library / executable).chmod(0o755)
                 (root / executable).write_text(
                     '#!/bin/sh\nset -eu\napp_root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\n'
-                    'export LD_LIBRARY_PATH="$app_root/lib/native:$app_root/lib/native/vlc:$app_root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\n'
-                    'export VLC_PLUGIN_PATH="$app_root/lib/native/vlc/plugins"\n'
+                    'export LD_LIBRARY_PATH="$app_root/lib/native:$app_root/lib/native/vlc-bundle:$app_root/lib/native/vlc-bundle/vlc:$app_root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\n'
+                    'export VLC_PLUGIN_PATH="$app_root/lib/native/vlc-bundle/vlc/plugins"\n'
                     'if [ -e /dev/dxg ] && [ -z "${GALLIUM_DRIVER:-}" ]; then export GALLIUM_DRIVER=d3d12; fi\n'
                     f'exec "$app_root/lib/{executable}" "$@"\n', encoding="utf-8", newline="\n")
                 (root / executable).chmod(0o755)
@@ -169,7 +169,11 @@ def desktop(raw, output, media=None, demo_only=False, game_only=False):
                     raise ValueError("Packaged apphost does not target lib/.")
                 shutil.copyfile(host, root / executable)
         if linux:
-            copy_tree(media / "native", library / "native")
+            bundle = library / "native/vlc-bundle"
+            if bundle.exists():
+                raise ValueError("Published application uses the reserved VLC bundle path.")
+            copy_tree(media / "native", bundle)
+            write(root / "docs/vlc-bundle.json", {"schemaVersion": 1})
             copy_tree(media / "licenses", root / "docs/licenses")
             shutil.copyfile(media / "media-manifest.json", root / "docs/native-media.json")
             linux_spec = importlib.util.spec_from_file_location("linux_package", REPO / "scripts/release/package-linux.py")
@@ -233,6 +237,54 @@ def android(raw, output, version, commit):
           "target": "android-arm64", "deployment": "MonoAOT", "files": inventory(assets)})
 
 
+def aot_demo(bundle, package, report, version, commit, rid):
+    evidence = read(report)
+    if (not evidence.get("passed") or evidence.get("version") != version or evidence.get("sourceCommit") != commit
+            or evidence.get("target") != rid or evidence.get("compilation") != "AOT"
+            or evidence.get("videoProfile") != "basic" or evidence.get("projectId") != "GameTestCase"
+            or evidence.get("sha256") != digest(package)):
+        raise ValueError("Game demo evidence does not match the release candidate.")
+    if rid == "android-arm64":
+        with zipfile.ZipFile(package) as apk:
+            names = apk.namelist()
+            if len(names) != len(set(names)) or "assets/game.galpak" not in names:
+                raise ValueError("Android APK does not contain a unique game package.")
+            if any(name.startswith("lib/arm64-v8a/libaot-") or name.endswith("/libmonosgen-2.0.so") for name in names):
+                raise ValueError("Android APK is not Native AOT.")
+            with apk.open("lib/arm64-v8a/libvlc.so") as library:
+                if hashlib.file_digest(library, "sha256").hexdigest() != "77b9ede15d34285a99222f0ce77f0d8f098df45da0ef49a8f0289673ba7fd8ba":
+                    raise ValueError("Android APK does not contain the basic VLC payload.")
+        assets = bundle / "assets"
+        assets.mkdir(parents=True, exist_ok=False)
+        shutil.copyfile(package, assets / f"GalNet-CrossPlatform-Sample-GameTestCase-{version}-android-arm64.apk")
+        write(bundle / "bundle.json", {"passed": True, "version": version, "sourceCommit": commit,
+              "target": rid, "deployment": "AOT", "files": inventory(assets)})
+        return
+    bundle_report = read(bundle / "bundle.json")
+    if (not bundle_report.get("passed") or bundle_report.get("version") != version
+            or bundle_report.get("sourceCommit") != commit or bundle_report.get("target") != rid):
+        raise ValueError("Desktop bundle does not match the release candidate.")
+    verify_files(bundle / "assets", bundle_report["files"])
+    if rid == "win-x64":
+        with zipfile.ZipFile(package) as archive:
+            manifest = json.loads(archive.read("docs/release-manifest.json"))
+    else:
+        with tarfile.open(package) as archive:
+            matches = [m for m in archive.getmembers() if m.name.endswith("/docs/release-manifest.json")]
+            if len(matches) != 1:
+                raise ValueError("Linux game archive has no unique release manifest.")
+            manifest = json.load(archive.extractfile(matches[0]))
+    if (not manifest.get("nativeAot") or manifest.get("runtime") != rid or manifest.get("version") != version
+            or manifest.get("content", {}).get("projectId") != "GameTestCase"):
+        raise ValueError("Desktop archive is not the expected Native AOT game demo.")
+    destination = bundle / "assets" / asset_name("CrossPlatform-Sample-GameTestCase", version, rid, "SelfContained")
+    if not destination.is_file():
+        raise ValueError("Desktop bundle is missing its game asset.")
+    shutil.copyfile(package, destination)
+    bundle_report["files"] = inventory(bundle / "assets")
+    write(bundle / "bundle.json", bundle_report)
+
+
 def seal(root, inputs, version, commit, tag):
     index = read(root / "release-index.json")
     if index["version"] != version or index["sourceCommit"] != commit or index["tag"] != tag or not index["packageValidation"]["passed"]:
@@ -243,7 +295,7 @@ def seal(root, inputs, version, commit, tag):
     bundles = [read(path) for path in sorted(inputs.glob("*/bundle.json"))]
     keys = {(bundle["target"], bundle["deployment"]) for bundle in bundles}
     expected = {(rid, deployment) for rid in ("win-x64", "linux-x64")
-                for deployment in ("SelfContained",)} | {("android-arm64", "MonoAOT")}
+                for deployment in ("SelfContained",)} | {("android-arm64", "AOT")}
     if len(bundles) != 3 or keys != expected:
         raise ValueError("Incomplete platform/deployment matrix.")
     for path in sorted(inputs.glob("*/bundle.json")):
@@ -258,7 +310,7 @@ def seal(root, inputs, version, commit, tag):
     if {path.name for path in assets.iterdir()} != expected_assets(version):
         raise ValueError("Unexpected cross-platform release asset set.")
     index.update(schemaVersion=2, runtime="cross-platform", platforms=sorted(keys), files=inventory(root),
-                 sampleModes=["Bound"], sampleFlavor=None)
+                 sampleModes=["AOT"], sampleFlavor="Player")
     index["files"] = [item for item in index["files"] if item["path"] not in ("release-index.json", "SHA256SUMS")]
     write(root / "release-index.json", index)
     (root / "SHA256SUMS").write_text("".join(f"{item['sha256']}  {item['path']}\n" for item in index["files"]), encoding="ascii")
@@ -278,6 +330,13 @@ if __name__ == "__main__":
     android_parser.add_argument("--output", type=Path, required=True)
     android_parser.add_argument("--version", required=True)
     android_parser.add_argument("--commit", required=True)
+    demo_parser = commands.add_parser("aot_demo")
+    demo_parser.add_argument("--bundle", type=Path, required=True)
+    demo_parser.add_argument("--package", type=Path, required=True)
+    demo_parser.add_argument("--report", type=Path, required=True)
+    demo_parser.add_argument("--version", required=True)
+    demo_parser.add_argument("--commit", required=True)
+    demo_parser.add_argument("--rid", choices=("win-x64", "linux-x64", "android-arm64"), required=True)
     seal_parser = commands.add_parser("seal")
     seal_parser.add_argument("--root", type=Path, required=True)
     seal_parser.add_argument("--inputs", type=Path, required=True)

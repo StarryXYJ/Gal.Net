@@ -1147,6 +1147,24 @@ public sealed partial class GameThemeTests
         }, TestContext.CurrentContext.CancellationToken);
     }
 
+    [Test]
+    public async Task PaletteFactoriesAndUriSourcesProvideIndependentValidResources()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(GeneralTest.Integration.ScreenshotTestApplication).Assembly);
+        await session.Dispatch(() =>
+        {
+            var original = GamePalette.Mono;
+            var factoryPalette = new GamePalette(original.Source, original.CreateResources);
+            var uriPalette = new GamePalette(original.Source);
+            var first = factoryPalette.CreateResources();
+            var second = factoryPalette.CreateResources();
+            Assert.That(first, Is.Not.SameAs(second));
+            Assert.That(first.TryGetResource("GalNet.Brush.Background", ThemeVariant.Default, out var expected), Is.True);
+            Assert.That(uriPalette.CreateResources().TryGetResource("GalNet.Brush.Background", ThemeVariant.Default, out var actual), Is.True);
+            Assert.That(((ISolidColorBrush)actual!).Color, Is.EqualTo(((ISolidColorBrush)expected!).Color));
+        }, TestContext.CurrentContext.CancellationToken);
+    }
+
     private static void AssertPalette(Control root, GamePalette palette)
     {
         var resources = palette.CreateResources();

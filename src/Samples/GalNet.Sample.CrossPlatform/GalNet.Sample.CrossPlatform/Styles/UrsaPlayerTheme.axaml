@@ -1,0 +1,93 @@
+<!-- Based on Ursa 2.1.0 (MIT), https://github.com/irihitech/Ursa.Avalonia. Omit the three unused templates that prevent Native AOT. -->
+<Styles
+        xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:semi="https://irihi.tech/semi"
+        xmlns:locale="using:Ursa.Themes.Semi.Locale">
+    <Styles.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceInclude x:Key="Default" Source="avares://Ursa.Themes.Semi/Themes/Light/_index.axaml" />
+                <ResourceInclude x:Key="Light" Source="avares://Ursa.Themes.Semi/Themes/Light/_index.axaml" />
+                <ResourceInclude x:Key="Dark" Source="avares://Ursa.Themes.Semi/Themes/Dark/_index.axaml" />
+                <ResourceInclude x:Key="{x:Static semi:SemiTheme.Aquatic}" Source="avares://Ursa.Themes.Semi/Themes/HighContrast/_index.axaml" />
+                <ResourceInclude x:Key="{x:Static semi:SemiTheme.Desert}" Source="avares://Ursa.Themes.Semi/Themes/HighContrast/_index.axaml" />
+                <ResourceInclude x:Key="{x:Static semi:SemiTheme.Dusk}" Source="avares://Ursa.Themes.Semi/Themes/HighContrast/_index.axaml" />
+                <ResourceInclude x:Key="{x:Static semi:SemiTheme.NightSky}" Source="avares://Ursa.Themes.Semi/Themes/HighContrast/_index.axaml" />
+            </ResourceDictionary.ThemeDictionaries>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Anchor.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/AutoCompleteBox.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Avatar.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Badge.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Banner.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Breadcrumb.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/ButtonGroup.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Calendar.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Clock.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/ControlClassesInput.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/DateOffsetPicker.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/DateOffsetRangePicker.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/DatePicker.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/DateRangePicker.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/DateTimePicker.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/DateTimeOffsetPicker.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Descriptions.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Dialog.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/DialogShared.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/DisableContainer.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Divider.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Drawer.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/DualBadge.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Form.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/GroupBox.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/IconButton.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/IconDropDownButton.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/IconRepeatButton.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/IconSplitButton.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/IconToggleButton.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/IconToggleSplitButton.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/ImageViewer.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/IPv4Box.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/KeyGestureInput.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Loading.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Marquee.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/MessageBox.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/MultiAutoCompleteBox.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/MultiComboBox.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/NavMenu.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Notification.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/NumberDisplayer.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/NumPad.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Pagination.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/PathPicker.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/PinCode.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/PopConfirm.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/QrCode.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Rating.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Resizer.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/ScrollToButton.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/SelectionList.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Skeleton.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/SplashWindow.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/TagInput.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/ThemeSelector.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/TimeBox.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Timeline.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/TimePicker.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/TimeRangePicker.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/TitleBar.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/Toast.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/ToolBar.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/TreeComboBox.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/TwoTonePathIcon.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/UrsaView.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/UrsaWindow.axaml" />
+                <ResourceInclude Source="avares://Ursa.Themes.Semi/Themes/Shared/_index.axaml" />
+                <locale:zh_cn />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Styles.Resources>
+
+    <StyleInclude Source="avares://Ursa.Themes.Semi/Styles/_index.axaml" />
+</Styles>

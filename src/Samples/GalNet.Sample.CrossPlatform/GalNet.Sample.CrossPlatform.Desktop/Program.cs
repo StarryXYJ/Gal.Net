@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Avalonia;
 using GalNet.Avalonia.Themes;
 using GalNet.Storage.FileSystem;
@@ -49,7 +49,7 @@ sealed class Program
             if (args.Length > 0) throw new ArgumentException("This player was built without launch argument support.");
 #endif
 #if GALNET_GAME_DEBUG
-            App.DebugInvitation = DebugLaunchArguments.Parse(debug, content, typeof(GalNet.Project.Contracts.ProjectSchemas).Assembly.Location);
+            App.DebugInvitation = DebugLaunchArguments.Parse(debug, content);
 #endif
             var paths = new PlayerLaunchPaths(content, profile ?? SampleCustomization.GetProfileDirectory(content));
             App.PrepareLaunchAsync = _ => Task.FromResult(paths);

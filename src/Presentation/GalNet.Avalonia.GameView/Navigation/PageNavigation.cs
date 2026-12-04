@@ -4,6 +4,7 @@ using GalNet.Avalonia.GameView.ViewModels;
 using GalNet.Presentation.Abstractions.Navigation;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
+using System.Diagnostics.CodeAnalysis;
 
 namespace GalNet.Avalonia.GameView.Navigation;
 
@@ -226,13 +227,15 @@ public interface IPageViewFactory
 /// <summary>Read-only VM-to-view mapping used after the game scope has been composed.</summary>
 public interface IPageViewRegistry
 {
+    [return: DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)]
     Type GetViewType(Type viewModelType);
 }
 
 /// <summary>Composition-time page and dialog registry. Later registrations replace theme mappings.</summary>
 public interface IPageViewRegistryBuilder
 {
-    void Register<TViewModel, TView>()
+    void Register<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TViewModel,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TView>()
         where TViewModel : class
         where TView : Control;
 
@@ -241,18 +244,19 @@ public interface IPageViewRegistryBuilder
 
 public sealed class PageViewRegistryBuilder : IPageViewRegistryBuilder
 {
-    private readonly Dictionary<Type, Type> _views = [];
+    private readonly Dictionary<Type, PageViewRegistration> _views = [];
     private bool _built;
 
-    internal IEnumerable<Type> ViewTypes => _views.Values.Distinct();
+    internal IEnumerable<PageViewRegistration> Registrations => _views.Values;
     internal IEnumerable<Type> ViewModelTypes => _views.Keys;
 
-    public void Register<TViewModel, TView>()
+    public void Register<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TViewModel,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TView>()
         where TViewModel : class
         where TView : Control
     {
         if (_built) throw new InvalidOperationException("Page view mappings are immutable after composition.");
-        _views[typeof(TViewModel)] = typeof(TView);
+        _views[typeof(TViewModel)] = new PageViewRegistration(typeof(TViewModel), typeof(TView));
     }
 
     public IPageViewRegistry Build()
@@ -262,18 +266,30 @@ public sealed class PageViewRegistryBuilder : IPageViewRegistryBuilder
     }
 }
 
+internal sealed class PageViewRegistration(
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] Type viewModel,
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] Type view)
+{
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)]
+    public Type ViewModel { get; } = viewModel;
+
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)]
+    public Type View { get; } = view;
+}
+
 /// <summary>Immutable runtime page mapping.</summary>
 public sealed class PageViewRegistry : IPageViewRegistry
 {
-    private readonly Dictionary<Type, Type> _views;
+    private readonly Dictionary<Type, PageViewRegistration> _views;
 
-    internal PageViewRegistry(IReadOnlyDictionary<Type, Type> views) =>
-        _views = new Dictionary<Type, Type>(views);
+    internal PageViewRegistry(IReadOnlyDictionary<Type, PageViewRegistration> views) =>
+        _views = new Dictionary<Type, PageViewRegistration>(views);
 
+    [return: DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)]
     public Type GetViewType(Type viewModelType)
     {
         ArgumentNullException.ThrowIfNull(viewModelType);
-        if (_views.TryGetValue(viewModelType, out var viewType)) return viewType;
+        if (_views.TryGetValue(viewModelType, out var registration)) return registration.View;
         throw new InvalidOperationException($"No page view is registered for '{viewModelType.FullName}'.");
     }
 }

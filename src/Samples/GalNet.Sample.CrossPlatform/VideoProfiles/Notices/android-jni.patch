@@ -1,0 +1,10 @@
+--- a/libvlc/jni/Android.mk
++++ b/libvlc/jni/Android.mk
+@@ -33,7 +33,6 @@
+     $(VLC_BUILD_DIR)/compat/.libs/libcompat.a \
+     $(VLC_CONTRIB_LDFLAGS) \
+     -ldl -lz -lm -llog \
+-    -ljpeg \
+     $(VLC_LDFLAGS) \
+     -Wl,-Bsymbolic
+ LOCAL_CXXFLAGS := -std=c++11

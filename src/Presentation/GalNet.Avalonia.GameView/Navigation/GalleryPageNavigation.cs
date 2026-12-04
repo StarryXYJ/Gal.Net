@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using GalNet.Avalonia.GameView.ViewModels;
 using GalNet.Contracts.Builtins.Gallery;
 using Microsoft.Extensions.DependencyInjection;
+using System.Diagnostics.CodeAnalysis;
 
 namespace GalNet.Avalonia.GameView.Navigation;
 
@@ -18,11 +19,13 @@ public interface IGalleryPageRegistry
 /// <summary>Composition-time builder for exact Gallery type page mappings.</summary>
 public interface IGalleryPageRegistryBuilder
 {
-    void Add<TViewModel, TView>(string galleryTypeId)
+    void Add<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TViewModel,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TView>(string galleryTypeId)
         where TViewModel : PageViewModelBase, IGalleryPageViewModel
         where TView : Control;
 
-    void Replace<TViewModel, TView>(string galleryTypeId)
+    void Replace<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TViewModel,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TView>(string galleryTypeId)
         where TViewModel : PageViewModelBase, IGalleryPageViewModel
         where TView : Control;
 
@@ -34,11 +37,13 @@ public sealed class GalleryPageRegistryBuilder(IPageViewRegistryBuilder pageView
     private readonly Dictionary<string, Type> _pages = new(StringComparer.Ordinal);
     private bool _built;
 
-    public void Add<TViewModel, TView>(string galleryTypeId)
+    public void Add<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TViewModel,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TView>(string galleryTypeId)
         where TViewModel : PageViewModelBase, IGalleryPageViewModel
         where TView : Control => Register<TViewModel, TView>(galleryTypeId, replace: false);
 
-    public void Replace<TViewModel, TView>(string galleryTypeId)
+    public void Replace<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TViewModel,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TView>(string galleryTypeId)
         where TViewModel : PageViewModelBase, IGalleryPageViewModel
         where TView : Control => Register<TViewModel, TView>(galleryTypeId, replace: true);
 
@@ -48,7 +53,8 @@ public sealed class GalleryPageRegistryBuilder(IPageViewRegistryBuilder pageView
         return new GalleryPageRegistry(_pages);
     }
 
-    private void Register<TViewModel, TView>(string galleryTypeId, bool replace)
+    private void Register<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TViewModel,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TView>(string galleryTypeId, bool replace)
         where TViewModel : PageViewModelBase, IGalleryPageViewModel
         where TView : Control
     {

@@ -78,7 +78,7 @@ public class BuiltinPrimitiveInstanceTests
 
     [TestCase(false)]
     [TestCase(true)]
-    public void TypedLayerStillAcceptsObjectAndEmbeddedJsonTransform(bool embeddedJson)
+    public void TypedLayerRequiresObjectTransform(bool embeddedJson)
     {
         var presenter = new RecordingLayerPresenter();
         using var view = new GameRegistration().AddBuiltins(layerPresenter: presenter).BuildView();
@@ -90,6 +90,13 @@ public class BuiltinPrimitiveInstanceTests
             ["displayMode"] = null
         };
         var runtime = BuiltinTestRuntime.Create(null);
+        if (embeddedJson)
+        {
+            Assert.That(() => view.Dispatch(Primitive(BuiltinEntryIds.ShowLayer, values), runtime, default),
+                Throws.TypeOf<InvalidDataException>().With.Message.Contains("transform"));
+            Assert.That(presenter.Shown, Is.Empty);
+            return;
+        }
         var instance = view.Dispatch(Primitive(BuiltinEntryIds.ShowLayer, values), runtime, default);
         Assert.That(instance.IsCompleted, Is.True);
         Assert.That(presenter.Shown.Single().Transform.X, Is.EqualTo(12));

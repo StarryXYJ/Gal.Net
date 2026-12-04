@@ -171,8 +171,9 @@ public sealed class ProjectQueryServiceTests
         });
         var (schemaExit, schemaOutput, _) = await GeneralTest.Editor.Shared.CliHelpTests.Invoke(["schema", "list", _root]);
         using var schemaResult = JsonDocument.Parse(schemaOutput);
-        Assert.That(schemaExit, Is.EqualTo(1));
-        Assert.That(schemaResult.RootElement.GetProperty("diagnostics")[0].GetProperty("message").GetString(), Does.Contain("contract is missing"));
+        Assert.That(schemaExit, Is.Zero);
+        Assert.That(schemaResult.RootElement.GetProperty("success").GetBoolean(), Is.True);
+        Assert.That(Snapshot(), Is.EqualTo(before));
     }
 
     [Test]

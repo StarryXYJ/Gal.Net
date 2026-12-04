@@ -6,6 +6,7 @@ param(
     [string]$AndroidNdkDirectory,
     [string]$CMakePath = 'cmake',
     [string]$NinjaPath = 'ninja',
+    [ValidateSet('IL', 'MonoAOT', 'AOT')][string]$Compilation = 'MonoAOT',
     [string]$Version = '0.0.0-dev.1'
 )
 
@@ -39,18 +40,24 @@ function Invoke-AndroidDotNet([string]$Name, [string[]]$Arguments) {
     }
 }
 
-function Test-AndroidContentContracts([string]$HeadlessProject, [string]$ContentRoot, [string]$AndroidProject, [string]$Rid) {
+function Test-AndroidContentContracts([string]$HeadlessProject, [string]$ContentRoot, [string]$AndroidProject, [string]$Rid, [bool]$VerifyPublished = $false) {
     $inspectionLog = Join-Path $logs 'inspect-gametestcase.log'
     & dotnet run --project $HeadlessProject --configuration Release --no-launch-profile --no-build --no-restore -- game inspect $ContentRoot *> $inspectionLog
     if ($LASTEXITCODE -ne 0) { throw "Could not inspect exported GameTestCase content. Log: $inspectionLog" }
     $inspection = Get-Content -LiteralPath $inspectionLog -Raw | ConvertFrom-Json
     if (!$inspection.success -or !$inspection.data.contractFiles) { throw 'GameTestCase export did not report its contract closure.' }
     $androidProjectDirectory = Split-Path -Parent $AndroidProject
-    $contractRoots = @(
-        (Join-Path $androidProjectDirectory "bin/Release/net10.0-android/$Rid"),
-        (Join-Path $androidProjectDirectory "obj/Release/net10.0-android/$Rid/linked"),
-        (Join-Path $androidProjectDirectory "obj/Release/net10.0-android/$Rid/linked/shrunk")
-    ) | Where-Object { Test-Path -LiteralPath $_ -PathType Container }
+    $contractRoots = @((Join-Path $androidProjectDirectory "bin/Release/net10.0-android/$Rid"))
+    if ($VerifyPublished -and $Compilation -ne 'AOT') {
+        $contractRoots += @((Join-Path $androidProjectDirectory "obj/Release/net10.0-android/$Rid/linked"),
+            (Join-Path $androidProjectDirectory "obj/Release/net10.0-android/$Rid/linked/shrunk"))
+    }
+    $contractRoots = @($contractRoots | Where-Object { Test-Path -LiteralPath $_ -PathType Container })
+    if ($VerifyPublished -and $Compilation -eq 'AOT') {
+        $snapshot = Join-Path $androidProjectDirectory "obj/Release/net10.0-android/$Rid/galnet-aot-contracts"
+        if (!(Test-Path -LiteralPath $snapshot -PathType Container)) { throw 'Native AOT compiler contract snapshot is missing.' }
+        $contractRoots += $snapshot
+    }
     if (!$contractRoots.Count) { throw 'Android publish did not retain a managed contract input directory.' }
     $verified = @()
     foreach ($entry in $inspection.data.contractFiles) {
@@ -99,9 +106,10 @@ try {
     $properties = @(
         '-p:Configuration=Release',
         "-p:RuntimeIdentifier=$RuntimeIdentifier",
-        '-p:UseMonoRuntime=true',
-        '-p:PublishAot=false',
-        '-p:RunAOTCompilation=true',
+        "-p:GalNetAndroidCompilation=$Compilation",
+        "-p:PublishAot=$($Compilation -eq 'AOT')",
+        "-p:UseMonoRuntime=$($Compilation -ne 'AOT')",
+        "-p:RunAOTCompilation=$($Compilation -eq 'MonoAOT')",
         '-p:AndroidEnableProfiledAot=false',
         '-p:EnableGameDebugging=false',
         '-p:EnableLaunchArguments=false',
@@ -124,6 +132,10 @@ try {
     # assets remain architecture-specific without rewriting the locked graph.
     $restoreProperties = @(
         '-p:Configuration=Release',
+        "-p:GalNetAndroidCompilation=$Compilation",
+        "-p:PublishAot=$($Compilation -eq 'AOT')",
+        "-p:UseMonoRuntime=$($Compilation -ne 'AOT')",
+        "-p:RunAOTCompilation=$($Compilation -eq 'MonoAOT')",
         '-p:EnableGameDebugging=false',
         '-p:EnableLaunchArguments=false',
         '-p:NuGetAudit=false',
@@ -133,7 +145,11 @@ try {
 
     Invoke-AndroidDotNet 'restore-headless' @('restore', $headless, '--locked-mode', '-p:Configuration=Release', "-p:Version=$Version", '-p:NuGetAudit=false', '-m:1', '-nr:false')
     Invoke-AndroidDotNet 'build-headless' @('build', $headless, '-c', 'Release', '--no-restore', "-p:Version=$Version", '-p:ContinuousIntegrationBuild=true', '-p:UseSharedCompilation=false', '-m:1', '-nr:false')
-    Invoke-AndroidDotNet 'restore-android' (@('restore', $android) + $restoreProperties + @('--locked-mode'))
+    if ($Compilation -eq 'AOT') {
+        $properties += @('-p:GalNetEmitAotContracts=true', '-p:RestorePackagesWithLockFile=false', '-p:RestoreLockedMode=false')
+        $restoreProperties += @("-p:RuntimeIdentifier=$RuntimeIdentifier", "-p:RuntimeIdentifiers=$RuntimeIdentifier", '-p:RestorePackagesWithLockFile=false', '-p:RestoreLockedMode=false')
+    }
+    Invoke-AndroidDotNet 'restore-android' (@('restore', $android) + $restoreProperties + $(if ($Compilation -ne 'AOT') { @('--locked-mode') }))
     Invoke-AndroidDotNet 'build-android-contracts' (@('build', $android, '-c', 'Release', '--no-restore') + $properties)
     $androidContractDirectory = Join-Path (Split-Path -Parent $android) "bin/Release/net10.0-android/$RuntimeIdentifier"
     $galpak = $Pak
@@ -153,15 +169,18 @@ try {
         '--', 'galpak', 'install', $galpak, '--output', $installedContent)
 
     $binding = Test-AndroidContentContracts $headless $installedContent $android $RuntimeIdentifier
+    Invoke-AndroidDotNet 'check-video-profile' @('run', '--project', $headless, '--configuration', 'Release', '--no-launch-profile', '--no-build', '--no-restore', '--', 'video-check', '--content', $galpak, '--work', (Join-Path $OutputDirectory 'video-check'))
+    $videoCheck = Get-Content -LiteralPath (Join-Path $logs 'check-video-profile.log') -Raw | ConvertFrom-Json
+    if (!$videoCheck.success -or $videoCheck.data.videoProfile -notin @('none', 'basic', 'extended', 'full')) { throw 'Video profile check did not return a valid profile.' }
     $publishProperties = @($properties) + @("-p:GalNetGamePackage=$galpak", '-p:GalNetPlayerMode=Bound', "-p:GalNetBoundProjectId=$($binding.projectId)")
     $publish = Join-Path $OutputDirectory 'publish'
     Invoke-AndroidDotNet 'publish-android' (@('publish', $android, '-c', 'Release', '--no-restore', '-o', $publish) + $publishProperties)
-    $contractVerification = Test-AndroidContentContracts $headless $installedContent $android $RuntimeIdentifier
+    $contractVerification = Test-AndroidContentContracts $headless $installedContent $android $RuntimeIdentifier $true
     $apks = @(Get-ChildItem -LiteralPath $publish -Filter '*-Signed.apk' -File -Recurse)
     if ($apks.Count -ne 1) { throw "Expected exactly one signed Android APK, found $($apks.Count) under $publish." }
 
     $verification = Join-Path $OutputDirectory 'android-package-verification.json'
-    & python (Join-Path $repoRoot 'features/F-20261029-05-cross-platform-applications/probes/mobile/verify-android-package.py') $apks[0].FullName $galpak '--abi' 'arm64-v8a' '--output' $verification
+    & python (Join-Path $repoRoot 'features/F-20261029-05-cross-platform-applications/probes/mobile/verify-android-package.py') $apks[0].FullName $galpak '--abi' 'arm64-v8a' '--compilation' $Compilation '--video-profile' $videoCheck.data.videoProfile '--output' $verification
     if ($LASTEXITCODE -ne 0) { throw "Android package verification failed: $verification" }
     [ordered]@{
         passed = $true
@@ -170,7 +189,8 @@ try {
         gameDebugging = $false
         boundProjectId = $binding.projectId
         gameTestCaseBundled = !$Pak
-        monoAot = $true
+        compilation = $Compilation
+        monoAot = $Compilation -eq 'MonoAOT'
         selfContained = $true
         publicDotnetRuntimeRequired = $false
         apk = $apks[0].FullName

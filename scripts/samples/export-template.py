@@ -1,4 +1,4 @@
-"""Copy the one maintained Sample and its build attachments; do not rewrite project sources."""
+"""Copy the independently maintained GameApp template."""
 import argparse
 import hashlib
 import json
@@ -12,38 +12,20 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     repository, output = args.repository.resolve(), args.output.resolve()
-    recipe_path = repository / 'src/Samples/GalNet.Sample.CrossPlatform/Template/files.json'
-    recipe = json.loads(recipe_path.read_text(encoding='utf-8-sig'))
-    sources = [repository / path for path in recipe['trees']]
+    source_root = repository / 'Templates/GameApp'
     if output.exists() or output == repository or repository.is_relative_to(output):
         parser.error('Use a new output directory that does not contain the repository.')
-    if any(output.is_relative_to(source) for source in sources):
-        parser.error('The destination cannot be inside an input tree.')
+    if output.is_relative_to(source_root):
+        parser.error('The destination cannot be inside the template.')
     planned = {}
-
-    def add(source, target):
-        if source.is_symlink() or not source.is_file():
-            raise ValueError('Expected a regular source file: ' + str(source))
-        if not source.resolve().is_relative_to(repository) or target.is_absolute() or '..' in target.parts:
-            raise ValueError('A copy path escaped the declared roots.')
-        if target.as_posix() in planned:
-            raise ValueError('Duplicate destination: ' + str(target))
-        planned[target.as_posix()] = source
-
-    for relative in recipe['trees']:
-        source = repository / relative
-        if not source.is_dir():
-            raise FileNotFoundError(source)
-        for path in sorted(source.rglob('*')):
-            parts = path.relative_to(source).parts
-            if any(part in ('bin', 'obj', '.git', '.vs') for part in parts) or path.is_relative_to(recipe_path.parent):
-                continue
-            if path.relative_to(repository).as_posix() in recipe.get('exclude', []):
-                continue
-            if path.is_file() and not path.name.startswith('packages.lock') and path.suffix != '.user':
-                add(path, path.relative_to(repository))
-    for source, target in recipe['files'].items():
-        add(repository / source, Path(target))
+    for path in sorted(source_root.rglob('*')):
+        parts = path.relative_to(source_root).parts
+        if any(part in ('bin', 'obj', '.git', '.vs') for part in parts):
+            continue
+        if path.is_symlink():
+            raise ValueError('Template must not contain symlinks: ' + str(path))
+        if path.is_file() and not path.name.startswith('packages.lock') and path.suffix != '.user':
+            planned[path.relative_to(source_root).as_posix()] = path
     # Validate every input before creating anything; inherit the destination parent's ACL.
     output.mkdir(parents=True)
     files = []

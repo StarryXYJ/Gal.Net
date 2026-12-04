@@ -45,10 +45,10 @@ public sealed class LocalizationReferenceIndexTests
         var index = new LocalizationReferenceIndex(document, Builtins(), []);
         Assert.That(index.Complete, Is.True); Assert.That(index.Issues, Is.Empty);
         Assert.That(JsonSerializer.Serialize(document), Is.EqualTo(original));
-        entry.Parameters["transform"] = JsonSerializer.SerializeToElement("""{"X":2,"extension":{"caption":"unknown"}}""");
+        entry.Parameters["transform"] = JsonSerializer.SerializeToElement(new { X = 2, extension = new { caption = "unknown" } });
         var unknown = new LocalizationReferenceIndex(document, Builtins(), []).Issues.Single();
         Assert.That(unknown.Code, Is.EqualTo("field.unknown")); Assert.That(unknown.EntryId, Is.EqualTo("layer"));
-        Assert.That(unknown.JsonPointer, Is.EqualTo("/transform"), "An outer JSON Pointer cannot address inside a string.");
+        Assert.That(unknown.JsonPointer, Is.EqualTo("/transform/extension"));
         Assert.That(unknown.Path!.ToLogicalPointer(), Is.EqualTo("/transform/extension"));
         entry.Parameters["transform"] = JsonSerializer.SerializeToElement(new { X = "bad" });
         Assert.That(new LocalizationReferenceIndex(document, Builtins(), []).Issues.Single().Code, Is.EqualTo("value.type"));
@@ -343,7 +343,7 @@ public sealed class LocalizationReferenceIndexTests
         public GalProject? Current => project;
         public event Action<GalProject?>? CurrentChanged { add { } remove { } }
         public Task<GalProject> OpenAsync(string projectPath) => throw new NotSupportedException();
-        public Task<GalProject> CreateAsync(string projectPath, string name, ProjectConfiguration settings, string contractsDirectory) => throw new NotSupportedException();
+        public Task<GalProject> CreateAsync(string projectPath, string name, ProjectConfiguration settings, string contractsDirectory, GalNet.Editor.Abstraction.Commands.ProjectContractReference? contractReference = null) => throw new NotSupportedException();
         public Task CloseAsync() => throw new NotSupportedException();
         public Task SaveAsync() => throw new NotSupportedException();
         public IReadOnlyList<RecentProjectInfo> GetRecentProjects() => [];

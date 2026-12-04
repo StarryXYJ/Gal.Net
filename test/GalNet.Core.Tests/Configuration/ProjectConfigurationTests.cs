@@ -6,6 +6,21 @@ namespace GeneralTest.Configuration;
 
 public sealed class ProjectConfigurationTests
 {
+    [Test]
+    public void VideoProfileDefaultsToFullForExistingProjectsAndAcceptsOnlyKnownProfiles()
+    {
+        var configuration = new ProjectConfiguration();
+        configuration.SetRaw("galnet.packaging", new(1, JsonSerializer.SerializeToElement(new { maxPakBytes = 4096 })));
+        Assert.That(configuration.Read(ContentPackagingOptions.Section).VideoProfile, Is.EqualTo("full"));
+        foreach (var profile in new[] { "none", "basic", "extended", "full" })
+        {
+            configuration.Patch(ContentPackagingOptions.Section, new Dictionary<string, JsonElement>
+            { ["videoProfile"] = JsonSerializer.SerializeToElement(profile) });
+            Assert.That(configuration.Read(ContentPackagingOptions.Section).VideoProfile, Is.EqualTo(profile));
+        }
+        Assert.Throws<InvalidDataException>(() => configuration.Patch(ContentPackagingOptions.Section,
+            new Dictionary<string, JsonElement> { ["videoProfile"] = JsonSerializer.SerializeToElement("other") }));
+    }
     private static readonly ConfigurationSection<Options> Section = new("custom.example",
     [new("count", new ValueDescriptor(typeof(int), constraints: JsonSerializer.SerializeToElement(new { minimum = 1 })),
         isRequired: true, defaultValue: JsonSerializer.SerializeToElement(3)),

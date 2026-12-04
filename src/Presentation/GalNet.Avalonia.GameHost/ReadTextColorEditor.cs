@@ -15,16 +15,16 @@ internal static class ReadTextColorEditor
     {
         var panel = new StackPanel { Name = "ReadTextColorEditor", Orientation = Orientation.Horizontal, Spacing = 16 };
         var check = new CheckBox { Name = "EnableReadTextColor" };
-        check.Bind(ContentControl.ContentProperty, new Binding("Value") { Source = localization.GetString("Settings.EnableReadTextColor") });
+        check.Bind(ContentControl.ContentProperty, CompiledBinding.Create((DynamicLocalization.Core.LocalizedString text) => text.Value, source: localization.GetString("Settings.EnableReadTextColor")));
         var swatch = new Border { Width = 28, Height = 20, BorderBrush = Brushes.Gray, BorderThickness = new(1) };
         var button = new Button { Name = "ReadTextColorPicker", Content = swatch };
-        button.Bind(ToolTip.TipProperty, new Binding("Value") { Source = localization.GetString("Settings.ReadTextColor") });
+        button.Bind(ToolTip.TipProperty, CompiledBinding.Create((DynamicLocalization.Core.LocalizedString text) => text.Value, source: localization.GetString("Settings.ReadTextColor")));
         var picker = new ColorView { IsAlphaEnabled = false, IsAlphaVisible = false };
         picker.Styles.Add(new ReadTextColorPickerStyles());
         var apply = new Button();
-        apply.Bind(ContentControl.ContentProperty, new Binding("Value") { Source = localization.GetString("Common.Confirm") });
+        apply.Bind(ContentControl.ContentProperty, CompiledBinding.Create((DynamicLocalization.Core.LocalizedString text) => text.Value, source: localization.GetString("Common.Confirm")));
         var cancel = new Button();
-        cancel.Bind(ContentControl.ContentProperty, new Binding("Value") { Source = localization.GetString("Common.Cancel") });
+        cancel.Bind(ContentControl.ContentProperty, CompiledBinding.Create((DynamicLocalization.Core.LocalizedString text) => text.Value, source: localization.GetString("Common.Cancel")));
         var flyout = new Flyout
         {
             Content = new StackPanel

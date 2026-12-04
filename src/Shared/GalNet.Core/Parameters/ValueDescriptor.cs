@@ -53,19 +53,45 @@ public sealed class ValueDescriptor
     public bool IsStringEncoded { get; }
     public ValueStructure? Structure { get; private init; }
     public Func<IReadOnlyList<FieldDescriptor>>? SchemaProvider { get; private init; }
+    private IReadOnlyDictionary<Type, Func<object?>>? InitialValueFactories { get; init; }
+
+    /// <summary>Provides a statically known constructor for a value or collection element.</summary>
+    public ValueDescriptor WithInitialValueFactory<T>(Func<T> factory)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        var factories = InitialValueFactories is null ? new Dictionary<Type, Func<object?>>() : new(InitialValueFactories);
+        factories[typeof(T)] = () => factory();
+        return new(ValueType, AllowNull, Constraints, JsonOptions)
+        { Structure = Structure, SchemaProvider = SchemaProvider, JsonOptions = JsonOptions, InitialValueFactories = factories };
+    }
+
+    public bool TryCreateInitialValue(Type type, out object? value)
+    {
+        if (InitialValueFactories is not null && InitialValueFactories.TryGetValue(type, out var factory))
+        {
+            value = factory();
+            return true;
+        }
+        value = null;
+        return false;
+    }
+
+    internal ValueDescriptor WithInitialValueFactoriesFrom(ValueDescriptor source) =>
+        new(ValueType, AllowNull, Constraints, JsonOptions)
+        { Structure = Structure, SchemaProvider = SchemaProvider, JsonOptions = JsonOptions, InitialValueFactories = source.InitialValueFactories };
 
     public ValueDescriptor WithSchemaProvider(Func<IReadOnlyList<FieldDescriptor>> provider) =>
-        new(ValueType, AllowNull, Constraints, JsonOptions) { Structure = Structure, SchemaProvider = provider };
+        new(ValueType, AllowNull, Constraints, JsonOptions) { Structure = Structure, SchemaProvider = provider, InitialValueFactories = InitialValueFactories };
 
     /// <summary>Describe structured wire data without changing its codec or the existing constructor ABI.</summary>
     public ValueDescriptor WithStructure(ValueStructure structure)
     {
         ArgumentNullException.ThrowIfNull(structure);
-        return new(ValueType, AllowNull, Constraints, JsonOptions) { Structure = structure, SchemaProvider = SchemaProvider, JsonOptions = JsonOptions };
+        return new(ValueType, AllowNull, Constraints, JsonOptions) { Structure = structure, SchemaProvider = SchemaProvider, JsonOptions = JsonOptions, InitialValueFactories = InitialValueFactories };
     }
 
     public ValueDescriptor WithJsonOptions(JsonSerializerOptions options) =>
-        new(ValueType, AllowNull, Constraints, options) { Structure = Structure, SchemaProvider = SchemaProvider, JsonOptions = JsonMetadata.Prepare(options) };
+        new(ValueType, AllowNull, Constraints, options) { Structure = Structure, SchemaProvider = SchemaProvider, JsonOptions = JsonMetadata.Prepare(options), InitialValueFactories = InitialValueFactories };
 
     public bool TryGetConstraint(string name, out JsonElement value)
     {

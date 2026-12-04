@@ -1,4 +1,13 @@
 # GalNet Agent Knowledge
+- [dotnet 模板 C# 条件编译](lessons/L-20261204-02-dotnet-template-csharp-directives.md)：模板引擎会处理 C# `#if`；staging 包围禁用条件处理指令，生成后检查并运行消费者。
+- [契约来源与字节兼容](lessons/L-20261204-01-contract-bytes-are-not-compatibility.md)：显式 DLL > App > 默认；仅显式 DLL 复制，App 缺失提示回退；哈希差异不等于不兼容，合包不能证明自定义运行实现。
+- [Android 增量打包载荷切换](lessons/L-20261203-02-android-incremental-packaging-payload-switch.md)：按时间戳切换较旧 galpak 或 VLC 库可能复用旧 APK；核对最终游戏包和库的哈希并刷新相关 SDK 中间产物。
+- [Linux VLC 载荷归属](lessons/L-20261203-01-linux-vlc-media-bundle-ownership.md)：旧包混放媒体依赖，精简 VLC 本身不能自动移除旧库；隔离 VLC 载荷并在目标系统验证动态依赖，保守处理旧模板。
+- Windows x64 视频档位：项目设置显式选择 none/basic/extended/full，合包验证 PAK 中的视频轨与固定 hash 的载荷，旧项目默认 full；完整组合、动态媒体/隔行限制及许可资料见 [实现总结](../features/F-20261201-01-libvlc-profiles/summary.md)。
+- [VLC 插件许可独立核对](lessons/L-20261201-04-vlc-plugin-license-is-independent.md)：FFmpeg 禁用 GPL 不覆盖 VLC 插件；实验 mono 插件及去隔行模块引用 GPL 代码，须逐项核对闭包及静态依赖。
+- [AV1 配置与实际播放](lessons/L-20261201-03-av1-decoder-config-is-not-playback.md)：FFmpeg 4.4 列出 AV1 不代表禁用硬解时可解码；实验中音频结束但视频零帧，须逐格式验证实际画面。
+- [音乐鉴赏后端历史](lessons/L-20261201-02-gallery-audio-uses-libvlc.md)：迁移前 LibVLC 精简破坏 MP3 鉴赏；现由宿主注入 miniaudio 预览，需覆盖时长、跳转、播放和资源生命周期。
+- [VLC 3.0 的 MinGW 同步链接](lessons/L-20261201-01-mingw-waitonaddress-link.md)：Ubuntu 26.04 交叉工具链需为实验构建显式链接 synchronization；仅验证越过链接，完整运行待验。
 - [嵌套 Expander 的路由事件](lessons/L-20261103-08-nested-expander-routed-events.md)：子项 Expanded/Collapsed 会冒泡；普通嵌套列表绑定 IsExpanded，父级不能据此无条件重建子树。音频明暗主题展开回归已验证。
 - [列表 Enter 的 tunnel 路由](lessons/L-20261103-07-list-enter-tunnel-routing.md)：ListBox 可能先处理 Enter；导航需在 tunnel 阶段处理并排除行内按钮，验证实际点击/按键而非只调命令。
 - [标题按钮本地值压过交互状态](lessons/L-20261103-06-caption-local-value-priority.md)：Semi CaptionButton 常态已透明；全局普通按钮样式会覆盖它，标记标题按钮以排除该样式；不要设置本地背景或提高普通按钮样式优先级。
@@ -471,3 +480,11 @@
 - [ToolTip.IsEnabled 禁用目标](lessons/L-20261031-03-tooltip-enabled-target.md)：它是继承的 InputElement.IsEnabled，空提示用 Tip=null，不能绑定 HasName 来开关 tooltip；检查真实控件启用与点击状态。
 - [控制台输入取消与读取所有权](lessons/L-20261102-13-console-input-ownership.md)：WaitAsync 只取消等待，不取消底层 ReadLine；单会话串行拥有读取，取消后交接待完成结果。
 - [调试热重载以作者操作范围分类](lessons/L-20261103-04-debug-hot-reload-author-scope.md)：Editor UI 修改以 AuthorChangeJournal 的 Group/Entry 范围分类；构建产物不反推修改来源，外部重载和未知范围统一要求重新开始。
+
+- [Android 增量发布应用 ID](lessons/L-20261201-05-android-incremental-application-id.md)：切换 ApplicationId 后 APK 文件名不保证内部清单已更新；安装前用 aapt 核对包名，按约定处理共享构建产物。
+
+- [WSL APT 临时目录权限](lessons/L-20261201-06-wsl-apt-drvfs-permissions.md)：APT 独立索引在 Windows 挂载目录可能因 fchmod 失败；依项目约定说明并取得许可后选择 Linux 文件系统工作目录。
+
+- [Linux VLC 插件路径](lessons/L-20261201-07-linux-vlc-plugin-path-initialization.md)：系统加载模式未显式给目录时保留启动脚本的 VLC_PLUGIN_PATH；原生探针不能证明托管初始化保留路径。
+
+- [非零视频帧与颜色验证](lessons/L-20261201-08-video-nonzero-frames-do-not-prove-color.md)：Android 精简库可播放但偏蓝；验证参考颜色及真实呈现，不能只断言帧非零。

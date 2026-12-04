@@ -1,6 +1,6 @@
 namespace GalNet.Avalonia.GameView.MarkupExtensions;
 
-/// <summary>Creates a live UI text binding using the host's <see cref="PlayerTextExtension.Resolve"/> adapter.</summary>
+/// <summary>Creates a live UI text binding using the host's <see cref="PlayerTextExtension.Source"/> adapter.</summary>
 public sealed class LocalizeExtension
 {
     public LocalizeExtension()

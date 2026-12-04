@@ -157,10 +157,12 @@ public sealed class ImageVariantsResourceTests
             .Add<SpriteAssetMeta>("sprite", ".png")
             .Add<AssetMeta>("audio", ".ogg")
             .Add<AssetMeta>("video", ".mp4")
+            .Add<AssetMeta>("effect-program", ".sksl")
+            .Add<AssetMeta>("data")
             .Add<DependentAssetMeta>("image-variants", ".variants")
             .Add<DependentAssetMeta>("graph", ".galgraph")
             .Add<DependentAssetMeta>("group", ".galgroup")
-            .Add<CustomMeta>("custom-test", ".customtest").WithoutDependencies("sprite", "audio", "video", "custom-test").Build();
+            .Add<CustomMeta>("custom-test", ".customtest").WithoutDependencies("sprite", "audio", "video", "effect-program", "custom-test").Build();
         PutAsset("extra.customtest", "custom-test", "custom");
         var configuration = DirectProjectPersistence.LoadSettings(_root);
         configuration.Set(GalNet.Core.Configuration.ContentPackagingOptions.Section,

@@ -1,7 +1,10 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:text="using:GalNet.Avalonia.GameView.MarkupExtensions" xmlns:controls="using:GalNet.Game.Controls"
              xmlns:page="using:GalNet.Avalonia.GameView.Page"
-             x:Class="GalNet.Avalonia.GameView.Page.DialogueHistoryOverlay" x:CompileBindings="False"
+             xmlns:presentation="using:GalNet.Avalonia.GameView.Presentation"
+             xmlns:application="using:GalNet.Presentation.Abstractions.Application"
+             x:Class="GalNet.Avalonia.GameView.Page.DialogueHistoryOverlay" x:CompileBindings="True"
+             x:DataType="presentation:GamePresentationState"
              IsVisible="{Binding IsHistoryOpen}" page:GamePage.IsPlayerInteraction="True">
   <Border Background="{DynamicResource GalNet.Brush.Background}" Padding="32">
     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="20" MaxWidth="1080">
@@ -19,7 +22,7 @@
         </ItemsControl.Template>
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
-          <DataTemplate>
+          <DataTemplate x:DataType="application:DialogueHistoryLine">
             <Border Padding="12,16" BorderBrush="{DynamicResource GalNet.Brush.Divider}" BorderThickness="0,0,0,1">
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
                 <StackPanel Spacing="8">
@@ -28,7 +31,7 @@
                        TextWrapping="Wrap" controls:ReadTextStyle.WasRead="{Binding WasRead}" />
                 </StackPanel>
                 <Button Grid.Column="1" Content="🔊" IsVisible="{Binding HasVoice}" VerticalAlignment="Top"
-                        Command="{Binding $parent[UserControl].DataContext.ReplayHistoryVoiceCommand}" CommandParameter="{Binding}"
+                        Command="{Binding $parent[UserControl].((presentation:GamePresentationState)DataContext).ReplayHistoryVoiceCommand}" CommandParameter="{Binding}"
                         ToolTip.Tip="{text:PlayerText History.ReplayVoice, 'Replay voice'}" AutomationProperties.Name="{text:PlayerText History.ReplayVoice, 'Replay voice'}" />
               </Grid>
             </Border>

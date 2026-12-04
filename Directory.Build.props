@@ -7,7 +7,9 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <Deterministic>true</Deterministic>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
+    <!-- Ordinary restores must not rewrite tracked graphs. Locally, explicitly
+         forcing reevaluation or setting RestoreLockedMode=false permits updates. Benchmark has a temporary graph. -->
+    <RestoreLockedMode Condition="'$(RestoreLockedMode)' == '' And ('$(CI)' == 'true' Or ('$(Benchmark)' != 'true' And '$(RestoreForceEvaluate)' != 'true'))">true</RestoreLockedMode>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <DefineConstants Condition="'$(Benchmark)' == 'true'">$(DefineConstants);BENCHMARK</DefineConstants>
   </PropertyGroup>
@@ -32,8 +34,13 @@
     <!-- Passed globally by publishing tools: the SDK clears RuntimeIdentifier
          while building portable ProjectReferences, but restore used the target RID. -->
     <GalNetDesktopPublishTarget Condition="'$(GalNetDesktopPublishTarget)' == ''">unspecified</GalNetDesktopPublishTarget>
-    <BaseIntermediateOutputPath>obj/publish/Desktop/$(GalNetDesktopPublishTarget)/</BaseIntermediateOutputPath>
-    <BaseOutputPath>bin/publish/Desktop/$(GalNetDesktopPublishTarget)/</BaseOutputPath>
+    <!-- SDK assets include host-specific paths, even for the same target RID. -->
+    <GalNetBuildHost Condition="$([MSBuild]::IsOSPlatform('Windows'))">windows</GalNetBuildHost>
+    <GalNetBuildHost Condition="$([MSBuild]::IsOSPlatform('Linux'))">linux</GalNetBuildHost>
+    <GalNetBuildHost Condition="$([MSBuild]::IsOSPlatform('OSX'))">macos</GalNetBuildHost>
+    <GalNetBuildHost Condition="'$(GalNetBuildHost)' == ''">other</GalNetBuildHost>
+    <BaseIntermediateOutputPath>obj/publish/Desktop/$(GalNetDesktopPublishTarget)/$(GalNetBuildHost)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin/publish/Desktop/$(GalNetDesktopPublishTarget)/$(GalNetBuildHost)/</BaseOutputPath>
     <NuGetLockFilePath>$(MSBuildProjectDirectory)/packages.lock.Desktop.$(GalNetDesktopPublishTarget).json</NuGetLockFilePath>
   </PropertyGroup>
 </Project>

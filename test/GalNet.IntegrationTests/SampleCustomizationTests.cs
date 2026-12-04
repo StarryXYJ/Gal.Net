@@ -65,7 +65,7 @@ public sealed class SampleCustomizationTests
 #endif
                 Assert.That(host.View, Is.SameAs(host.Services.GetRequiredService<GalNet.Sample.CrossPlatform.Views.PlayerView>()));
             }
-            Assert.That(GalNet.Avalonia.GameView.MarkupExtensions.PlayerTextExtension.Resolve, Is.Null);
+            Assert.That(GalNet.Avalonia.GameView.MarkupExtensions.PlayerTextExtension.Source, Is.Null);
             return true;
         }, TestContext.CurrentContext.CancellationToken);
     }

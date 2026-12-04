@@ -73,8 +73,8 @@ def merge_publish(source, package, kind):
     launcher.write_text('''#!/bin/sh
 set -eu
 app_root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-export LD_LIBRARY_PATH="$app_root/lib/native:$app_root/lib/native/vlc:$app_root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-export VLC_PLUGIN_PATH="$app_root/lib/native/vlc/plugins"
+export LD_LIBRARY_PATH="$app_root/lib/native:$app_root/lib/native/vlc-bundle:$app_root/lib/native/vlc-bundle/vlc:$app_root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export VLC_PLUGIN_PATH="$app_root/lib/native/vlc-bundle/vlc/plugins"
 if [ -e /dev/dxg ] && [ -z "${GALLIUM_DRIVER:-}" ]; then
     export GALLIUM_DRIVER=d3d12
 fi
@@ -90,7 +90,7 @@ def capture_files(root):
 
 def verify_native(root):
     native = root / "lib/native"
-    environment = dict(os.environ, LD_LIBRARY_PATH=f"{native}:{native / 'vlc'}:{root / 'lib'}")
+    environment = dict(os.environ, LD_LIBRARY_PATH=f"{native}:{native / 'vlc-bundle'}:{native / 'vlc-bundle/vlc'}:{root / 'lib'}")
     missing = []
     libraries = [*(root / "lib").glob("*.so*"), *native.rglob("*.so*")]
     for path in sorted(libraries):
@@ -157,7 +157,11 @@ def package(raw, media, output, content):
             for script in ("compose.sh", "compose.ps1", "build-compose.sh", "build-compose.ps1"):
                 shutil.copyfile(REPO / "scripts/distribution" / script, root / "Tools" / script)
                 (root / "Tools" / script).chmod(0o755 if script.endswith(".sh") else 0o644)
-        copy_tree(media / "native", root / "lib/native")
+        bundle = root / "lib/native/vlc-bundle"
+        if bundle.exists():
+            raise RuntimeError("Published application uses the reserved VLC bundle path.")
+        copy_tree(media / "native", bundle)
+        write_json(root / "docs/vlc-bundle.json", {"schemaVersion": 1})
         copy_tree(media / "licenses", root / "docs/licenses")
         shutil.copyfile(media / "media-manifest.json", root / "docs/native-media.json")
         shutil.copyfile(REPO / "LICENSE", root / "docs/LICENSE")

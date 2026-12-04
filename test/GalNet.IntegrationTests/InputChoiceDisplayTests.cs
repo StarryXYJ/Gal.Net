@@ -26,8 +26,8 @@ public sealed class InputChoiceDisplayTests
         HeadlessUnitTestSession.GetOrStartForAssembly(typeof(GeneralTest.Integration.ScreenshotTestApplication).Assembly).Dispatch(async () =>
         {
             using var localization = AvaloniaPlayerLocalization.FromEmbeddedResources([]);
-            var previous = PlayerTextExtension.Resolve;
-            PlayerTextExtension.Resolve = localization.GetString;
+            var previous = PlayerTextExtension.Source;
+            PlayerTextExtension.Source = PlayerTextSource.Create(localization.GetString, text => text.Value, text => text.Value);
             using var service = new AvaloniaPlayerSettingsService(localization, new GalNet.Avalonia.GameView.Presentation.GamePresentationState());
             service.Input.GamepadSupported = true;
             service.Input.SelectedDevice = device;
@@ -92,7 +92,7 @@ public sealed class InputChoiceDisplayTests
             finally
             {
                 window.Close();
-                PlayerTextExtension.Resolve = previous;
+                PlayerTextExtension.Source = previous;
             }
         }, TestContext.CurrentContext.CancellationToken);
 

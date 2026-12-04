@@ -38,6 +38,8 @@ def main():
     parser.add_argument("content", type=Path)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--abi", action="append", choices=("arm64-v8a", "x86_64"))
+    parser.add_argument("--compilation", choices=("IL", "MonoAOT", "AOT"), default="MonoAOT")
+    parser.add_argument("--video-profile", choices=("none", "basic", "extended", "full"), default="full")
     args = parser.parse_args()
     report = {"apk": str(args.apk), "apkSha256": digest(args.apk.read_bytes()), "deviceTested": False, "native": {}}
     with zipfile.ZipFile(args.apk) as package:
@@ -61,12 +63,19 @@ def main():
         for abi in sorted(expected_abis):
             machine = {"arm64-v8a": 183, "x86_64": 62}[abi]
             libs = [name for name in names if name.startswith(f"lib/{abi}/") and name.endswith(".so")]
-            for required in ("libgalnet_miniaudio.so", "libvlc.so", "libc++_shared.so"):
+            for required in ("libgalnet_miniaudio.so", "libc++_shared.so"):
                 if f"lib/{abi}/{required}" not in libs:
                     raise ValueError(f"Missing {abi}/{required}")
+            has_vlc = f"lib/{abi}/libvlc.so" in libs
+            if has_vlc != (args.video_profile != "none"):
+                raise ValueError(f"Unexpected {abi}/libvlc.so for {args.video_profile}")
             aot = [name for name in libs if "/libaot-" in name]
-            if not any("GalNet.Sample.CrossPlatform.Android.dll" in name for name in aot):
+            if args.compilation == "MonoAOT" and not any("GalNet.Sample.CrossPlatform.Android.dll" in name for name in aot):
                 raise ValueError(f"Missing Mono AOT host for {abi}")
+            if args.compilation == "IL" and (aot or f"lib/{abi}/libmonosgen-2.0.so" not in libs):
+                raise ValueError(f"Expected Mono IL runtime without Mono AOT for {abi}")
+            if args.compilation == "AOT" and (aot or f"lib/{abi}/libGalNet.Sample.CrossPlatform.Android.so" not in libs):
+                raise ValueError(f"Missing Native AOT host for {abi}")
             for name in libs:
                 if Path(name).name.lower().startswith("libsdl"):
                     raise ValueError("Desktop SDL must not enter the mobile package")
@@ -75,6 +84,8 @@ def main():
                     raise ValueError(f"Wrong architecture: {name}")
                 report["native"][name] = info
             report.setdefault("aotCounts", {})[abi] = len(aot)
+    report["compilation"] = args.compilation
+    report["videoProfile"] = args.video_profile
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({key: value for key, value in report.items() if key != "native"}, indent=2))
 

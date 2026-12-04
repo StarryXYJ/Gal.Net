@@ -164,9 +164,12 @@ public sealed class ResourceGalleryTests
     [TestCase(301)]
     public Task VideoGalleryCanPauseSeekResumeAndReleaseBothSampleVideos(int id) => SampleUiTests.RunAsync(async () =>
     {
+        var pluginPath = Environment.GetEnvironmentVariable("VLC_PLUGIN_PATH");
         await using var host = await GalNet.Avalonia.GameHost.AvaloniaPlayerHost.CreateAsync(
             GalNet.Sample.CrossPlatform.SampleCustomization.CreateHostOptions(),
             services => GalNet.Sample.CrossPlatform.SampleCustomization.ConfigureServices(services));
+        if (OperatingSystem.IsLinux() && pluginPath is not null)
+            Assert.That(Environment.GetEnvironmentVariable("VLC_PLUGIN_PATH"), Is.EqualTo(pluginPath));
         Assert.That(await host.Session.InitializeAsync(_built, Path.Combine(_root, "video-profile-" + id), (_, _) => Task.FromResult<string?>("zh-CN")), Is.True, host.Session.StatusMessage);
         var model = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<GalNet.Sample.CrossPlatform.ViewModels.VideoGalleryPlayerPageViewModel>(host.Services);
         var media = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<GalNet.Avalonia.GameView.Services.GalleryMediaService>(host.Services);

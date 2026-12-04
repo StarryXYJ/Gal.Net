@@ -5,21 +5,22 @@ using LibVLCSharp.Shared;
 using LibVlcMedia = LibVLCSharp.Shared.Media;
 using GalNet.Rendering.Scene;
 using GalNet.Contracts.Builtins.Scene;
+using Avalonia.Threading;
 
 namespace GalNet.Avalonia.GameView.Services;
 
 /// <summary>Scoped media session used by the default Gallery pages.</summary>
-public sealed class GalleryMediaService(IGameSessionService session, LibVlcFactory? mediaFactory = null, GalNet.Core.Services.ITextResolver? text = null) : IDisposable
+public sealed class GalleryMediaService(IGameSessionService session, LibVlcFactory? mediaFactory = null, GalNet.Core.Services.ITextResolver? text = null, IGalleryAudioBackend? audioBackend = null) : IDisposable
 {
     private LibVLC? _libVlc;
-    private MediaPlayer? _audioPlayer;
+    private IGalleryAudioBackend? _audioPlayer;
     private MediaPlayer? _videoPlayer;
     private LibVlcFrameOutput? _videoFrames;
     private int _notificationPending;
     private readonly Dictionary<int, AudioPreviewState> _audioStates = [];
-    private readonly GalleryAudioDurationService _audioDurations = new(mediaFactory ?? LibVlcFactory.Default);
-    private double? _pendingAudioSeek;
-    private bool _audioSeekIssued;
+    private readonly CancellationTokenSource _audioLifetime = new();
+    private DispatcherTimer? _audioTimer;
+    private int _audioGeneration;
     private bool _disposed;
     private sealed class AudioPreviewState(string resourceId)
     {
@@ -38,13 +39,13 @@ public sealed class GalleryMediaService(IGameSessionService session, LibVlcFacto
     {
         var value = text?.Resolve(key); return string.IsNullOrEmpty(value) || value == key ? fallback : value;
     }
-    public bool CanSeekAudio => _audioPlayer?.IsSeekable == true;
+    public bool CanSeekAudio => _audioPlayer is not null;
     public event Action? PlaybackChanged;
 
     public int? ActiveAudioItemId { get; private set; }
     public bool IsAudioPlaying => _audioPlayer?.IsPlaying == true;
-    public long AudioPosition => _audioPlayer?.Time ?? 0;
-    public long AudioDuration => Math.Max(0, _audioPlayer?.Length ?? 0);
+    public long AudioPosition => (long)((_audioPlayer?.PositionSeconds ?? 0) * 1000);
+    public long AudioDuration => (long)((_audioPlayer?.DurationSeconds ?? 0) * 1000);
     public bool HasVideo => _videoPlayer is not null;
     public bool IsVideoPlaying => _videoPlayer?.IsPlaying == true;
     public bool CanSeekVideo => _videoPlayer?.IsSeekable == true;
@@ -100,7 +101,8 @@ public sealed class GalleryMediaService(IGameSessionService session, LibVlcFacto
         var state = AudioState(item);
         try
         {
-            var duration = await _audioDurations.GetAsync(path, cancellationToken);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _audioLifetime.Token);
+            var duration = (long)(await GetAudioPlayer().GetDurationAsync(path, linked.Token) * 1000);
             if (_disposed || cancellationToken.IsCancellationRequested) return;
             state.Duration = duration;
             state.Position = (long)(duration * state.Progress / 100);
@@ -118,10 +120,10 @@ public sealed class GalleryMediaService(IGameSessionService session, LibVlcFacto
     private void CaptureActiveAudio()
     {
         if (_audioPlayer is null || ActiveAudioItemId is not { } id || !_audioStates.TryGetValue(id, out var state)) return;
-        if (_pendingAudioSeek is not null) return;
-        var duration = Math.Max(0, _audioPlayer.Length);
+        var duration = AudioDuration;
+        if (duration <= 0) return;
         if (duration > 0) state.Duration = duration;
-        var position = _audioPlayer.State == VLCState.Ended ? state.Duration : _audioPlayer.Time;
+        var position = _audioPlayer.IsFinished ? state.Duration : AudioPosition;
         if (position < 0) return;
         state.Position = position;
         if (state.Duration > 0) state.Progress = Math.Clamp(position * 100d / state.Duration, 0, 100);
@@ -133,6 +135,7 @@ public sealed class GalleryMediaService(IGameSessionService session, LibVlcFacto
         {
             CaptureActiveAudio();
             _audioPlayer.Pause();
+            _audioTimer?.Stop();
             PlaybackChanged?.Invoke();
             return;
         }
@@ -144,7 +147,7 @@ public sealed class GalleryMediaService(IGameSessionService session, LibVlcFacto
         if (!item.IsUnlocked) return;
         StartAudio(item, Math.Clamp(percent, 0, 100));
     }
-    private void StartAudio(GalleryItemData item, double? percent = null)
+    private async void StartAudio(GalleryItemData item, double? percent = null)
     {
         var path = ResolvePath(item.Item.ResourceId);
         if (path is null)
@@ -153,6 +156,7 @@ public sealed class GalleryMediaService(IGameSessionService session, LibVlcFacto
             PlaybackChanged?.Invoke();
             return;
         }
+        var generation = ++_audioGeneration;
         try
         {
             CaptureActiveAudio();
@@ -161,42 +165,33 @@ public sealed class GalleryMediaService(IGameSessionService session, LibVlcFacto
             else if (state.Progress >= 100) state.Progress = 0;
             state.Position = (long)(state.Duration * state.Progress / 100);
             var player = GetAudioPlayer();
-            if (ActiveAudioItemId != item.Item.Id || player.State == VLCState.Ended)
+            if (ActiveAudioItemId == item.Item.Id && percent is null && !player.IsFinished && player.DurationSeconds > 0)
             {
-                player.Stop();
-                ActiveAudioItemId = null;
-                _pendingAudioSeek = state.Progress; _audioSeekIssued = false;
-                using var media = new LibVlcMedia(GetLibVlc(), path);
-                if (!player.Play(media)) throw new InvalidOperationException($"Unable to play Gallery audio '{item.Item.ResourceId}'.");
-                ActiveAudioItemId = item.Item.Id;
+                player.Resume();
             }
             else
             {
-                if (percent is not null) { _pendingAudioSeek = state.Progress; _audioSeekIssued = false; }
-                if (!player.IsPlaying && !player.Play()) throw new InvalidOperationException("Unable to resume Gallery audio.");
+                var loading = player.PlayAsync(path, state.Position / 1000d);
+                ActiveAudioItemId = item.Item.Id;
+                PlaybackChanged?.Invoke();
+                await loading;
+                if (_disposed || generation != _audioGeneration) return;
             }
-            ApplyPendingAudioSeek();
+            _audioTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+            _audioTimer.Tick -= OnAudioTick;
+            _audioTimer.Tick += OnAudioTick;
+            _audioTimer.Start();
             LastError = null;
         }
-        catch (Exception error) { LastError = error.Message; }
+        catch (Exception error) { if (!_disposed && generation == _audioGeneration) LastError = error.Message; }
+        if (!_disposed && generation == _audioGeneration) PlaybackChanged?.Invoke();
+    }
+    private void OnAudioTick(object? sender, EventArgs args)
+    {
+        if (_disposed) return;
+        if (_audioPlayer?.Error is { } error) LastError = error.Message;
+        if (_audioPlayer?.IsFinished == true) _audioTimer?.Stop();
         PlaybackChanged?.Invoke();
-    }
-    private void ApplyPendingAudioSeek()
-    {
-        if (_pendingAudioSeek is not { } percent || _audioPlayer?.IsSeekable != true || _audioPlayer.Length <= 0 ||
-            _audioPlayer.State is not (VLCState.Playing or VLCState.Paused)) return;
-        var target = (long)(_audioPlayer.Length * percent / 100);
-        if (!_audioSeekIssued) { _audioSeekIssued = true; _audioPlayer.Time = target; }
-        else if (Math.Abs(_audioPlayer.Time - target) < 500) _pendingAudioSeek = null;
-    }
-    private void NotifyAudioChanged()
-    {
-        global::Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-        {
-            if (_disposed) return;
-            ApplyPendingAudioSeek();
-            PlaybackChanged?.Invoke();
-        });
     }
 
     public void ToggleVideoPlayback()
@@ -274,12 +269,16 @@ public sealed class GalleryMediaService(IGameSessionService session, LibVlcFacto
     private void PauseAudio()
     {
         CaptureActiveAudio();
-        _audioPlayer?.SetPause(true);
+        _audioGeneration++;
+        _audioTimer?.Stop();
+        if (_audioPlayer is { DurationSeconds: <= 0 }) _audioPlayer.Stop();
+        else _audioPlayer?.Pause();
     }
     public void StopPlayback()
     {
         CaptureActiveAudio();
-        _pendingAudioSeek = null;
+        _audioGeneration++;
+        _audioTimer?.Stop();
         ActiveAudioItemId = null;
         _audioPlayer?.Stop();
         StopVideo();
@@ -294,25 +293,18 @@ public sealed class GalleryMediaService(IGameSessionService session, LibVlcFacto
     {
         if (_disposed) return;
         _disposed = true;
-        _audioDurations.Dispose();
+        _audioLifetime.Cancel();
+        _audioTimer?.Stop();
         _audioPlayer?.Stop();
         StopVideo();
-        _audioPlayer?.Dispose();
+        _audioLifetime.Dispose();
         _thumbnails.Dispose();
         _libVlc?.Dispose();
     }
 
-    private MediaPlayer GetAudioPlayer()
+    private IGalleryAudioBackend GetAudioPlayer()
     {
-        if (_audioPlayer is not null) return _audioPlayer;
-        _audioPlayer = new MediaPlayer(GetLibVlc());
-        _audioPlayer.TimeChanged += (_, _) => NotifyAudioChanged();
-        _audioPlayer.LengthChanged += (_, _) => NotifyAudioChanged();
-        _audioPlayer.Playing += (_, _) => NotifyAudioChanged();
-        _audioPlayer.Paused += (_, _) => NotifyAudioChanged();
-        _audioPlayer.Stopped += (_, _) => NotifyAudioChanged();
-        _audioPlayer.EndReached += (_, _) => NotifyAudioChanged();
-        return _audioPlayer;
+        return _audioPlayer ??= audioBackend ?? throw new InvalidOperationException("The host has not configured Gallery audio playback.");
     }
 
     private LibVLC GetLibVlc()

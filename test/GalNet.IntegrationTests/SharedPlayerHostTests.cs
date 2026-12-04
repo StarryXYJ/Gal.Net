@@ -215,7 +215,7 @@ public sealed class SharedPlayerHostTests
     {
         await SampleUiTests.RunAsync(async () =>
         {
-            var previous = PlayerTextExtension.Resolve;
+            var previous = PlayerTextExtension.Source;
             var marker = new AsyncMarker();
             InvalidOperationException? failure = null;
             try
@@ -233,7 +233,7 @@ public sealed class SharedPlayerHostTests
             catch (InvalidOperationException error) { failure = error; }
             Assert.That(failure, Is.Not.Null);
             Assert.That(marker.Disposals, Is.EqualTo(1));
-            Assert.That(PlayerTextExtension.Resolve, Is.SameAs(previous));
+            Assert.That(PlayerTextExtension.Source, Is.SameAs(previous));
         });
     }
 

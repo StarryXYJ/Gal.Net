@@ -1,4 +1,4 @@
-"""Build a dotnet-new template package from the maintained cross-platform Sample."""
+"""Build a dotnet-new template package from the independently maintained GameApp."""
 import argparse
 import json
 from pathlib import Path
@@ -9,7 +9,7 @@ from xml.sax.saxutils import escape
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SAMPLE = Path('src/Samples/GalNet.Sample.CrossPlatform')
+SAMPLE = Path('src/GameApp/GalNet.GameApp')
 
 
 def change(path, old, new):
@@ -30,38 +30,47 @@ def main():
     work = args.work_directory.resolve()
     subprocess.run(['python', str(ROOT / 'scripts/samples/export-template.py'), '--output', str(work)], check=True)
     (work / 'template-manifest.json').unlink()
-    app = work / SAMPLE / 'GalNet.Sample.CrossPlatform'
-    change(app / 'GalNet.Sample.CrossPlatform.csproj', '<TargetFramework>net10.0</TargetFramework>',
-           '<TargetFramework>net10.0</TargetFramework>\n    <AssemblyName>GalNet.Sample.CrossPlatform</AssemblyName>')
+    app = work / SAMPLE / 'GalNet.GameApp'
+    change(app / 'GalNet.GameApp.csproj', '<TargetFramework>net10.0</TargetFramework>',
+           '<TargetFramework>net10.0</TargetFramework>\n    <AssemblyName>GalNet.GameApp</AssemblyName>')
     for path in (app / 'Localization').glob('*.json'):
         data = json.loads(path.read_text(encoding='utf-8-sig'))
         original = json.dumps(data['App.Title'], ensure_ascii=False)
         change(path, original, '"GALNET_JSON_TITLE"')
     change(app / 'SampleCustomization.cs', 'GameTitle = "GalNet CrossPlatform Sample"',
            'GameTitle = "GALNET_JSON_TITLE"')
-    android = work / SAMPLE / 'GalNet.Sample.CrossPlatform.Android'
-    change(android / 'MainActivity.cs', 'Label = "GalNet.Sample.CrossPlatform.Android"',
+    android = work / SAMPLE / 'GalNet.GameApp.Android'
+    change(android / 'MainActivity.cs', 'Label = "GalNet.GameApp.Android"',
            'Label = "GALNET_JSON_TITLE"')
-    change(android / 'Properties/AndroidManifest.xml', 'android:label="GalNet.Sample.CrossPlatform"',
+    change(android / 'Properties/AndroidManifest.xml', 'android:label="GalNet.GameApp"',
            'android:label="GALNET_XML_TITLE"')
-    change(android / 'GalNet.Sample.CrossPlatform.Android.csproj', 'org.galnet.sample', 'org.example.gameGALNET_APP_ID')
-    ios = work / SAMPLE / 'GalNet.Sample.CrossPlatform.iOS'
-    change(ios / 'Info.plist', '<string>GalNet.Sample.CrossPlatform</string>', '<string>GALNET_XML_TITLE</string>')
-    change(ios / 'Info.plist', 'companyName.GalNet.Sample.CrossPlatform', 'org.example.gameGALNET_APP_ID')
-    change(ios / 'Resources/LaunchScreen.xib', 'text="GalNet.Sample.CrossPlatform"', 'text="GALNET_XML_TITLE"')
-    change(work / SAMPLE / 'GalNet.Sample.CrossPlatform.Browser/wwwroot/index.html',
-           '<title>GalNet.Sample.CrossPlatform.Browser</title>', '<title>GALNET_XML_TITLE</title>')
-    solution = work / SAMPLE / 'GalNet.Sample.CrossPlatform.slnx'
+    change(android / 'GalNet.GameApp.Android.csproj', 'org.galnet.sample', 'org.example.gameGALNET_APP_ID')
+    ios = work / SAMPLE / 'GalNet.GameApp.iOS'
+    change(ios / 'Info.plist', '<string>GalNet.GameApp</string>', '<string>GALNET_XML_TITLE</string>')
+    change(ios / 'Info.plist', 'companyName.GalNet.GameApp', 'org.example.gameGALNET_APP_ID')
+    change(ios / 'Resources/LaunchScreen.xib', 'text="GalNet.GameApp"', 'text="GALNET_XML_TITLE"')
+    change(work / SAMPLE / 'GalNet.GameApp.Browser/wwwroot/index.html',
+           '<title>GalNet.GameApp.Browser</title>', '<title>GALNET_XML_TITLE</title>')
+    solution = work / SAMPLE / 'GalNet.GameApp.slnx'
     solution_text = solution.read_text(encoding='utf-8-sig')
-    solution_text = solution_text.replace('<Project Path="', '<Project Path="src/Samples/GalNet.Sample.CrossPlatform/')
-    solution_text = solution_text.replace('</Solution>',
-        '  <Project Path="src/Samples/GalNet.Sample.Contracts/GalNet.Sample.Contracts.csproj" />\n</Solution>')
-    (work / 'GalNet.Sample.CrossPlatform.slnx').write_text(solution_text, encoding='utf-8')
+    solution_text = solution_text.replace('<Project Path="', '<Project Path="src/GameApp/GalNet.GameApp/')
+    (work / 'GalNet.GameApp.slnx').write_text(solution_text, encoding='utf-8')
     solution.unlink()
-    (work / 'README.md').write_text((ROOT / 'src/Samples/GalNet.Sample.CrossPlatform/Template/DotnetNew.README.md').read_text(encoding='utf-8'), encoding='utf-8')
     props = work / 'Directory.Build.props'
     change(props, '<GalNetUsePackages>true</GalNetUsePackages>',
            f'<GalNetUsePackages>true</GalNetUsePackages>\n    <GalNetPackageVersion Condition="\'$(GalNetPackageVersion)\' == \'\'">{escape(args.version)}</GalNetPackageVersion>')
+    # Preserve C# compiler directives while still allowing template name replacement.
+    for path in work.rglob('*.cs'):
+        source = path.read_text(encoding='utf-8-sig')
+        if re.search(r'^\s*#if\b', source, re.MULTILINE):
+            path.write_text('//-:cnd:noEmit\n' + source + '\n//+:cnd:noEmit\n', encoding='utf-8')
+    # MSBuild conditions belong to the generated project, not the template engine.
+    # Keep name/title replacement active while protecting all MSBuild conditions.
+    for path in work.rglob('*'):
+        if path.is_file() and path.suffix.lower() in ('.csproj', '.props', '.targets'):
+            source = path.read_text(encoding='utf-8-sig')
+            path.write_text('<!--/-:msbuild-conditional:noEmit -->\n' + source +
+                            '\n<!--/+:msbuild-conditional:noEmit -->\n', encoding='utf-8')
     forms = {
         'slash': {'identifier': 'replace', 'pattern': r'\\', 'replacement': r'\\'},
         'quote': {'identifier': 'replace', 'pattern': '"', 'replacement': r'\"'},
@@ -76,7 +85,7 @@ def main():
     config = {
         '$schema': 'http://json.schemastore.org/template', 'author': 'GalNet',
         'identity': 'GalNet.CrossPlatform', 'name': 'GalNet cross-platform game',
-        'shortName': 'galnet-game', 'sourceName': 'GalNet.Sample.CrossPlatform',
+        'shortName': 'galnet-game', 'sourceName': 'GalNet.GameApp',
         'symbols': {
             'title': {'type': 'parameter', 'datatype': 'string', 'description': 'Game title'},
             'gameTitle': {'type': 'generated', 'generator': 'coalesce',

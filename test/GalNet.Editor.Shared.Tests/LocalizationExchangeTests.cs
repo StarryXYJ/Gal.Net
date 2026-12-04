@@ -24,9 +24,10 @@ public sealed class LocalizationExchangeTests
     public void ExchangeTemplateValidatesStableIdentitySourceProofAndDuplicateRows()
     {
         var row = new LocalizationExchangeRow("key", "原文", LocalizationTextState.Fingerprint("原文"), ["group/entry/content"], "Translation");
-        var document = new LocalizationExchangeDocument(1, Guid.NewGuid().ToString("N"), "zh-CN", "en-US", [row], true);
+        var document = new LocalizationExchangeDocument(LocalizationExchange.CurrentVersion, Guid.NewGuid().ToString("N"), "zh-CN", "en-US", [row], true);
         var parsed = LocalizationExchange.Parse(LocalizationExchange.Write(document), "ja-JP");
         Assert.That(parsed.TargetLocale, Is.EqualTo("en-US")); Assert.That(parsed.Rows[0].Key, Is.EqualTo("key"));
+        Assert.Throws<InvalidDataException>(() => LocalizationExchange.Parse(LocalizationExchange.Write(document with { Version = 1 }), "en-US"));
         Assert.Catch(() => LocalizationExchange.Parse(LocalizationExchange.Write(document with { Rows = [row, row] }), "en-US"));
         Assert.Catch(() => LocalizationExchange.Parse(LocalizationExchange.Write(document with { Rows = [row with { SourceText = "Changed without proof" }] }), "en-US"));
     }

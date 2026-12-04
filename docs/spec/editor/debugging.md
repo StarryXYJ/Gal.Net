@@ -8,9 +8,9 @@
 
 Player 修改先同步当前 Runtime 与玩家变量服务，默认 Avalonia 宿主在停止/释放运行时刷新到隔离 profile；Save 修改保留在当前运行，普通保存仍由游戏触发。面板不把“已同步”解释为“已写存档槽”。
 
-当前协议校验版本、随机会话邀请、项目身份和构建内容指纹；请求按 runId/执行代次拒绝过期运行，变量还检查 UID/类型/原值。内容指纹覆盖 Graph、I18n、settings 及存在的 Contracts 目录；另可在 DebugIdentity 中提供 ContractFingerprint。Editor 使用项目已加载契约 DLL 的 SHA256，并通过 `--debug-contract` 传入预期值；Sample 对自己实际加载的 `ProjectSchemas` 程序集计算 SHA256，不匹配即拒绝。自定义 App 必须同样提供实际契约身份，不应直接信任命令行中的预期值。契约指纹不等价于执行模块程序集的代码指纹。
+当前协议校验版本、随机会话邀请、项目身份和构建内容指纹；请求按 runId/执行代次拒绝过期运行，变量还检查 UID/类型/原值。内容指纹覆盖 Graph、I18n、settings 及存在的 Contracts 目录；另可在 DebugIdentity 中提供 ContractFingerprint。Editor 使用项目已加载契约 DLL 的 SHA256 作为会话内版本，并通过 `--debug-contract` 传递；Sample 不以 App DLL 的字节差异拒绝连接。该指纹用于检测编辑会话内的契约变化，不能证明 App 的运行实现兼容。契约指纹不等价于执行模块程序集的代码指纹。
 
-CLI/Editor/App 应使用同一份项目契约构建产物，包括默认只含内置条目的工程；选择 Sample 时需先部署 Sample 对应的 Contracts。Developer 调试组合支持由 Editor 构建并安装完整内容候选：未经过 Group 和当前 Group 未执行作者 Entry 可直接激活；当前已执行前缀变化要求返回 Group 开头；已离开 Group 或非 Entry 内容变化要求重新开始游戏。Contracts 变化仍必须重启调试 App。
+CLI/Editor 按项目选择的来源加载契约；Sample 自定义条目应选择 Sample 的契约。Developer 调试组合支持由 Editor 构建并安装完整内容候选：未经过 Group 和当前 Group 未执行作者 Entry 可直接激活；当前已执行前缀变化要求返回 Group 开头；已离开 Group 或非 Entry 内容变化要求重新开始游戏。Contracts 变化仍必须重启调试 App。
 
 内容更新协议只包含安装最新候选、激活最新候选、激活并返回当前 Group 开头三类操作，不公开内容版本号。Editor 在项目内容保存或原子结构发布后自动构建、安装、分类并提示；Direct 自动激活，Return/Restart 保留待处理动作，菜单和面板热更新按钮仅用于手动重试。App 只保存当前运行内容和最新候选两个对象引用。命令继续按 run ID、generation、当前 Group/index 和活动 primitive 校验原子边界。成功后 Editor 才切换源码/断点映射；失败或超时保留旧映射，不做响应丢失后的内容版本对账。
 

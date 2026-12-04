@@ -2,13 +2,15 @@
 
 ## AOT 当前状态
 
-Editor 仅发布 R2R。桌面 Sample NativeAOT 尚未通过严格链接和运行验收；`-SampleMode Aot/Both` 会明确失败，不回退为 R2R。可复现试编译：
+Editor 仅发布 R2R。CrossPlatform Player 已在 Windows x64 的一次试编译中通过将最终 ILLink/ILC 警告视为错误的 NativeAOT 链接，并完成基础档 VLC 测试内容的窗口启动和日志初探；该试编译包含工作区中其他尚未提交的 AOT 准备改动，完整功能与正式发行流程尚未验收。`-SampleMode Aot/Both` 仍会明确失败，不回退为 R2R。可复现试编译：
 
 ```powershell
 # 旧 Sample 的专属 AOT 探针已退役；当前 CrossPlatform 尚未完成桌面 NativeAOT 验收。
 ```
 
-该诊断构建隔离 RID/AOT 恢复图，不改日常锁文件，最终 ILC/ILLink 警告按错误处理。目前已发现 JSON、反射绑定、主题资源、DI 与第三方裁剪问题。Headless 的 AOT 自检仍见 [NativeAOT 手册](native-aot.md)，不能据此宣称桌面玩家已支持。
+该诊断构建最终 ILLink/ILC 警告按错误处理。Player 使用仅排除未使用的 EnumSelector、Ursa NumericUpDown 和 RangeSlider 模板的 Ursa 主题索引；调整 Ursa 版本时需检查主题资源及 AOT 链接。Headless 的 AOT 自检仍见下文，不能据此宣称完整桌面玩家已支持。
+
+Windows x64 的 GameTestCase 基础视频档测试已通过严格 NativeAOT 发布、契约身份和基础视频格式检查；解压后启动观察到窗口、14 个立绘与 22 个特效资源预加载。此次使用独立构建中间目录避免并发构建冲突，CLI 以与原生编译器相同的契约导出内容。截图、完整剧情、视频实际播放、存读档和正常退出尚未在该包验收；不能据此宣称正式发行已完成。
 
 NativeAOT 是可执行宿主的发布选项，不需要独立 AOT 项目。当前复用 `GalNet.Sample.Headless` 验证引擎后端；普通构建仍使用 JIT。SDK 在 NativeAOT 发布时默认关闭反射 JSON。
 
@@ -64,7 +66,11 @@ resources.Add<ProjectMeta>("project.data", ProjectJsonContext.Default, ".custom"
 
 资源 DTO 需要公开无参构造函数；目录通过泛型工厂创建默认实例。`GameState.JsonOptions` 是冻结的存档设置，扩展应在其副本上组合 resolver，保持命名、未知字段拒绝和枚举约定一致。通用编码使用 `JsonCodec` 或接收 `JsonTypeInfo` 的框架重载；反射关闭且缺少元数据时明确报错。普通桌面 JIT 保留反射兼容入口。
 
+结构表单为数组或字典新增自定义标量结构体时需要可静态调用的初始值工厂。生成字段 schema 时，可公开无参构造的非泛型结构体会获得工厂；手写描述或其他自定义结构体可在集合或元素的 `ValueDescriptor` 上调用 `WithInitialValueFactory(() => new MyValue())`。工厂应保持该类型原有的无参构造语义，并配合 JSON 源生成元数据。未配置工厂时，普通反射模式沿用原有动态创建；关闭反射的发布会明确报告缺少工厂。
+
 ## 验收边界
+
+共享玩家本地化通过 `PlayerTextSource.Create(resolve, value, read)` 注册类型化来源：`resolve` 按 key 返回可通知属性变化的对象，`value` 是用于编译绑定的属性表达式，`read` 同步读取同一属性。宿主设置 `PlayerTextExtension.Source` 并在释放时恢复前一个来源；旧 `PlayerTextExtension.Resolve` 已移除，使用该入口的自定义宿主需要迁移。默认宿主仍使用 DynamicLocalization，GameView 不引用该库。类型化绑定本身不代表完整桌面 NativeAOT 已通过。
 
 Sample 共享 UI 已完成一轮 AOT 准备：输入配置使用源生成 JSON 元数据，数值约束和共享表单 JSON 操作使用显式元数据，GamePage 内容绑定使用类型化 CompiledBinding；内置视觉效果按项目 shader 资源显式创建，不扫描程序集发现工厂。输入配置采用当前 wire 格式。这些改进不等于桌面或 iOS Sample 已支持 NativeAOT，也尚无量化性能或包体收益数据。
 

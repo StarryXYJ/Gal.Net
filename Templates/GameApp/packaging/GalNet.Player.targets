@@ -1,0 +1,53 @@
+<Project>
+  <!-- Re-evaluate after the consumer's project body as well as during early NuGet props import. -->
+  <PropertyGroup Condition="'$(GalNetPlayerMode)' != '' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe' Or '$(GalNetPlayerAssembly)' == 'true')">
+    <EnableGameDebugging Condition="('$(GalNetPlayerMode)' == 'Developer' Or '$(GalNetPlayerMode)' == 'BoundDeveloper')">true</EnableGameDebugging>
+    <EnableGameDebugging Condition="('$(GalNetPlayerMode)' != 'Developer' And '$(GalNetPlayerMode)' != 'BoundDeveloper')">false</EnableGameDebugging>
+    <EnableLaunchArguments Condition="'$(GalNetPlayerMode)' != 'Bound'">true</EnableLaunchArguments>
+    <EnableLaunchArguments Condition="'$(GalNetPlayerMode)' == 'Bound'">false</EnableLaunchArguments>
+    <DefineConstants Condition="'$(EnableGameDebugging)' == 'true'">$(DefineConstants);GALNET_GAME_DEBUG</DefineConstants>
+    <DefineConstants Condition="'$(EnableLaunchArguments)' == 'true'">$(DefineConstants);GALNET_LAUNCH_ARGS</DefineConstants>
+  </PropertyGroup>
+  <Target Name="ValidateGalNetPlayerMode" BeforeTargets="PrepareForBuild;GetAssemblyAttributes"
+          Condition="'$(GalNetPlayerMode)' != '' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe' Or '$(GalNetPlayerAssembly)' == 'true')">
+    <Error Condition="'$(GalNetPlayerMode)' != 'Developer' And '$(GalNetPlayerMode)' != 'Player' And '$(GalNetPlayerMode)' != 'Bound' And '$(GalNetPlayerMode)' != 'BoundDeveloper'"
+           Text="GalNetPlayerMode must be Developer, Player, Bound or BoundDeveloper." />
+    <Error Condition="('$(GalNetPlayerMode)' == 'Bound' Or '$(GalNetPlayerMode)' == 'BoundDeveloper') And ('$(GalNetBoundProjectId)' == '' Or !Exists('$(GalNetGamePackage)'))"
+           Text="Bound mode requires a verified GalNetGamePackage and its GalNetBoundProjectId. Install/inspect your own package to obtain the project identity." />
+    <Error Condition="('$(GalNetPlayerMode)' != 'Bound' And '$(GalNetPlayerMode)' != 'BoundDeveloper') And '$(GalNetBoundProjectId)' != ''"
+           Text="Only Bound mode accepts GalNetBoundProjectId." />
+    <Error Condition="(('$(GalNetPlayerMode)' == 'Developer' Or '$(GalNetPlayerMode)' == 'BoundDeveloper') And '$(EnableGameDebugging)' != 'true') Or (('$(GalNetPlayerMode)' != 'Developer' And '$(GalNetPlayerMode)' != 'BoundDeveloper') And '$(EnableGameDebugging)' != 'false')"
+           Text="EnableGameDebugging conflicts with GalNetPlayerMode." />
+    <Error Condition="('$(GalNetPlayerMode)' == 'Bound' And '$(EnableLaunchArguments)' != 'false') Or ('$(GalNetPlayerMode)' != 'Bound' And '$(EnableLaunchArguments)' != 'true')"
+           Text="EnableLaunchArguments conflicts with GalNetPlayerMode." />
+    <ItemGroup>
+      <AssemblyMetadata Include="GalNetPlayerMode" Value="$(GalNetPlayerMode)" />
+      <AssemblyMetadata Include="GalNetBoundProjectId" Value="$(GalNetBoundProjectId)" Condition="('$(GalNetPlayerMode)' == 'Bound' Or '$(GalNetPlayerMode)' == 'BoundDeveloper')" />
+    </ItemGroup>
+  </Target>
+  <!-- Capture the exact IL inputs before native compilation so compose can verify
+       the authoring contracts without treating the native executable as an IL app. -->
+  <Target Name="CaptureGalNetAotContracts" BeforeTargets="IlcCompile" DependsOnTargets="ComputeIlcCompileInputs"
+          Condition="'$(PublishAot)' == 'true' And '$(GalNetEmitAotContracts)' == 'true' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe' Or '$(TargetPlatformIdentifier)' == 'android')">
+    <ItemGroup>
+      <_GalNetAotCore Include="@(IlcReference)" Condition="'%(IlcReference.Filename)' == 'GalNet.Core'" />
+      <_GalNetAotBuiltins Include="@(IlcReference)" Condition="'%(IlcReference.Filename)' == 'GalNet.Contracts.Builtins'" />
+      <_GalNetAotContract Include="@(_GalNetAotCore);@(_GalNetAotBuiltins)" />
+      <_GalNetAotContract Include="@(IlcReference)" Condition="'%(IlcReference.Filename)' == 'GalNet.Project.Contracts'" />
+    </ItemGroup>
+    <Error Condition="'@(_GalNetAotCore->Count())' != '1' Or '@(_GalNetAotBuiltins->Count())' != '1' Or '@(_GalNetAotContract->Count())' &gt; '3'" Text="Native AOT publication requires unique GalNet Core and Builtins compiler inputs." />
+    <MakeDir Directories="$(IntermediateOutputPath)galnet-aot-contracts" />
+    <Copy SourceFiles="@(_GalNetAotContract)" DestinationFolder="$(IntermediateOutputPath)galnet-aot-contracts" />
+  </Target>
+  <Target Name="PublishGalNetAotContracts" AfterTargets="Publish"
+          Condition="'$(PublishAot)' == 'true' And '$(GalNetEmitAotContracts)' == 'true' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe' Or '$(TargetPlatformIdentifier)' == 'android')">
+    <ItemGroup>
+      <_GalNetAotContractSnapshot Include="@(_GalNetAotContract->'$(IntermediateOutputPath)galnet-aot-contracts/%(Filename)%(Extension)')" />
+    </ItemGroup>
+
+    <GetFileHash Files="@(_GalNetAotContract)" Algorithm="SHA256"><Output TaskParameter="Items" ItemName="_GalNetAotInputHash" /></GetFileHash>
+    <GetFileHash Files="@(_GalNetAotContract->'$(IntermediateOutputPath)galnet-aot-contracts/%(Filename)%(Extension)')" Algorithm="SHA256"><Output TaskParameter="Items" ItemName="_GalNetAotSnapshotHash" /></GetFileHash>
+    <Error Condition="'@(_GalNetAotInputHash->'%(FileHash)', ';')' != '@(_GalNetAotSnapshotHash->'%(FileHash)', ';')'" Text="Native AOT contract compiler inputs changed during publication." />
+    <Copy SourceFiles="@(_GalNetAotContractSnapshot)" DestinationFolder="$(PublishDir)contracts" />
+  </Target>
+</Project>

@@ -47,16 +47,14 @@ public static class SampleCustomization
         var fluent = new global::Avalonia.Themes.Fluent.FluentTheme();
         fluent.Palettes[global::Avalonia.Styling.ThemeVariant.Light] = palette.CreateFluentPalette();
         fluent.Palettes[global::Avalonia.Styling.ThemeVariant.Dark] = palette.CreateFluentPalette();
-        var origin = new Uri("avares://GalNet.Sample.CrossPlatform/");
         var styles = new global::Avalonia.Styling.Styles
         {
             fluent,
-            new global::Avalonia.Markup.Xaml.Styling.StyleInclude(origin) { Source = new Uri("avares://GalNet.Avalonia.GameView/Styles/Controls.axaml") },
-            new global::Avalonia.Markup.Xaml.Styling.StyleInclude(origin) { Source = new Uri(origin, "Styles/Player.axaml") }
+            new Styles.PlayerIncludes()
         };
         styles.Resources["GalNet.Theme.FontFamily"] = GameTypography.UiFontFamily;
         styles.Resources.MergedDictionaries.Add(palette.CreateResources());
-        styles.Resources.MergedDictionaries.Add(new global::Avalonia.Markup.Xaml.Styling.ResourceInclude(origin) { Source = new Uri(origin, "Styles/Dimensions.axaml") });
+        styles.Resources.MergedDictionaries.Add(new Styles.PlayerDimensions());
         if (OperatingSystem.IsAndroid() || OperatingSystem.IsIOS())
             styles.Resources["GalNet.Theme.ControlMinHeight"] = 44d;
         PlayerTypography.Apply(styles.Resources, PlayerTypography.Default);

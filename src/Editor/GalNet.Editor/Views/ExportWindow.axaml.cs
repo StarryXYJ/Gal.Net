@@ -26,7 +26,8 @@ public partial class ExportWindow : UrsaWindow
                 var mainWindow = Owner as MainWindow;
                 progressWindow.Close();
                 Close();
-                mainWindow?.ShowSuccessToast($"{viewModel.L["Export.Success"]} {Path.GetFileName(result.PackagePath)}");
+                var message = viewModel.IsApplicationMode ? viewModel.L["Export.ApplicationSuccess"] : viewModel.L["Export.Success"];
+                mainWindow?.ShowSuccessToast($"{message} {Path.GetFileName(result.PackagePath)}");
                 return;
             }
 

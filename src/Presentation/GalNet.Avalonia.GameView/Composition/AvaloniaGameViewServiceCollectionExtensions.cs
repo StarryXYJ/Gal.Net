@@ -32,10 +32,11 @@ public static class AvaloniaGameViewServiceCollectionExtensions
         }
         services.AddSingleton(registry);
         services.AddSingleton(galleries.Build());
-        foreach (var viewModelType in views.ViewModelTypes)
-            if (typeof(PageViewModelBase).IsAssignableFrom(viewModelType)) services.TryAddScoped(viewModelType);
-        foreach (var viewType in views.ViewTypes)
-            if (!typeof(ScreenshotDialog).IsAssignableFrom(viewType)) services.TryAddScoped(viewType);
+        foreach (var registration in views.Registrations)
+        {
+            if (typeof(PageViewModelBase).IsAssignableFrom(registration.ViewModel)) services.TryAddScoped(registration.ViewModel);
+            if (!typeof(ScreenshotDialog).IsAssignableFrom(registration.View)) services.TryAddScoped(registration.View);
+        }
         services.TryAddSingleton(_ => LibVlcFactory.Default);
         services.TryAddScoped<GameNavigationTransitionCoordinator>();
         services.TryAddScoped<IGameNavigationTransitionCoordinator>(provider => provider.GetRequiredService<GameNavigationTransitionCoordinator>());

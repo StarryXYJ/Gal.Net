@@ -26,11 +26,11 @@ pwsh -NoProfile -File scripts/release/Release.ps1 -Target NuGet -Version 0.1.0-d
 pwsh -File scripts/release/Release.ps1 -Target NuGet -Tag v1.2.3
 ```
 
-Release workflow 监听 master 与版本 tag push；发现候选后调用 `release-build.yml`，同一 tag 串行，已公开版本直接跳过。checkout 固定为 tag commit，并校验精确 tag 与 master 归属。NuGet 消费者校验、Windows/Linux 桌面发布、Android Mono AOT 发布并行执行；桌面发布自包含版本，Linux 包含私有媒体闭包。发行不重复跑完整 CI 测试，也不再调用旧 Windows Sample 的应用打包链路。
+Release workflow 监听 master 与版本 tag push；发现候选后调用 `release-build.yml`，同一 tag 串行，已公开版本直接跳过。checkout 固定为 tag commit，并校验精确 tag 与 master 归属。NuGet 消费者校验、Windows/Linux 桌面发布及 Android 发布并行执行；Editor 自包含，Sample 使用 Native AOT 和基础视频档。发行不重复跑完整 CI 测试。
 
 NuGet 候选同时生成同版本的 `GalNet.Templates`，用候选包源安装模板、生成项目并构建 Desktop 消费者。模板验证通过后才封存候选；发布前要求该验证结果与模板包均存在，并在引擎包之后推送模板。公开发布成功后可使用 `dotnet new install GalNet.Templates`；生成项目仍需取得对应版本的引擎包。
 
-公开应用矩阵为：Windows/Linux 各一份自包含 Editor 和绑定 GameTestCase 的 Sample Demo；Android 一份 Bound ARM64 Mono AOT APK，共五个应用附件。Player 是导出 Demo 的中间产物，不单独发布；Developer、框架依赖版本和独立契约 ZIP 不再作为 Release 附件。桌面包使用普通 IL，不以旧文件名宣称 R2R。Windows 使用 ZIP，Linux 使用保留权限的 tar.gz。NuGet 仍独立构建并通过外部消费者校验；需要纯 Sample 运行包来组合自己的游戏时，可按[游戏分发](game-distribution.md)从源码构建。
+公开应用矩阵为：Windows/Linux 各一份自包含 Editor 和包含 GameTestCase 的 Native AOT Sample Demo；Android 一份绑定 GameTestCase 的 ARM64 Native AOT APK，共五个应用附件。三个 Demo 使用基础 VLC 视频档。桌面 Demo 是 Player 模式；Developer、框架依赖版本和独立契约 ZIP 不作为 Release 附件。Windows 使用 ZIP，Linux 使用保留权限的 tar.gz。NuGet 与独立 GameApp 模板构建并通过外部消费者校验；需要自己的游戏时，可按[游戏分发](game-distribution.md)从源码构建。
 
 `cross-platform-release.py` 校验原始载荷、内容/宿主契约身份与归档内容；最终按来源 commit、版本、完整平台/部署矩阵和文件哈希封存 schemaVersion 2 索引，附件缺失或混入其他版本时拒绝发布。publish 下载同一候选的全部平台产物后封存并上传，不重新编译；ZIP/tar.gz/APK/nupkg artifact 不再重复压缩。`workflow_dispatch` 也完成完整矩阵封存，但只上传候选 artifact，不公开发布。
 

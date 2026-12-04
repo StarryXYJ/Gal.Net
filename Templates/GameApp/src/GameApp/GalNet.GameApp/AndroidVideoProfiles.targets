@@ -1,0 +1,91 @@
+<Project>
+  <!-- Run the repository-owned checker without invoking a shell with game paths. -->
+  <UsingTask TaskName="GalNetCheckAndroidVideoProfile" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Tool ParameterType="System.String" Required="true" />
+      <Content ParameterType="System.String" Required="true" />
+      <Work ParameterType="System.String" Required="true" />
+      <Profile ParameterType="System.String" Output="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System" />
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Diagnostics" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        if (!File.Exists(Tool)) { Log.LogError("The GalNet video checker is missing: " + Tool + ". Set GalNetVideoCheckTool to the trusted GalNet.Editor.Headless executable or DLL."); return false; }
+        Directory.CreateDirectory(Work);
+        var result = Path.Combine(Work, "android-video-profile-" + Guid.NewGuid().ToString("N") + ".txt");
+        try {
+          var tool = Path.GetFullPath(Tool);
+          var managed = tool.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
+          var start = new ProcessStartInfo(managed ? "dotnet" : tool) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+          var arguments = (System.Collections.IList)typeof(ProcessStartInfo).GetProperty("ArgumentList").GetValue(start);
+          if (managed) arguments.Add(tool);
+          foreach (var arg in new[] { "video-check", "--content", Path.GetFullPath(Content), "--work", Path.GetFullPath(Work), "--profile-output", result }) arguments.Add(arg);
+          using (var process = Process.Start(start)) {
+            if (process == null) { Log.LogError("Could not start the GalNet video checker."); return false; }
+            var output = process.StandardOutput.ReadToEndAsync();
+            var error = process.StandardError.ReadToEndAsync();
+            process.WaitForExit();
+            if (process.ExitCode != 0) { Log.LogError("Video profile verification failed: " + output.Result + error.Result); return false; }
+          }
+          Profile = File.ReadAllText(result).Trim();
+          if (Profile != "none" && Profile != "basic" && Profile != "extended" && Profile != "full") { Log.LogError("Invalid checked video profile."); return false; }
+        } finally { if (File.Exists(result)) File.Delete(result); }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <PropertyGroup>
+    <GalNetVideoCheckTool Condition="'$(GalNetVideoCheckTool)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../Editor/GalNet.Editor.Headless/bin/Release/net10.0/GalNet.Editor.Headless.dll'))</GalNetVideoCheckTool>
+  </PropertyGroup>
+  <ItemGroup>
+    <_GalNetVideoNotice Include="$(MSBuildThisFileDirectory)VideoProfiles/Notices/*">
+      <Link>video-profile-notices/%(Filename)%(Extension)</Link>
+    </_GalNetVideoNotice>
+  </ItemGroup>
+  <Target Name="SelectAndroidVideoProfile" BeforeTargets="_CheckProjectItems" Condition="'$(GalNetGamePackage)' != '' And '$(DesignTimeBuild)' != 'true'">
+    <GalNetCheckAndroidVideoProfile Tool="$(GalNetVideoCheckTool)" Content="$(GalNetGamePackage)" Work="$(IntermediateOutputPath)video-check">
+      <Output TaskParameter="Profile" PropertyName="_GalNetVideoProfile" />
+    </GalNetCheckAndroidVideoProfile>
+    <ItemGroup Condition="'$(_GalNetVideoProfile)' != 'full'">
+      <_GalNetOldVlc Include="@(AndroidNativeLibrary)" Condition="'%(AndroidNativeLibrary.Filename)%(AndroidNativeLibrary.Extension)' == 'libvlc.so' And '%(AndroidNativeLibrary.DefiningProjectName)' == 'VideoLAN.LibVLC.Android'" />
+      <AndroidNativeLibrary Remove="@(_GalNetOldVlc)" />
+      <_GalNetUnexpectedVlc Include="@(AndroidNativeLibrary)" Condition="'%(AndroidNativeLibrary.Filename)%(AndroidNativeLibrary.Extension)' == 'libvlc.so'" />
+    </ItemGroup>
+    <Error Condition="'@(_GalNetUnexpectedVlc)' != ''" Text="The selected Android video profile cannot be combined with another libvlc.so: @(_GalNetUnexpectedVlc)." />
+    <ItemGroup Condition="'$(_GalNetVideoProfile)' == 'basic' Or '$(_GalNetVideoProfile)' == 'extended'">
+      <_GalNetVideoRid Include="$([MSBuild]::Unescape('$(RuntimeIdentifiers)'));$([MSBuild]::Unescape('$(RuntimeIdentifier)'))" />
+      <_GalNetBadVideoRid Include="@(_GalNetVideoRid)" Condition="'%(_GalNetVideoRid.Identity)' != 'android-arm64' And '%(_GalNetVideoRid.Identity)' != 'android-x64'" />
+      <_GalNetVideoLibrary Include="$(MSBuildThisFileDirectory)VideoProfiles/android/$(_GalNetVideoProfile)/arm64-v8a/libvlc.so" Condition="$([System.String]::Copy('$(RuntimeIdentifiers);$(RuntimeIdentifier)').Contains('android-arm64'))">
+        <Abi>arm64-v8a</Abi>
+        <ExpectedHash Condition="'$(_GalNetVideoProfile)' == 'basic'">77B9EDE15D34285A99222F0CE77F0D8F098DF45DA0EF49A8F0289673BA7FD8BA</ExpectedHash>
+        <ExpectedHash Condition="'$(_GalNetVideoProfile)' == 'extended'">E632948FF9070C3D46217D763C72CF28E510FC34608EAFD345667E1C8C620399</ExpectedHash>
+      </_GalNetVideoLibrary>
+      <_GalNetVideoLibrary Include="$(MSBuildThisFileDirectory)VideoProfiles/android/$(_GalNetVideoProfile)/x86_64/libvlc.so" Condition="$([System.String]::Copy('$(RuntimeIdentifiers);$(RuntimeIdentifier)').Contains('android-x64'))">
+        <Abi>x86_64</Abi>
+        <ExpectedHash Condition="'$(_GalNetVideoProfile)' == 'basic'">9B726572B25DDC80EB32254A067381942C50696BC4BD1F7C61C6BBE657DDC728</ExpectedHash>
+        <ExpectedHash Condition="'$(_GalNetVideoProfile)' == 'extended'">76BCB0C8D9D59D342655043F53A4E9046201BF94CEBEE9AD36F0304EDF4B8E8A</ExpectedHash>
+      </_GalNetVideoLibrary>
+    </ItemGroup>
+    <Error Condition="'@(_GalNetBadVideoRid)' != ''" Text="The selected Android video profile has no payload for: @(_GalNetBadVideoRid)." />
+    <Error Condition="('$(_GalNetVideoProfile)' == 'basic' Or '$(_GalNetVideoProfile)' == 'extended') And '@(_GalNetVideoLibrary)' == ''" Text="An Android runtime identifier is required for the selected video profile." />
+    <Error Condition="'@(_GalNetVideoLibrary)' != '' And !Exists('%(_GalNetVideoLibrary.Identity)')" Text="The selected Android video profile payload is missing: %(_GalNetVideoLibrary.Identity)" />
+    <GetFileHash Files="@(_GalNetVideoLibrary)" Algorithm="SHA256" Condition="'@(_GalNetVideoLibrary)' != ''">
+      <Output TaskParameter="Items" ItemName="_GalNetHashedVideoLibrary" />
+    </GetFileHash>
+    <Error Condition="'@(_GalNetHashedVideoLibrary)' != '' And '%(_GalNetHashedVideoLibrary.FileHash)' != '%(_GalNetHashedVideoLibrary.ExpectedHash)'" Text="Android video profile payload hash mismatch: %(_GalNetHashedVideoLibrary.Identity)" />
+    <ItemGroup>
+      <AndroidNativeLibrary Include="@(_GalNetVideoLibrary)" />
+      <AndroidAsset Include="@(_GalNetVideoNotice)" Condition="'@(_GalNetVideoLibrary)' != ''" />
+    </ItemGroup>
+  </Target>
+  <!-- Android's incremental packaging compares file timestamps, so changing to an
+       older game or VLC payload can otherwise reuse the previous APK contents. -->
+  <Target Name="RefreshAndroidBundledGameAsset" BeforeTargets="_GenerateAndroidAssetsDir" DependsOnTargets="SelectAndroidVideoProfile" Condition="'$(GalNetGamePackage)' != '' And '$(DesignTimeBuild)' != 'true'">
+    <Delete Files="$(MonoAndroidAssetsDirIntermediate)game.galpak" />
+  </Target>
+  <Target Name="RefreshAndroidVideoPackage" BeforeTargets="_BuildApkEmbed;_BuildApkFastDev" Condition="'$(GalNetGamePackage)' != '' And '$(DesignTimeBuild)' != 'true'">
+    <Delete Files="$(ApkFileIntermediate);$(_AppBundleIntermediate)" />
+  </Target>
+</Project>

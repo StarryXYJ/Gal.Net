@@ -93,7 +93,8 @@ public sealed class RecursivePropertyTests
         var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
         using var doc = new ValueDocument(new("root", new(typeof(RecursiveDto), jsonOptions: options)), Json("""{"caption/~":"key","child":{"caption/~":"nested"},"extra":{"x":1}}"""));
         var nodes = doc.GetIterator().ToArray();
-        Assert.That(doc.FindProperty(["child"])!.Structure, Is.SameAs(doc.Root.Structure), "Recursive types reuse metadata instead of expanding another schema tree.");
+        Assert.That(doc.FindProperty(["child"])!.Structure.Members.Select(member => member.WireName),
+            Is.EqualTo(doc.Root.Structure.Members.Select(member => member.WireName)), "Recursive values retain the same wire schema.");
         Assert.That(nodes.Where(node => node.Field.Semantic == FieldValueSemantic.LocalizedText).Select(node => node.Path.ToJsonPointer()),
             Is.EquivalentTo(new[] { "/caption~1~0", "/child/caption~1~0" }));
         Assert.That(nodes.Single(node => node.Path.ToJsonPointer() == "/extra").Issue!.Code, Is.EqualTo("field.unknown"));

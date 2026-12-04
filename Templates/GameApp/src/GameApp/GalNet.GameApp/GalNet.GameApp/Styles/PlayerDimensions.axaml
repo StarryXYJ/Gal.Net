@@ -1,0 +1,3 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="GalNet.GameApp.Styles.PlayerDimensions">
+  <ResourceDictionary.MergedDictionaries><ResourceInclude Source="avares://GalNet.GameApp/Styles/Dimensions.axaml" /></ResourceDictionary.MergedDictionaries>
+</ResourceDictionary>

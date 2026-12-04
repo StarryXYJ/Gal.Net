@@ -1,7 +1,7 @@
-<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:input="using:GalNet.Avalonia.GameView.Input" xmlns:page="using:GalNet.Avalonia.GameView.Page" xmlns:text="using:GalNet.Avalonia.GameView.MarkupExtensions">
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:input="using:GalNet.Avalonia.GameView.Input" xmlns:page="using:GalNet.Avalonia.GameView.Page" xmlns:text="using:GalNet.Avalonia.GameView.MarkupExtensions" xmlns:presentation="using:GalNet.Avalonia.GameView.Presentation">
   <Style Selector="page|SkipConfirmation">
     <Setter Property="Template">
-      <ControlTemplate x:CompileBindings="False">
+      <ControlTemplate x:CompileBindings="True" x:DataType="presentation:GamePresentationState">
         <Grid Background="#80000000">
           <Border MaxWidth="360" Margin="16" Padding="24" CornerRadius="6" Background="{DynamicResource GalNet.Brush.Surface}"
                   BorderBrush="{DynamicResource GalNet.Brush.Border}" BorderThickness="1" HorizontalAlignment="Center" VerticalAlignment="Center">

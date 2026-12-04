@@ -10,8 +10,8 @@ public sealed class EffectInstance : AnimatableSceneInstance
 
     public override string Id { get; init; } = "";
     public string EffectId { get; init; } = "";
-    /// <summary>Optional renderer program resource. Empty identifies a legacy host-owned effect.</summary>
     private string _programResource = "";
+    /// <summary>Renderer program resource. Custom presenters may resolve an effect by its ID instead.</summary>
     public string ProgramResource
     {
         get => _programResource;

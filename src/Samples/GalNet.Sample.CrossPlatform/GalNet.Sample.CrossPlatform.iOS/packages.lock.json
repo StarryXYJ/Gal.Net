@@ -1,7 +1,7 @@
 {
   "version": 2,
   "dependencies": {
-    "net10.0-ios27.0": {
+    "net10.0-ios26.5": {
       "Avalonia.iOS": {
         "type": "Direct",
         "requested": "[12.0.5, )",
@@ -185,7 +185,7 @@
           "GalNet.Debugging": "[1.0.0, )",
           "Irihi.Ursa": "[2.1.0, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.0, )",
-          "Serilog": "[4.2.0, )"
+          "Serilog": "[4.3.1, )"
         }
       },
       "galnet.avalonia.gamehost": {
@@ -226,7 +226,7 @@
           "Irihi.Ursa": "[2.1.0, )",
           "LibVLCSharp": "[3.10.0, )",
           "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.0, )",
-          "Serilog": "[4.2.0, )"
+          "Serilog": "[4.3.1, )"
         }
       },
       "galnet.avalonia.rendering": {
@@ -330,7 +330,7 @@
         "dependencies": {
           "CoreCLR-NCalc": "[3.1.253, )",
           "GalNet.Core": "[1.0.0, )",
-          "Serilog": "[4.2.0, )"
+          "Serilog": "[4.3.1, )"
         }
       },
       "galnet.sample.crossplatform": {
@@ -499,9 +499,9 @@
       },
       "Serilog": {
         "type": "CentralTransitive",
-        "requested": "[4.2.0, )",
-        "resolved": "4.2.0",
-        "contentHash": "gmoWVOvKgbME8TYR+gwMf7osROiWAURterc6Rt2dQyX7wtjZYpqFiA/pY6ztjGQKKV62GGCyOcmtP1UKMHgSmA=="
+        "requested": "[4.3.1, )",
+        "resolved": "4.3.1",
+        "contentHash": "savYe7h5yRlkqBVOwP8cIRDOdqKiPmYCU4W87JH38sBmcKD5EBoXvQIw6bNEvZ/pTe1gsiye3VFCzBsoppGkXQ=="
       },
       "Serilog.Sinks.Console": {
         "type": "CentralTransitive",
@@ -522,7 +522,7 @@
         }
       }
     },
-    "net10.0-ios27.0/iossimulator-x64": {
+    "net10.0-ios26.5/iossimulator-x64": {
       "SDL3-CS.Linux": {
         "type": "Direct",
         "requested": "[3.4.18.1, )",

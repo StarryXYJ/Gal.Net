@@ -116,6 +116,13 @@ public sealed class FieldSchemaGenerator : IIncrementalGenerator
                     collection.ContainingNamespace.ToDisplayString() == "System.Collections.Generic") { schemaType = collection.TypeArguments.Last(); continue; }
                 break;
             }
+            if (schemaType is INamedTypeSymbol initialType && initialType.TypeKind == TypeKind.Struct &&
+                initialType.SpecialType == SpecialType.None && !initialType.IsGenericType && !initialType.IsRefLikeType &&
+                initialType.InstanceConstructors.Any(constructor => constructor.Parameters.Length == 0 && constructor.DeclaredAccessibility == Accessibility.Public) &&
+                !initialType.GetMembers().OfType<IPropertySymbol>().Any(property => property.IsRequired) &&
+                !initialType.GetMembers().OfType<IFieldSymbol>().Any(member => member.IsRequired))
+                code.Append("v").Append(i).Append(" = v").Append(i).Append(".WithInitialValueFactory(static () => new ")
+                    .Append(initialType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)).AppendLine("());");
             if (schemaType.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() == "GalNet.Core.Parameters.GenerateFieldSchemaAttribute"))
                 code.Append("v").Append(i).Append(" = v").Append(i).Append(".WithSchemaProvider(static () => ")
                     .Append(schemaType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)).AppendLine(".Schema);");

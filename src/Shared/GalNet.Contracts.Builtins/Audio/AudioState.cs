@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using GalNet.Core.Serialization;
 
 namespace GalNet.Contracts.Builtins.Audio;
@@ -7,6 +8,7 @@ namespace GalNet.Contracts.Builtins.Audio;
 public sealed class AudioItemState
 {
     public string Id { get; init; } = Guid.NewGuid().ToString("N");
+    [JsonRequired]
     public int CompletedIterations { get; set; }
     public AudioPlayRequest Request { get; set; } = new("", "", AudioPlacement.Enqueue);
 }

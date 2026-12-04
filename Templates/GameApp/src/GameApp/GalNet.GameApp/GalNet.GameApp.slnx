@@ -1,0 +1,11 @@
+﻿<Solution>
+  <Project Path="GalNet.GameApp.Android/GalNet.GameApp.Android.csproj">
+    <Deploy />
+  </Project>
+  <Project Path="GalNet.GameApp.Browser/GalNet.GameApp.Browser.csproj" />
+  <Project Path="GalNet.GameApp.Desktop/GalNet.GameApp.Desktop.csproj" />
+  <Project Path="GalNet.GameApp.iOS/GalNet.GameApp.iOS.csproj">
+    <Deploy />
+  </Project>
+  <Project Path="GalNet.GameApp/GalNet.GameApp.csproj" />
+</Solution>

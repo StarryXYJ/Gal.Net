@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace GalNet.Contracts.Builtins.Audio;
 
@@ -83,8 +84,8 @@ public sealed record AudioPlayRequest(
     AudioPlacement Placement,
     float Gain = 1f,
     float FadeInSeconds = 0f,
-    int LoopCount = 1,
-    AudioCompletion Completion = AudioCompletion.Discard,
+    [property: JsonRequired] int LoopCount = 1,
+    [property: JsonRequired] AudioCompletion Completion = AudioCompletion.Discard,
     float FadeOutSeconds = 0f)
 {
     public bool AnnounceName { get; init; }

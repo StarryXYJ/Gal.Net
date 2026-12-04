@@ -16,6 +16,27 @@ namespace GeneralTest.Entry;
 public sealed class TypedBuiltinAuthoringTests
 {
     [Test]
+    public void LayerTransformRequiresJsonObject()
+    {
+        var catalog = new TargetProfileEntryCatalog([BuiltinSchemas.CreateLayersModule()]);
+        var compiled = Compile(catalog, BuiltinEntryIds.ShowLayer, new { handleId = "hero", assetId = "portrait", transform = new { x = 12 } });
+        Assert.That(compiled.Arguments.GetProperty("transform").GetProperty("x").GetInt32(), Is.EqualTo(12));
+
+        Assert.That(() => Compile(catalog, BuiltinEntryIds.ShowLayer, new { handleId = "hero", assetId = "portrait", transform = "{\"x\":12}" }),
+            Throws.TypeOf<InvalidDataException>().With.Message.Contains("transform"));
+    }
+
+    [Test]
+    public void CrossFadeAcceptsNullTransformAndRejectsJsonString()
+    {
+        var catalog = new TargetProfileEntryCatalog(BuiltinSchemas.CreateAllModules());
+        var arguments = new { playbackHandleId = "play", oldHandleId = "old", newHandleId = "new", assetId = "asset", transform = (string?)null };
+        Assert.That(Compile(catalog, BuiltinEntryIds.CrossFadeTransition, arguments).TypeId, Is.EqualTo(BuiltinEntryIds.PlayTimeline));
+        Assert.That(() => Compile(catalog, BuiltinEntryIds.CrossFadeTransition, arguments with { transform = "{\"x\":12}" }),
+            Throws.TypeOf<InvalidDataException>().With.Message.Contains("transform"));
+    }
+
+    [Test]
     public void AllAnimationCurvesAppearInChoicesAndSurviveCompilation()
     {
         var catalog = new TargetProfileEntryCatalog(BuiltinSchemas.CreateAllModules());

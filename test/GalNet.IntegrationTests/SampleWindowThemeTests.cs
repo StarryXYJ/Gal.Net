@@ -41,7 +41,7 @@ public sealed class SampleWindowThemeTests
             });
             var localization = host.Services.GetRequiredService<IPlayerLocalization>();
             localization.CultureService.SetCulture("zh-CN");
-            PlayerTextExtension.Resolve = localization.GetString;
+            PlayerTextExtension.Source = PlayerTextSource.Create(localization.GetString, text => text.Value, text => text.Value);
             var semi = new Semi.Avalonia.SemiTheme();
             Application.Current!.Styles.Add(semi);
             var menu = new DebugMenuView
@@ -85,7 +85,7 @@ public sealed class SampleWindowThemeTests
             await using var provider = services.BuildServiceProvider();
             await using var scope = provider.CreateAsyncScope();
             var localization = scope.ServiceProvider.GetRequiredService<IPlayerLocalization>();
-            PlayerTextExtension.Resolve = localization.GetString;
+            PlayerTextExtension.Source = PlayerTextSource.Create(localization.GetString, text => text.Value, text => text.Value);
             var semi = new Semi.Avalonia.SemiTheme();
             var ursa = new Ursa.Themes.Semi.UrsaSemiTheme();
             Application.Current!.Styles.Add(semi);

@@ -172,7 +172,7 @@ public static class GamePackageExporter
             var complete = options.DeclaredCompleteResources.Select(id => available.Any(file => StringComparer.OrdinalIgnoreCase.Equals(file.Id, id)) ? id : StoryResourceIds.Group(id)).ToArray();
             var plan = ContentPackagePlanner.Plan(available, roots, types, options.MaxPakBytes, complete, token);
             var content = ContentFiles(privateStage, gallery).ToArray();
-            var contracts = ReadContractIdentity(source, catalog);
+            var contracts = ReadContractIdentity(catalog);
             using var buildHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             buildHash.AppendData(Encoding.UTF8.GetBytes(projectId + "\n"));
             // The same logical resources can be split differently after a default/algorithm change.
@@ -281,14 +281,13 @@ public static class GamePackageExporter
         return JsonSerializer.SerializeToUtf8Bytes(document.RootElement);
     }
 
-    private static List<GalpakFileEntry> ReadContractIdentity(string projectRoot, IEntryCatalog catalog)
+    private static List<GalpakFileEntry> ReadContractIdentity(IEntryCatalog catalog)
     {
         var captured = ProjectSchemaContext.GetContractIdentity(catalog);
         if (captured is null) return [];
-        var directory = Path.Combine(projectRoot, ProjectSchemaContext.ContractsDirectory);
-        if (!captured.SequenceEqual(ProjectContractSource.ReadIdentity(directory)))
+        if (!captured.Files.SequenceEqual(ProjectContractSource.ReadIdentity(captured.Directory)))
             throw new InvalidOperationException("Project contracts changed. Reopen the project before exporting.");
-        return captured.ToList();
+        return captured.Files.ToList();
     }
 
     private static string DecodeJson(byte[] bytes) => LocalizationJson.Decode(bytes);

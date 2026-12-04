@@ -44,10 +44,10 @@ public static class BuiltinSchemas
 
     public static IEntryModule CreateLayersModule() => new DefaultEntryModule("layers",
     [
-        DefaultPrimitiveEntryBase.ForDto<LayerShowOptions>(BuiltinEntryIds.ShowLayer),
-        DefaultPrimitiveEntryBase.ForDto<LayerColorOptions>(BuiltinEntryIds.ShowColorLayer),
+        DefaultPrimitiveEntryBase.ForDto<LayerShowOptions>(BuiltinEntryIds.ShowLayer, BuiltinArgumentValidation.ValidateLayerObjects),
+        DefaultPrimitiveEntryBase.ForDto<LayerColorOptions>(BuiltinEntryIds.ShowColorLayer, BuiltinArgumentValidation.ValidateLayerObjects),
         DefaultPrimitiveEntryBase.ForDto<LayerHandleOptions>(BuiltinEntryIds.HideLayer),
-        DefaultPrimitiveEntryBase.ForDto<LayerMoveOptions>(BuiltinEntryIds.MoveLayer),
+        DefaultPrimitiveEntryBase.ForDto<LayerMoveOptions>(BuiltinEntryIds.MoveLayer, BuiltinArgumentValidation.ValidateLayerObjects),
         DefaultPrimitiveEntryBase.ForDto<LayerReplaceOptions>(BuiltinEntryIds.ReplaceLayer),
         DefaultPrimitiveEntryBase.ForDto<VariantsShowOptions>(BuiltinEntryIds.ShowVariants, VariantsArgumentValidation.Show, validatePartialArguments: static _ => { }),
         DefaultPrimitiveEntryBase.ForDto<VariantsSelectOptions>(BuiltinEntryIds.SelectVariants, VariantsArgumentValidation.Select, validatePartialArguments: static _ => { })

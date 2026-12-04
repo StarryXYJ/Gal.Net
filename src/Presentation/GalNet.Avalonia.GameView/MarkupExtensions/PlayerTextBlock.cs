@@ -40,7 +40,7 @@ public sealed class PlayerTextBlock : TextBlock
         _binding = null;
         IsVisible = !string.IsNullOrWhiteSpace(Key);
         Text = Fallback ?? Key;
-        if (IsVisible && PlayerTextExtension.Resolve is { } resolve)
-            _binding = this.Bind(TextProperty, new ReflectionBinding("Value") { Source = resolve(Key!), Mode = BindingMode.OneWay });
+        if (IsVisible && PlayerTextExtension.Source is { } source)
+            _binding = this.Bind(TextProperty, source.Bind(Key!));
     }
 }

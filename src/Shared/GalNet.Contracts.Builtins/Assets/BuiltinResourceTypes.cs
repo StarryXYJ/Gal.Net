@@ -11,7 +11,7 @@ public static class BuiltinResourceTypes
         .Add<DependentAssetMeta>("graph", ".galgraph")
         .Add<DependentAssetMeta>("group", ".galgroup")
         .Add<AssetMeta>("audio", ".mp3", ".wav", ".ogg", ".flac")
-        .Add<AssetMeta>("video", ".mp4", ".webm", ".mkv")
+        .Add<AssetMeta>("video", ".mp4", ".webm", ".mkv", ".avi")
         .Add<AssetMeta>("font", ".ttf", ".otf", ".woff", ".woff2")
         .Add<AssetMeta>("effect-program", ".sksl")
         .Add<AssetMeta>("data")

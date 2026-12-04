@@ -16,6 +16,49 @@ namespace GeneralTest.Presentation;
 
 public sealed class VideoNativeSmokeTests
 {
+    [TestCase("red", 253, 0, 0)]
+    [TestCase("green", 0, 127, 0)]
+    [TestCase("blue", 0, 0, 254)]
+    [Explicit("Requires native LibVLC and GALNET_VIDEO_LIBVLC."), NonParallelizable]
+    public async Task Real_video_preserves_reference_color(string color, int red, int green, int blue)
+    {
+        var native = Environment.GetEnvironmentVariable("GALNET_VIDEO_LIBVLC") ?? throw new InvalidOperationException("Set GALNET_VIDEO_LIBVLC.");
+        var repo = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+        while (!File.Exists(Path.Combine(repo.FullName, "GalNet.slnx"))) repo = repo.Parent!;
+        var assetsRoot = Path.Combine(repo.FullName, "test/GalNet.Presentation.Tests/Fixtures/VideoColors", color);
+        using var assets = new AssetManager([new LocalFileProvider(assetsRoot, BuiltinResourceTypes.CreateCatalog())]);
+        var state = new GamePresentationState();
+        await using var presenter = new AvaloniaVideoPresenter(assets, state, new ImmediateDispatcher(), mediaFactory: CreateFactory(native));
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var request = new VideoRenderRequest("color-check", new LayerRenderRequest("video", "a1000000000000000000000000000011",
+            new LayerTransform(), 5, LayerDisplayMode.Uniform, 1), [999999]);
+        var playing = presenter.PlayVideoAsync(request, cancellation.Token);
+        SkiaSharp.SKColor? pixel = null;
+        for (var attempt = 0; attempt < 300; attempt++)
+        {
+            if (playing.IsCompleted) await playing;
+            if (state.Layers.FirstOrDefault()?.FrameSource is { } frames)
+            {
+                using var frame = frames.AcquireFrame();
+                if (frame.Texture?.SkBitmap is { } bitmap)
+                {
+                    pixel = bitmap.GetPixel(bitmap.Width / 2, bitmap.Height / 2);
+                    break;
+                }
+            }
+            await Task.Delay(25, cancellation.Token);
+        }
+        Assert.That(pixel, Is.Not.Null, "No decoded video frame was published.");
+        Assert.Multiple(() =>
+        {
+            Assert.That(pixel!.Value.Red, Is.InRange(Math.Max(0, red - 16), Math.Min(255, red + 16)), "red");
+            Assert.That(pixel!.Value.Green, Is.InRange(Math.Max(0, green - 16), Math.Min(255, green + 16)), "green");
+            Assert.That(pixel!.Value.Blue, Is.InRange(Math.Max(0, blue - 16), Math.Min(255, blue + 16)), "blue");
+        });
+        presenter.AdvanceVideo(request.PlaybackId);
+        await playing.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
     [TestCase(false), TestCase(true), Explicit("Requires a supplied video asset directory and native LibVLC path."), NonParallelizable]
     public async Task Real_video_decodes_into_scene_pixels_and_stops_cleanly(bool naturalEnd)
     {

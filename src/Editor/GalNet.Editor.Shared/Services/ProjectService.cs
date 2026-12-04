@@ -1,3 +1,4 @@
+using GalNet.Editor.Abstraction.Commands;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -58,6 +59,8 @@ public sealed class ProjectService : IProjectService
         try
         {
             scope.ServiceProvider.GetRequiredService<ProjectSchemaSession>().Open(projectPath);
+            if (scope.ServiceProvider.GetRequiredService<ProjectSchemaSession>().Context.SourceWarning is { } warning)
+                Log.Warning("{ContractWarning}", warning);
             settings = Commands.DirectProjectPersistence.LoadSettings(projectPath);
             scope.ServiceProvider.GetRequiredService<ProjectSchemaSession>().Context.Configurations.Validate(settings);
             editorState = await LoadEditorProjectStateAsync(projectPath);
@@ -99,11 +102,11 @@ public sealed class ProjectService : IProjectService
         return program;
     }
 
-    public async Task<GalProject> CreateAsync(string projectPath, string name, ProjectConfiguration settings, string contractsDirectory)
+    public async Task<GalProject> CreateAsync(string projectPath, string name, ProjectConfiguration settings, string contractsDirectory, ProjectContractReference? contractReference = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(contractsDirectory);
         if (_current is not null) await CloseAsync();
-        await Commands.EditorProjectCreator.CreateAsync(new(projectPath, name, contractsDirectory), settings);
+        await Commands.EditorProjectCreator.CreateAsync(new(projectPath, name, contractsDirectory, ContractReference: contractReference), settings);
         return await OpenAsync(projectPath);
     }
     private Task? _closing;

@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using GalNet.Assets;
+using GalNet.Core.Assets;
 using GalNet.Core.Serialization;
 
 namespace GalNet.Storage.FileSystem;
@@ -90,11 +91,62 @@ public static partial class GameDistributionComposer
                 throw new InvalidDataException("The runtime already contains game content.");
 
             var preparedContent = Path.Combine(stage, "content");
-            if (Directory.Exists(contentSource)) await CopyTreeAsync(contentSource, preparedContent, cancellationToken);
-            else await GalpakInstaller.InstallAsync(contentSource, preparedContent, cancellationToken);
-            var packed = PackedGameDocuments.ReadGame(await File.ReadAllBytesAsync(Path.Combine(preparedContent, PackedGameDocuments.GameFileName), cancellationToken));
-            await VerifyContentAsync(preparedContent, packed, cancellationToken);
+            var packed = await PrepareContentAsync(contentSource, preparedContent, cancellationToken);
             VerifyContracts(game, layout, packed.Manifest);
+            var videoProfile = ReadVideoProfile(packed);
+            if (videoProfile != "full")
+            {
+                await VerifyVideosAsync(preparedContent, packed, videoProfile, stage, cancellationToken);
+                if (linux)
+                {
+                    var media = FileSystemPaths.ResolveRelativeFile(game, layout.ManagedDirectory + "/native");
+                    var bundle = Path.Combine(media, "vlc-bundle");
+                    if (File.Exists(Path.Combine(game, "docs/vlc-bundle.json")))
+                    {
+                        try
+                        {
+                            using var bundleMetadata = JsonDocument.Parse(await File.ReadAllBytesAsync(Path.Combine(game, "docs/vlc-bundle.json"), cancellationToken));
+                            if (!bundleMetadata.RootElement.TryGetProperty("schemaVersion", out var version) || version.GetInt32() != 1)
+                                throw new InvalidDataException("Unknown Linux VLC bundle schema.");
+                        }
+                        catch (Exception error) when (error is JsonException or InvalidOperationException or FormatException)
+                        {
+                            throw new InvalidDataException("Invalid Linux VLC bundle metadata.", error);
+                        }
+                        if (!Directory.Exists(bundle)) throw new InvalidDataException("The declared Linux VLC bundle is missing.");
+                        Directory.Delete(bundle, recursive: true);
+                        if (videoProfile != "none") await InstallVideoProfileAsync(game, layout, videoProfile, bundle, cancellationToken);
+                    }
+                    else
+                    {
+                        if (Directory.Exists(media))
+                        {
+                            var plugins = Path.Combine(media, "vlc");
+                            if (Directory.Exists(plugins)) Directory.Delete(plugins, recursive: true);
+                            foreach (var file in Directory.EnumerateFiles(media))
+                            {
+                                var name = Path.GetFileName(file);
+                                if (name is "libvlc.so" or "libvlccore.so" || name.StartsWith("libvlc.so.", StringComparison.Ordinal)
+                                    || name.StartsWith("libvlccore.so.", StringComparison.Ordinal)) File.Delete(file);
+                            }
+                        }
+                        if (videoProfile != "none") await InstallVideoProfileAsync(game, layout, videoProfile, media, cancellationToken);
+                    }
+                }
+                else
+                {
+                    var nativeVideo = FileSystemPaths.ResolveRelativeFile(game, layout.ManagedDirectory + "/libvlc");
+                    if (Directory.Exists(nativeVideo)) Directory.Delete(nativeVideo, recursive: true);
+                    if (videoProfile != "none") await InstallVideoProfileAsync(game, layout, videoProfile, nativeVideo, cancellationToken);
+                }
+            }
+            var unusedProfiles = FileSystemPaths.ResolveRelativeFile(game, layout.ManagedDirectory + "/video-profiles");
+            if (Directory.Exists(unusedProfiles)) Directory.Delete(unusedProfiles, recursive: true);
+            if (videoProfile is "none" or "full")
+            {
+                var unusedNotices = FileSystemPaths.ResolveRelativeFile(game, layout.ManagedDirectory + "/video-profile-notices");
+                if (Directory.Exists(unusedNotices)) Directory.Delete(unusedNotices, recursive: true);
+            }
             await CopyTreeAsync(preparedContent, gameContent, cancellationToken);
             manifest["package"] = "Sample-Game";
             manifest["content"] = new JsonObject { ["projectId"] = packed.Manifest.ProjectId, ["buildId"] = packed.Manifest.BuildId };
@@ -114,6 +166,93 @@ public static partial class GameDistributionComposer
         {
             if (Directory.Exists(stage)) Directory.Delete(stage, recursive: true);
             if (File.Exists(temporary)) File.Delete(temporary);
+        }
+    }
+
+    /// <summary>Checks the selected video profile against verified exported content without loading project code.</summary>
+    public static async Task<string> VerifyContentVideoProfileAsync(string content, string workingDirectory,
+        CancellationToken cancellationToken = default)
+    {
+        var source = Path.GetFullPath(content);
+        var work = Path.GetFullPath(workingDirectory);
+        FileSystemPaths.RequireNoLinks(source, "Content cannot use symbolic links.");
+        FileSystemPaths.RequireNoLinks(work, "Video inspection workspace cannot use symbolic links.");
+        if (Directory.Exists(source) && FileSystemPaths.IsSameOrChild(work, source))
+            throw new InvalidDataException("Video inspection workspace must be outside the content directory.");
+        Directory.CreateDirectory(work);
+        var stage = Path.Combine(work, ".video-check-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var prepared = Path.Combine(stage, "content");
+            var packed = await PrepareContentAsync(source, prepared, cancellationToken);
+            var profile = ReadVideoProfile(packed);
+            if (profile != "full") await VerifyVideosAsync(prepared, packed, profile, stage, cancellationToken);
+            return profile;
+        }
+        finally { if (Directory.Exists(stage)) Directory.Delete(stage, recursive: true); }
+    }
+
+    private static async Task<PackedGamePackage> PrepareContentAsync(string source, string destination, CancellationToken ct)
+    {
+        if (Directory.Exists(source)) await CopyTreeAsync(source, destination, ct);
+        else await GalpakInstaller.InstallAsync(source, destination, ct);
+        var packed = PackedGameDocuments.ReadGame(await File.ReadAllBytesAsync(Path.Combine(destination, PackedGameDocuments.GameFileName), ct));
+        await VerifyContentAsync(destination, packed, ct);
+        return packed;
+    }
+
+    private static string ReadVideoProfile(PackedGamePackage packed)
+    {
+        using var settings = JsonDocument.Parse(packed.Documents.GetText("settings.json"));
+        return settings.RootElement.ValueKind == JsonValueKind.Object && settings.RootElement.TryGetProperty("sections", out _)
+            ? (JsonSerializer.Deserialize<GalNet.Core.Configuration.ProjectConfiguration>(settings.RootElement, Options)
+                ?? throw new InvalidDataException("Invalid project configuration in the game content."))
+                .Read(GalNet.Core.Configuration.ContentPackagingOptions.Section).VideoProfile
+            : "full";
+    }
+
+    private static async Task VerifyVideosAsync(string root, PackedGamePackage packed, string profile, string stage, CancellationToken ct)
+    {
+        if (Directory.Exists(Path.Combine(root, "ResourcePatches"))
+            && Directory.EnumerateFiles(Path.Combine(root, "ResourcePatches"))
+                .Any(path => path.EndsWith(".pak", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException($"The '{profile}' video profile cannot verify resource patches; remove them or select full compatibility.");
+        using var layout = JsonDocument.Parse(packed.Documents.GetText("packaging-layout.json"));
+        if (!layout.RootElement.TryGetProperty("resources", out var resources) || resources.ValueKind != JsonValueKind.Array)
+            throw new InvalidDataException("Cannot verify video requirements without the resource layout.");
+        var types = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var resource in resources.EnumerateArray())
+        {
+            if (!resource.TryGetProperty("typeId", out var type) || type.ValueKind != JsonValueKind.String
+                || string.IsNullOrWhiteSpace(type.GetString()))
+                throw new InvalidDataException("Invalid resource type in the packaging layout.");
+            types.Add(type.GetString()!);
+        }
+        var builder = new ResourceTypeCatalogBuilder();
+        foreach (var type in types)
+            if (type == "image-variants") builder.Add<DependentAssetMeta>(type);
+            else builder.Add<AssetMeta>(type);
+        var catalog = builder.Build();
+        foreach (var part in packed.Manifest.BasePaks.Concat(packed.Manifest.Stories.SelectMany(story => story.Parts)))
+        {
+            ct.ThrowIfCancellationRequested();
+            var bytes = await File.ReadAllBytesAsync(FileSystemPaths.ResolveRelativeFile(root, part.Path), ct);
+            GalNet.Assets.Archive archive;
+            try { archive = GalNet.Assets.Archive.Deserialize("assets", bytes, catalog, ct); }
+            catch (KeyNotFoundException error)
+            {
+                throw new InvalidDataException("The resource layout does not describe all packaged resource types; video requirements cannot be verified.", error);
+            }
+            using (archive)
+            {
+                foreach (var video in archive.MetadataIndex.Where(item => item.TypeId == "video"))
+                {
+                    if (profile == "none")
+                        throw new InvalidDataException($"The no-video profile cannot include video resource '{video.Path}' ({video.Id}).");
+                    var file = archive.GetAsset(video.Id, ct) ?? throw new InvalidDataException($"Missing video resource '{video.Path}'.");
+                    await VerifyVideoFormatAsync(file.ReadAllBytes(), video.Path, profile, stage, ct);
+                }
+            }
         }
     }
 
@@ -153,17 +292,23 @@ public static partial class GameDistributionComposer
     {
         var contracts = content.ContractFiles;
         var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (contracts is null || !new[] { "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll", "GalNet.Project.Contracts.dll" }
-            .All(name => contracts.Any(file => file.Path == name)))
-            throw new InvalidDataException("Content has no complete contract identity. Export it from a project with deployed Contracts.");
+        if (contracts is null || !contracts.Any(file => file.Path == "GalNet.Project.Contracts.dll"))
+            throw new InvalidDataException("Content has no project contract identity. Export it from a project with a contract source.");
         foreach (var contract in contracts)
-        {
             if (contract.Path != Path.GetFileName(contract.Path) || !paths.Add(contract.Path))
                 throw new InvalidDataException("Invalid contract identity path.");
-            var path = FileSystemPaths.ResolveRelativeFile(root, layout.ContractsDirectory + "/" + contract.Path);
-            if (!File.Exists(path) || new FileInfo(path).Length != contract.Size
-                || CryptoHelper.HashSHA256(File.ReadAllBytes(path)) != contract.Sha256)
-                throw new InvalidDataException($"Runtime contract does not match the exported content: '{contract.Path}'.");
+        foreach (var name in new[] { "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll" })
+        {
+            var path = FileSystemPaths.ResolveRelativeFile(root, layout.ContractsDirectory + "/" + name);
+            if (!File.Exists(path)) throw new InvalidDataException($"Runtime dependency is missing: '{name}'.");
+            try
+            {
+                if (!string.Equals(System.Reflection.AssemblyName.GetAssemblyName(path).Name,
+                    Path.GetFileNameWithoutExtension(name), StringComparison.Ordinal))
+                    throw new InvalidDataException($"Runtime dependency has the wrong name: '{name}'.");
+            }
+            catch (BadImageFormatException error)
+            { throw new InvalidDataException($"Runtime dependency is invalid: '{name}'.", error); }
         }
     }
 

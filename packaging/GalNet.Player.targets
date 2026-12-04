@@ -25,4 +25,29 @@
       <AssemblyMetadata Include="GalNetBoundProjectId" Value="$(GalNetBoundProjectId)" Condition="('$(GalNetPlayerMode)' == 'Bound' Or '$(GalNetPlayerMode)' == 'BoundDeveloper')" />
     </ItemGroup>
   </Target>
+  <!-- Capture the exact IL inputs before native compilation so compose can verify
+       the authoring contracts without treating the native executable as an IL app. -->
+  <Target Name="CaptureGalNetAotContracts" BeforeTargets="IlcCompile" DependsOnTargets="ComputeIlcCompileInputs"
+          Condition="'$(PublishAot)' == 'true' And '$(GalNetEmitAotContracts)' == 'true' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe' Or '$(TargetPlatformIdentifier)' == 'android')">
+    <ItemGroup>
+      <_GalNetAotCore Include="@(IlcReference)" Condition="'%(IlcReference.Filename)' == 'GalNet.Core'" />
+      <_GalNetAotBuiltins Include="@(IlcReference)" Condition="'%(IlcReference.Filename)' == 'GalNet.Contracts.Builtins'" />
+      <_GalNetAotContract Include="@(_GalNetAotCore);@(_GalNetAotBuiltins)" />
+      <_GalNetAotContract Include="@(IlcReference)" Condition="'%(IlcReference.Filename)' == 'GalNet.Project.Contracts'" />
+    </ItemGroup>
+    <Error Condition="'@(_GalNetAotCore->Count())' != '1' Or '@(_GalNetAotBuiltins->Count())' != '1' Or '@(_GalNetAotContract->Count())' &gt; '3'" Text="Native AOT publication requires unique GalNet Core and Builtins compiler inputs." />
+    <MakeDir Directories="$(IntermediateOutputPath)galnet-aot-contracts" />
+    <Copy SourceFiles="@(_GalNetAotContract)" DestinationFolder="$(IntermediateOutputPath)galnet-aot-contracts" />
+  </Target>
+  <Target Name="PublishGalNetAotContracts" AfterTargets="Publish"
+          Condition="'$(PublishAot)' == 'true' And '$(GalNetEmitAotContracts)' == 'true' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe' Or '$(TargetPlatformIdentifier)' == 'android')">
+    <ItemGroup>
+      <_GalNetAotContractSnapshot Include="@(_GalNetAotContract->'$(IntermediateOutputPath)galnet-aot-contracts/%(Filename)%(Extension)')" />
+    </ItemGroup>
+
+    <GetFileHash Files="@(_GalNetAotContract)" Algorithm="SHA256"><Output TaskParameter="Items" ItemName="_GalNetAotInputHash" /></GetFileHash>
+    <GetFileHash Files="@(_GalNetAotContract->'$(IntermediateOutputPath)galnet-aot-contracts/%(Filename)%(Extension)')" Algorithm="SHA256"><Output TaskParameter="Items" ItemName="_GalNetAotSnapshotHash" /></GetFileHash>
+    <Error Condition="'@(_GalNetAotInputHash->'%(FileHash)', ';')' != '@(_GalNetAotSnapshotHash->'%(FileHash)', ';')'" Text="Native AOT contract compiler inputs changed during publication." />
+    <Copy SourceFiles="@(_GalNetAotContractSnapshot)" DestinationFolder="$(PublishDir)contracts" />
+  </Target>
 </Project>

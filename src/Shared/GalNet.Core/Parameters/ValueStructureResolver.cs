@@ -10,7 +10,7 @@ namespace GalNet.Core.Parameters;
 /// <summary>Caller-scoped metadata cache. Never constructs a DTO or reads its instance properties.</summary>
 public sealed class ValueStructureResolver : IDisposable
 {
-    private readonly Dictionary<(Type Type, JsonSerializerOptions Options, ValueStructure? Structure), ResolvedValueStructure> _cache = [];
+    private readonly Dictionary<(ValueDescriptor Descriptor, ValueStructure? Structure), ResolvedValueStructure> _cache = [];
     private bool _disposed;
     public ResolvedValueStructure Resolve(FieldDescriptor field, JsonElement? value = null, PropertyPath? path = null,
         IValueStructureProvider? provider = null, object? context = null)
@@ -24,7 +24,7 @@ public sealed class ValueStructureResolver : IDisposable
             if (declaration is null || declaration.ResolverId is not null) return Opaque("Dynamic structure is unavailable.");
             return ResolveCore(descriptor, declaration);
         }
-        var key = (descriptor.ValueType, descriptor.JsonOptions, declaration);
+        var key = (descriptor, declaration);
         if (!_cache.TryGetValue(key, out var result)) _cache.Add(key, result = ResolveCore(descriptor, declaration));
         return result;
     }
@@ -101,7 +101,7 @@ public sealed class ValueStructureResolver : IDisposable
     }
     private static FieldDescriptor Child(string id, Type type, ValueDescriptor parent)
     {
-        var value = new ValueDescriptor(type, jsonOptions: parent.JsonOptions);
+        var value = new ValueDescriptor(type, jsonOptions: parent.JsonOptions).WithInitialValueFactoriesFrom(parent);
         if (parent.SchemaProvider is { } schema) value = value.WithSchemaProvider(schema);
         return new(id, value);
     }

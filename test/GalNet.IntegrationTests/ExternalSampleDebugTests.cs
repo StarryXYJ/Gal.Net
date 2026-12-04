@@ -15,7 +15,7 @@ namespace GalNet.IntegrationTests;
 public sealed class ExternalSampleDebugTests
 {
     [Test]
-    public async Task FailedSampleLaunchReportsContractErrorAndExitCodeToEditor()
+    public async Task FailedSampleLaunchReportsExitCodeToEditor()
     {
         var root = Path.Combine(Path.GetTempPath(), "galnet-launch-error-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -28,12 +28,12 @@ public sealed class ExternalSampleDebugTests
             var dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") ?? "dotnet";
             if (!Path.IsPathRooted(dotnet))
                 dotnet = Path.Combine(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..", OperatingSystem.IsWindows() ? "dotnet.exe" : "dotnet");
-            client.Launch(new(dotnet, [Path.Combine(AppContext.BaseDirectory, "GalNet.Sample.CrossPlatform.Desktop.dll")]), root, Path.Combine(root, "profile"));
+            client.Launch(new(dotnet, [Path.Combine(root, "missing-app.dll")]), root, Path.Combine(root, "profile"));
             await changed.Task.WaitAsync(TimeSpan.FromSeconds(20));
             Assert.Multiple(() =>
             {
                 Assert.That(client.Status, Is.EqualTo("Application exited"));
-                Assert.That(client.Error, Does.Contain("exit code 1").And.Contain("App contract differs"));
+                Assert.That(client.Error, Does.Contain("exit code"));
                 Assert.That(client.IsConnected, Is.False);
             });
             await client.DisconnectAsync();
@@ -43,7 +43,7 @@ public sealed class ExternalSampleDebugTests
         finally { Directory.Delete(root, true); }
     }
     [Test]
-    public void LaunchChecksTheActualContractAssemblyInsteadOfTrustingTheExpectedArgument()
+    public void LaunchUsesEditorContractIdentityWithoutComparingAppBytes()
     {
         var root = Path.Combine(Path.GetTempPath(), "galnet-debug-contract-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
@@ -52,9 +52,8 @@ public sealed class ExternalSampleDebugTests
             var actual = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(typeof(GalNet.Project.Contracts.ProjectSchemas).Assembly.Location)));
             DebugInvitation? Parse(string fingerprint) => GalNet.Avalonia.Debugging.DebugLaunchArguments.Parse(
                 new Dictionary<string, string> { ["--debug-port"] = "10000", ["--debug-token"] = "token", ["--debug-session"] = "session", ["--debug-project"] = "project", ["--debug-contract"] = fingerprint },
-                root, typeof(GalNet.Project.Contracts.ProjectSchemas).Assembly.Location);
-            var error = Assert.Throws<InvalidDataException>(() => Parse("different"));
-            Assert.That(error!.Message, Does.Contain("Expected SHA256: different").And.Contain($"actual SHA256: {actual}"));
+                root);
+            Assert.That(Parse("different")!.Identity.ContractFingerprint, Is.EqualTo("different"));
             Assert.That(Parse(actual)!.Identity.ContractFingerprint, Is.EqualTo(actual));
         }
         finally { Directory.Delete(root, true); }

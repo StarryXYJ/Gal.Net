@@ -14,7 +14,7 @@
 
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" />
-    <PackageReference Include="VideoLAN.LibVLC.Windows" Condition="('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Windows'))) Or $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('win-'))" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Condition="'$(RuntimeIdentifier)' == '' Or $([System.String]::Copy('$(RuntimeIdentifier)').StartsWith('win-'))" />
     <PackageReference Include="AvaloniaUI.DiagnosticsSupport" >
       <IncludeAssets Condition="'$(EnableGameDebugging)' != 'true'">None</IncludeAssets>
       <PrivateAssets Condition="'$(EnableGameDebugging)' != 'true'">All</PrivateAssets>
@@ -23,5 +23,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GalNet.Sample.CrossPlatform\GalNet.Sample.CrossPlatform.csproj" />
+    <Content Include="..\VideoProfiles\win-x64\*.zip" Link="video-profiles\win-x64\%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' == 'win-x64'" />
+    <Content Include="..\VideoProfiles\linux-x64\*.zip" Link="video-profiles\linux-x64\%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' == 'linux-x64'" />
+    <Content Include="..\VideoProfiles\Notices\*" Link="video-profile-notices\%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' == 'win-x64' Or '$(RuntimeIdentifier)' == 'linux-x64'" />
   </ItemGroup>
 </Project>

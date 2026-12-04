@@ -1,9 +1,11 @@
 """Exercise release sealing with real files; no builds, network or publication."""
 import importlib.util
+import json
 from pathlib import Path
 import shutil
 import unittest
 import uuid
+import zipfile
 
 spec = importlib.util.spec_from_file_location("release", Path(__file__).with_name("cross-platform-release.py"))
 release = importlib.util.module_from_spec(spec)
@@ -30,7 +32,7 @@ class ReleaseMatrixTests(unittest.TestCase):
                       "packageValidation": {"passed": True}, "files": []})
         self.names = release.expected_assets(self.version)
         for rid in ("win-x64", "linux-x64", "android-arm64"):
-            for deployment in (("MonoAOT",) if rid == "android-arm64" else ("SelfContained",)):
+            for deployment in (("AOT",) if rid == "android-arm64" else ("SelfContained",)):
                 bundle = self.inputs / (rid + "-" + deployment)
                 assets = bundle / "assets"
                 assets.mkdir(parents=True)
@@ -63,7 +65,7 @@ class ReleaseMatrixTests(unittest.TestCase):
         self.assertEqual(len((self.root / "SHA256SUMS").read_text().splitlines()), 5)
 
     def test_missing_platform_fails_before_sealing(self):
-        (self.inputs / "android-arm64-MonoAOT/bundle.json").unlink()
+        (self.inputs / "android-arm64-AOT/bundle.json").unlink()
         with self.assertRaisesRegex(ValueError, "Incomplete"):
             self.seal()
 
@@ -80,6 +82,24 @@ class ReleaseMatrixTests(unittest.TestCase):
         path.write_text("tampered")
         with self.assertRaisesRegex(ValueError, "changed"):
             self.seal()
+
+    def test_desktop_demo_requires_aot_evidence_and_manifest(self):
+        bundle = self.inputs / "win-x64-SelfContained"
+        package = self.work / "demo.zip"
+        with zipfile.ZipFile(package, "w") as archive:
+            archive.writestr("docs/release-manifest.json", json.dumps({"nativeAot": True, "runtime": "win-x64",
+                "version": self.version, "content": {"projectId": "GameTestCase"}}))
+        report = self.work / "demo-report.json"
+        evidence = {"passed": True, "version": self.version, "sourceCommit": self.commit,
+                    "target": "win-x64", "compilation": "AOT", "videoProfile": "basic",
+                    "projectId": "GameTestCase", "sha256": release.digest(package)}
+        release.write(report, evidence)
+        release.aot_demo(bundle, package, report, self.version, self.commit, "win-x64")
+        release.verify_files(bundle / "assets", release.read(bundle / "bundle.json")["files"])
+        evidence["videoProfile"] = "full"
+        release.write(report, evidence)
+        with self.assertRaisesRegex(ValueError, "evidence"):
+            release.aot_demo(bundle, package, report, self.version, self.commit, "win-x64")
 
     def test_traversal_and_duplicate_entries_are_rejected(self):
         with self.assertRaisesRegex(ValueError, "Invalid"):

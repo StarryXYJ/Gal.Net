@@ -30,7 +30,8 @@ foreach ($packageId in $mapping.Keys) {
         }
         foreach ($project in $mapping[$packageId].projects) {
             $name = Split-Path $project -Leaf
-            if ($owned[$name] -ne $packageId) { throw "Missing $name in $packageId" }
+            $assemblyName = if ($name -eq 'GalNet.Editor.DefaultContracts') { 'GalNet.Project.Contracts' } else { $name }
+            if ($owned[$assemblyName] -ne $packageId) { throw "Missing $assemblyName in $packageId" }
         }
         if ($packageId -eq 'GalNet.Desktop' -and !$archive.GetEntry('runtimes/win-x64/native/galnet_miniaudio.dll')) { throw 'Missing native audio asset.' }
     }
@@ -54,7 +55,7 @@ $configuration.Save((Join-Path $consumerRoot 'NuGet.Config'))
 $previousPackages = $env:NUGET_PACKAGES
 $env:NUGET_PACKAGES = Join-Path $consumerRoot 'packages'
 try {
-    foreach ($packageId in @('GalNet.Contracts', 'GalNet.Engine', 'GalNet.Desktop', 'GalNet.Avalonia', 'GalNet.Avalonia.Debugging')) {
+    foreach ($packageId in @('GalNet.Contracts', 'GalNet.DefaultProjectContracts', 'GalNet.Engine', 'GalNet.Desktop', 'GalNet.Avalonia', 'GalNet.Avalonia.Debugging')) {
         $consumer = Join-Path $consumerRoot $packageId
         New-Item -ItemType Directory -Path $consumer | Out-Null
         $playerModeProperty = if ($packageId -in @('GalNet.Desktop', 'GalNet.Avalonia', 'GalNet.Avalonia.Debugging')) { '<GalNetPlayerMode>Player</GalNetPlayerMode>' } else { '' }

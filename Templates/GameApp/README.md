@@ -1,0 +1,14 @@
+# GalNet GameApp 模板
+
+这是独立维护的跨平台游戏应用源码。共享应用与 Desktop、Android、iOS、Browser 工程位于 `src/GameApp/GalNet.GameApp/`，可直接修改页面和行为。`app-projects.json` 指定统一导出使用的平台工程。
+
+先配置包含相同版本 GalNet 包的 NuGet 源，然后指定版本构建：
+
+```powershell
+dotnet restore src/GameApp/GalNet.GameApp/GalNet.GameApp.Desktop -p:GalNetPackageVersion=<version>
+dotnet build src/GameApp/GalNet.GameApp/GalNet.GameApp.Desktop -p:GalNetPackageVersion=<version> --no-restore
+```
+
+标准项目契约来自 GalNet.DefaultProjectContracts 包；编辑器或 CLI 可直接引用应用工程的已构建契约；不同构建的字节差异不会单独阻止使用。模板不含游戏内容，应用默认从同级 `pak/` 加载。平台构建还需要对应 SDK、原生依赖和签名；工程存在不代表已在该平台验收。
+
+Sample 的自定义截图条目不在此模板中，玩家界面的普通截图功能保留。

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using GalNet.Assets;
 using GalNet.Contracts.Builtins.Assets;
 using GalNet.Contracts.Builtins.Gallery;
 using GalNet.Core.Assets;
@@ -76,18 +77,50 @@ internal static class Program
                 WriteJson(new ToolResult(_operationId, true, result, []));
                 return 0;
             }
+            if (_operationId == "distribution.video-check")
+            {
+                var content = Path.GetFullPath(invocation.Get("--content")!);
+                var output = invocation.Get("--profile-output");
+                if (output is not null)
+                {
+                    output = Path.GetFullPath(output);
+                    FileSystemPaths.RequireNoLinks(output, "Video profile output cannot use symbolic links.");
+                    if (FileSystemPaths.IsSameOrChild(output, content))
+                        throw new InvalidDataException("Video profile output must be outside the content input.");
+                }
+                var profile = await GameDistributionComposer.VerifyContentVideoProfileAsync(content, invocation.Get("--work")!);
+                if (output is not null)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+                    await using var stream = new FileStream(output, FileMode.CreateNew, FileAccess.Write);
+                    await using var writer = new StreamWriter(stream, new System.Text.UTF8Encoding(false));
+                    await writer.WriteLineAsync(profile);
+                }
+                WriteJson(new ToolResult(_operationId, true, new { videoProfile = profile }, []));
+                return 0;
+            }
             if (_operationId == "distribution.build-compose")
             {
+                var contentInput = invocation.Get("--content");
+                var gameProject = invocation.Get("--game-project");
+                if ((contentInput is null) == (gameProject is null)) return Fail("Specify exactly one of --content or --game-project.");
+                var runtimeId = invocation.Get("--runtime-id")!;
+                var entryPoint = invocation.Get("--entry-point");
+                if (entryPoint is null && !runtimeId.StartsWith("android-", StringComparison.Ordinal)) return Fail("--entry-point is required for desktop builds.");
                 using var cancellation = new CancellationTokenSource();
                 ConsoleCancelEventHandler cancel = (_, e) => { e.Cancel = true; cancellation.Cancel(); };
                 Console.CancelKeyPress += cancel;
                 try
                 {
-                    var result = await new BuildComposeService().BuildAsync(new(invocation.Get("--app-project")!,
-                        invocation.Get("--content")!, invocation.Get("--output")!, invocation.Get("--runtime-id")!,
-                        invocation.Get("--entry-point")!, invocation.Get("--version")!, invocation.Get("--configuration") ?? "Release",
+                    var request = new BuildComposeRequest(invocation.Get("--app-project")!,
+                        contentInput ?? gameProject!, invocation.Get("--output")!, runtimeId,
+                        entryPoint ?? "android", invocation.Get("--version")!, invocation.Get("--configuration") ?? "Release",
                         invocation.Get("--sample-flavor") ?? "Player", invocation.Get("--publish-profile"), invocation.Get("--sdk-version"),
-                        invocation.Get("--miniaudio-native"), invocation.Get("--media-directory")), cancellation.Token);
+                        invocation.Get("--miniaudio-native"), invocation.Get("--media-directory"),
+                        invocation.Get("--compilation") ?? "IL", invocation.Get("--msbuild-properties"));
+                    var service = new BuildComposeService();
+                    var result = gameProject is null ? await service.BuildAsync(request, cancellation.Token)
+                        : await service.BuildProjectAsync(request, cancellation.Token);
                     WriteJson(result);
                     return result.Success ? 0 : 5;
                 }
@@ -105,10 +138,18 @@ internal static class Program
 
             if (args[0].Equals("project.create", StringComparison.OrdinalIgnoreCase))
             {
-                var result = await EditorProjectCreator.CreateAsync(new(invocation.Positionals[0], invocation.Get("--name"),
-                    invocation.Get("--contracts"), invocation.Has("--dry-run")));
+                var projectRoot = Path.GetFullPath(invocation.Positionals[0]);
+                var contract = invocation.Get("--contracts") is { } selected ? Path.GetFullPath(selected) : null;
+                var application = invocation.Get("--app") is { } app ? Path.GetFullPath(app) : null;
+                var (directory, warning) = ProjectContractSource.Resolve(projectRoot, contract, application, Path.Combine(AppContext.BaseDirectory, "DefaultContracts"));
+                using var prepared = contract is null ? null : ProjectContractSource.Prepare(directory);
+                var reference = new ProjectContractReference(Contract: contract is null ? null : "Contracts/" + ProjectSchemaContext.AssemblyFileName,
+                    Application: application is null ? null : Path.GetRelativePath(projectRoot, application));
+                var result = await EditorProjectCreator.CreateAsync(new(projectRoot, invocation.Get("--name"), prepared?.DirectoryPath ?? directory,
+                    invocation.Has("--dry-run"), reference));
+                if (warning is not null) result = result with { Diagnostics = [.. result.Diagnostics, new("contract.fallback", "warning", warning)] };
                 WriteJson(result);
-                return 0;
+                return result.Success ? 0 : 4;
             }
             if (args.Length < 2) return Fail("A project path is required.");
 
@@ -122,6 +163,7 @@ internal static class Program
             if (_operationId is "schema.list" or "schema.show")
             {
                 using var schema = ProjectSchemaContext.Load(projectPath);
+                if (schema.SourceWarning is { } schemaWarning) Console.Error.WriteLine(schemaWarning);
                 var result = ProjectSchemaQueryService.Describe(schema,
                     _operationId == "schema.show" ? invocation.Positionals[1] : null,
                     invocation.Get("--kind"), invocation.Get("--category"),
@@ -146,6 +188,7 @@ internal static class Program
                 return result.Success ? 0 : result.Diagnostics.Any(item => item.Code == "contract.load") ? 1 : result.Diagnostics.Any(item => item.Code == "object.notFound") ? 3 : 5;
             }
             using var projectSchema = ProjectSchemaContext.Load(projectPath);
+            if (projectSchema.SourceWarning is { } projectWarning) Console.Error.WriteLine(projectWarning);
             var entryCatalog = projectSchema.Catalog;
             if (verb == "project.visuals.install")
             {

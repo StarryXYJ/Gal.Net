@@ -12,6 +12,8 @@ public sealed record LocalizationExchangeInput(string? ProjectId, string? Source
 /// <summary>Current JSON exchange format. Order and source text are never used as row identity.</summary>
 public static class LocalizationExchange
 {
+    public const int CurrentVersion = 2;
+
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true,
@@ -36,8 +38,10 @@ public static class LocalizationExchange
         if (root.TryGetProperty("version", out var version) && version.ValueKind == JsonValueKind.Number)
         {
             var document = root.Deserialize<LocalizationExchangeDocument>(Options) ?? throw new InvalidDataException("Missing template.");
-            if (document.Version is not (1 or 2) || !Guid.TryParseExact(document.ProjectId, "N", out _) || document.Rows is null || string.IsNullOrWhiteSpace(document.TargetLocale))
-                throw new InvalidDataException("Unsupported template version or project identity.");
+            if (document.Version != CurrentVersion)
+                throw new InvalidDataException($"Unsupported translation template version '{document.Version}'. Export a version {CurrentVersion} template.");
+            if (!Guid.TryParseExact(document.ProjectId, "N", out _) || document.Rows is null || string.IsNullOrWhiteSpace(document.TargetLocale))
+                throw new InvalidDataException("Translation template requires a project identity, rows and target locale.");
             input = new(Guid.Parse(document.ProjectId).ToString("N"), Culture(document.SourceLocale), Culture(document.TargetLocale), document.Rows);
         }
         else

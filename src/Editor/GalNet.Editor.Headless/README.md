@@ -1,6 +1,6 @@
 # 项目工具 CLI
 
-`game inspect <content-directory>` 无需作者项目或契约，只读返回安装内容的 projectId、buildId 和分包描述。支持 game.pak 固定入口和旧 content.json；此命令读取描述，不执行全部资源载荷或游戏运行校验。
+`game inspect <content-directory>` 无需作者项目或契约，从 `game.pak` 读取 projectId、buildId 和分包描述。此命令只读取描述，不校验资源载荷或游戏运行。
 
 默认视觉资源可通过 `project visuals install <project> [--dry-run]` 显式补入；保留已有绑定与作者修改，需先部署当前项目契约。使用方式见[默认视觉库](../../../docs/manual/editor/default-visuals.md)。
 
@@ -29,7 +29,7 @@ help --search group --json
 
 普通 help 输出文字；其他结果及错误在 stdout 输出协议版本 1 的 JSON `{ protocolVersion, operationId, success, data, diagnostics }`。操作失败返回非零退出码。`help --search` 没有匹配时正常返回空列表。
 
-发行工具入口：`compose` 使用预编译运行包，无需 SDK；`build-compose` 指定应用 csproj、内容、RID、apphost 文件名与版本，检查 SDK 后锁定还原、发布和严格合包。源码模式支持 Windows/Linux x64，Linux 需要显式的目标音频库和私有媒体闭包；参数见 `help build-compose`，完整流程见 [发行打包](../../../docs/manual/publishing/engine-release.md)。失败保留结构化步骤、退出码及日志位置；取消停止自有构建进程树。旧内容的契约身份不匹配时必须重新导出。
+发行工具入口：`compose` 使用预编译运行包，无需 SDK；`build-compose` 指定应用 csproj、内容、RID、入口文件名与版本，检查 SDK 后发布并验证发行内容。`--compilation` 选择 IL、R2R 或 AOT；AOT 使用临时还原图并核对原生编译使用的契约。`--msbuild-properties` 可传入额外 MSBuild 属性的 JSON 对象。源码模式支持 Windows/Linux x64，Linux 需要显式的目标音频库和私有媒体闭包；参数见 `help build-compose`，完整流程见 [发行打包](../../../docs/manual/publishing/engine-release.md)。失败保留结构化步骤、退出码及日志位置；取消停止自有构建进程树。已导出内容无法在合包时重新验证全部作者语义，契约变化后应重新导出并验证。
 
 项目概况和查询采用 `project info`、`graph nodes`、`graph node`、`group entries` 等分组入口。旧 commands、summary、create、nodes、node、entries 扁平命令已删除，不提供兼容别名。可调用的入口以 `help --json` 为准，尚未实现的阶段不提前公开。
 
@@ -41,9 +41,9 @@ project create <directory> --contracts <built-contract-directory> --dry-run
 project create <directory>
 ```
 
-创建只生成带稳定 ID 的 Entry、空 Opening Group 和基础目录；不虚构可运行剧情。--contracts 接收已经构建好的目录，校验固定入口 DLL 和依赖，再完整复制到新项目 Contracts/。省略该选项时创建空骨架和部署说明，基础查询/结构校验可用，语义校验/编译/Editor 打开仍要求部署契约。目标必须不存在或为空，拒绝链接路径；dry-run 校验契约并返回文件清单，不创建目标或缺失的父目录。结果明确 contractReady 和契约指纹。
+创建只生成带稳定 ID 的 Entry、空 Opening Group 和基础目录；不虚构可运行剧情。--app 接收已发布 App、已构建的 csproj 或模板目录，并直接引用其契约；没有契约时返回 warning 并使用默认契约。--contracts 接收已构建的 DLL 或目录，优先于 --app，校验固定入口 DLL 和依赖，再完整复制到新项目 Contracts/。省略该选项时引用随工具提供的默认契约，不向项目复制 DLL；显式提供该选项时将指定契约复制到项目。目标必须不存在或为空，拒绝链接路径；dry-run 校验契约并返回文件清单，不创建目标或缺失的父目录。结果明确 contractReady 和契约指纹。
 
-Editor 的新建面板调用同一创建服务；未指定自定义契约目录时使用随程序分发的 DefaultContracts，用户无需准备 DLL。也可选择已构建的自定义契约目录。打开时读取 Graph 的显示名，目录名仅用于既有路径身份；已有项目仍加载自己的契约，不静默回退到默认契约。
+Editor 的新建面板使用同一创建服务：默认或 App 契约按 `project-contract.json` 引用，只有显式指定契约才复制到项目 `Contracts/`。App 找不到契约时提示并使用随工具分发的默认契约；显式契约优先，不探测 App 契约。打开时读取 Graph 的显示名，目录名仅用于既有路径身份。
 
 原始磁盘查询已接入：`files`、`find`、`references`、`project info`、`graph show/nodes/node/edges`、`group list/show/entries` 和 `variables` 不需要契约 DLL，不补 ID、不丢未知字段、不写回。列表返回 total/offset/returned/hasMore/items/complete；可使用 --offset/--limit 显式分页。
 

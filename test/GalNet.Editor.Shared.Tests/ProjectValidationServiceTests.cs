@@ -40,6 +40,7 @@ public sealed class ProjectValidationServiceTests
     [Test]
     public void StructureOnly_NeedsNoDll_AndReportsSkippedSemanticChecks()
     {
+        Put("project-contract.json", """{"schemaVersion":1,"contract":"Contracts/GalNet.Project.Contracts.dll"}""");
         var before = Snapshot();
         var service = new ProjectValidationService(_root);
         var structure = service.Validate(structureOnly: true);

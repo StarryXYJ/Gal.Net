@@ -8,6 +8,7 @@
   "exclude": ["src/Samples/GalNet.Sample.CrossPlatform/README.md"],
   "files": {
     "src/Samples/GalNet.Sample.CrossPlatform/Template/README.md": "README.md",
+    "src/Samples/GalNet.Sample.CrossPlatform/Template/app-projects.json": "app-projects.json",
     "global.json": "global.json",
     "LICENSE": "LICENSE",
     "Directory.Build.props": "packaging/Repository.Build.props",

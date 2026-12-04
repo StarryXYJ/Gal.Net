@@ -11,7 +11,13 @@
     <AndroidEnableProfiledAot>false</AndroidEnableProfiledAot>
     <!-- The fixed VLC package selects native libraries from the plural property. -->
     <RuntimeIdentifiers Condition="'$(RuntimeIdentifiers)' == '' And '$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</RuntimeIdentifiers>
-    <UseMonoRuntime Condition="'$(UseMonoRuntime)' == ''">true</UseMonoRuntime>
+    <UseMonoRuntime Condition="'$(GalNetAndroidCompilation)' == 'IL' Or '$(GalNetAndroidCompilation)' == 'MonoAOT'">true</UseMonoRuntime>
+    <UseMonoRuntime Condition="'$(GalNetAndroidCompilation)' == 'AOT'">false</UseMonoRuntime>
+    <PublishAot Condition="'$(GalNetAndroidCompilation)' == 'IL' Or '$(GalNetAndroidCompilation)' == 'MonoAOT'">false</PublishAot>
+    <PublishAot Condition="'$(GalNetAndroidCompilation)' == 'AOT'">true</PublishAot>
+    <RunAOTCompilation Condition="'$(GalNetAndroidCompilation)' == 'IL' Or '$(GalNetAndroidCompilation)' == 'AOT'">false</RunAOTCompilation>
+    <RunAOTCompilation Condition="'$(GalNetAndroidCompilation)' == 'MonoAOT'">true</RunAOTCompilation>
+    <UseMonoRuntime Condition="'$(UseMonoRuntime)' == '' And '$(PublishAot)' != 'true'">true</UseMonoRuntime>
     <PublishAot Condition="'$(PublishAot)' == ''">false</PublishAot>
     <GalNetBuildMiniaudio>false</GalNetBuildMiniaudio>
   </PropertyGroup>
@@ -25,6 +31,10 @@
 
   <Target Name="ValidateBundledGamePackage" BeforeTargets="PrepareForBuild" Condition="'$(GalNetGamePackage)' != ''">
     <Error Condition="!Exists('$(GalNetGamePackage)')" Text="GalNetGamePackage must point to an exported complete .galpak." />
+  </Target>
+  <Target Name="ValidateAndroidCompilation" BeforeTargets="PrepareForBuild" Condition="'$(GalNetAndroidCompilation)' != ''">
+    <Error Condition="'$(GalNetAndroidCompilation)' != 'IL' And '$(GalNetAndroidCompilation)' != 'MonoAOT' And '$(GalNetAndroidCompilation)' != 'AOT'" Text="GalNetAndroidCompilation must be IL, MonoAOT or AOT." />
+    <Error Condition="('$(GalNetAndroidCompilation)' == 'AOT' And ('$(PublishAot)' != 'true' Or '$(UseMonoRuntime)' != 'false' Or '$(RunAOTCompilation)' != 'false')) Or ('$(GalNetAndroidCompilation)' != 'AOT' And ('$(PublishAot)' != 'false' Or '$(UseMonoRuntime)' != 'true')) Or ('$(GalNetAndroidCompilation)' == 'IL' And '$(RunAOTCompilation)' != 'false') Or ('$(GalNetAndroidCompilation)' == 'MonoAOT' And '$(RunAOTCompilation)' != 'true')" Text="Android compilation settings conflict with GalNetAndroidCompilation." />
   </Target>
 
   <ItemGroup>
@@ -43,4 +53,5 @@
     <ProjectReference Include="..\GalNet.Sample.CrossPlatform\GalNet.Sample.CrossPlatform.csproj" />
   </ItemGroup>
   <Import Project="../AndroidNativeAudio.targets" />
+  <Import Project="../AndroidVideoProfiles.targets" />
 </Project>

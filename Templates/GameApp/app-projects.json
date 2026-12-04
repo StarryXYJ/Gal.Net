@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "projects": {
+    "win-x64": "src/GameApp/GalNet.GameApp/GalNet.GameApp.Desktop/GalNet.GameApp.Desktop.csproj",
+    "linux-x64": "src/GameApp/GalNet.GameApp/GalNet.GameApp.Desktop/GalNet.GameApp.Desktop.csproj",
+    "android-arm64": "src/GameApp/GalNet.GameApp/GalNet.GameApp.Android/GalNet.GameApp.Android.csproj",
+    "android-x64": "src/GameApp/GalNet.GameApp/GalNet.GameApp.Android/GalNet.GameApp.Android.csproj"
+  }
+}

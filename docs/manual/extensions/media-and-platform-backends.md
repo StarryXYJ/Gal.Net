@@ -6,7 +6,7 @@
 
 Windows 开发构建需要 Visual Studio C++ Build Tools；源码固定 miniaudio 0.11.23，构建按目标 RID 选择 x64/ARM64 工具链，在 `obj/native/<rid>/` 生成并复制 `galnet_miniaudio.dll`，发布目录也包含它。ARM64 需要安装对应 C++ 工具；脚本按目标架构检查编译器、头文件和静态运行库，并显式选择版本最高的完整 MSVC 工具集，允许 ARM64 与 x64 使用不同的并存版本。其他系统通过 `native/CMakeLists.txt` 构建，并由 `GalNetMiniaudioNativePath` 传入匹配目标的动态库；Android/iOS 的包内原生库归宿主平台项目部署，不能仅依赖普通 Content 复制。当前实机验证 Windows x64，Windows ARM64 已验证原生库交叉编译、PE 架构和导出接口。内置解码支持 WAV/MP3/Ogg Vorbis/FLAC，其他格式明确报错；当前不提供 Send、跨 Bus 路由或 Sidechain。构建示例和验收边界见[跨平台后端接入](media-and-platform-backends.md)。
 
-原生 ABI 当前为 2：路径统一为 UTF-8，Windows 内部转换为宽字符；设备回调使用静态 `UnmanagedCallersOnly` 入口和显式上下文，导入使用 `LibraryImport`。托管适配器和原生库必须一起更新，ABI 检查会拒绝不匹配版本；旧库缺少版本入口时同样不能运行。
+原生 ABI 当前为 3：路径统一为 UTF-8，Windows 内部转换为宽字符；设备回调使用静态 `UnmanagedCallersOnly` 入口和显式上下文，导入使用 `LibraryImport`；解码器支持 PCM 帧跳转。托管适配器和原生库必须一起更新，ABI 检查会拒绝不匹配版本；旧库缺少版本入口时同样不能运行。
 
 后端构造工厂为 `AvaloniaGamePresentationOptions.CreateAudioHost(assets, files)`。新适配器的所有权交给呈现会话，借用的 materializer 仍由宿主拥有。默认后端在后台解码至每实例两秒 PCM 有界缓冲，设备回调不读文件、不等待 Runtime 锁、不发布终态订阅；终态与文件释放在后台完成。源耗尽导致的缓冲不足填静音，不能据此宣称任意存储/设备条件下绝无断音。
 
@@ -65,7 +65,7 @@ cmake --install out/native --config Release --prefix out/native/install
 dotnet build path/to/Host.csproj -p:GalNetMiniaudioNativePath=/absolute/path/libgalnet_miniaudio.so
 ```
 
-自备路径只关闭默认自动原生编译，并把该动态库复制到普通构建/发布输出；库的 CPU 架构和系统 ABI 必须与目标一致。Miniaudio 原生 ABI 为 2，托管和原生部分应同时更新。构建禁用 null 音频设备，无法打开真实设备时按初始化失败报告。
+自备路径只关闭默认自动原生编译，并把该动态库复制到普通构建/发布输出；库的 CPU 架构和系统 ABI 必须与目标一致。Miniaudio 原生 ABI 为 3，托管和原生部分应同时更新。构建禁用 null 音频设备，无法打开真实设备时按初始化失败报告。
 
 Android 使用 NDK CMake 工具链，例如：
 
@@ -93,11 +93,11 @@ cmake --build out/native-ios --config Release
 
 `PcmAudioPlaybackHost` 可通过 `SupportsOutputSuspension` 检查能力，在控制线程调用 `SuspendOutput` / `ResumeOutput`。Miniaudio 暂停会关闭设备并等待回调结束，恢复重新打开当前默认设备；保留源、租约、剧情 Pause 和 DSP，失败可重试。后台读取只继续到有界 PCM 缓冲填满。宿主负责将系统中断/路由事件映射到这些调用，并另外处理剧情暂停与恢复点；后端不会调用终态 `Engine.StopAsync`。
 
-剧情视频可通过 `AvaloniaGamePresentationOptions.CreateVideoPresenter` 提供任意 `IVideoPresenter`，返回实例由呈现会话拥有并优先异步释放。该 presenter 需要将画面接入宿主场景组合，不能仅创建一个脱离图层的播放器。默认仍为 LibVLC CPU 像素输出，不宣称已经支持移动端硬件解码与零拷贝。需要继续用 LibVLC 时，可用 `LibVlcRuntime(() => CreatePlatformLibVlc())` 完成平台初始化并创建实例；运行时拥有返回值，工厂失败保留 InitializationError。Gallery 当前仍使用默认 LibVLC 服务和控件，不会随剧情视频工厂一起替换。
+剧情视频可通过 `AvaloniaGamePresentationOptions.CreateVideoPresenter` 提供任意 `IVideoPresenter`，返回实例由呈现会话拥有并优先异步释放。该 presenter 需要将画面接入宿主场景组合，不能仅创建一个脱离图层的播放器。默认仍为 LibVLC CPU 像素输出，不宣称已经支持移动端硬件解码与零拷贝。需要继续用 LibVLC 时，可用 `LibVlcRuntime(() => CreatePlatformLibVlc())` 完成平台初始化并创建实例；运行时拥有返回值，工厂失败保留 InitializationError。Gallery 视频仍使用默认 LibVLC 服务和控件，不会随剧情视频工厂一起替换；音乐鉴赏由 `AvaloniaPlayerHost` 注入独立 miniaudio 预览后端。
 
 ## 桌面 VLC 配置与会话所有权
 
-剧情视频、Gallery 播放/缩略图和 Editor 音频预览通过 `GalNet.Media.LibVlc.LibVlcFactory` 创建会话。组合根可以在 `AddAvaloniaGameView` / `AddEditorServices` 前注册自己的 singleton factory；默认注册使用 TryAdd，不覆盖宿主选择。工厂只集中原生初始化和加载配置，每个调用方仍释放自己的 LibVLC/MediaPlayer，Gallery 与剧情播放器不互相接管。
+剧情视频、Gallery 视频播放/缩略图和 Editor 音频预览通过 `GalNet.Media.LibVlc.LibVlcFactory` 创建会话。组合根可以在 `AddAvaloniaGameView` / `AddEditorServices` 前注册自己的 singleton factory；默认注册使用 TryAdd，不覆盖宿主选择。工厂只集中原生初始化和加载配置，每个调用方仍释放自己的 LibVLC/MediaPlayer，Gallery 与剧情播放器不互相接管。直接使用 `AddAvaloniaGameView` 的自定义宿主若需要音乐鉴赏，须注入 `IGalleryAudioBackend`；`AvaloniaPlayerHost` 默认注册 miniaudio 实现。
 
 ```csharp
 services.AddSingleton(new LibVlcFactory(new LibVlcOptions

@@ -19,15 +19,11 @@ internal static class TransitionEntrySupport
         !string.IsNullOrWhiteSpace(value) ? value : throw new InvalidDataException($"Transition '{type}' requires '{name}'.");
     public static int PositiveInt(int value, string name, string type) => value > 0
         ? value : throw new InvalidDataException($"Transition '{type}' requires a positive integer '{name}'.");
-    public static JsonElement Json(JsonElement value, string name, string type)
+    public static JsonElement TransformObject(JsonElement value, string name, string type)
     {
-        if (value.ValueKind != JsonValueKind.String) return value.Clone();
-        try
-        {
-            using var document = JsonDocument.Parse(value.GetString()!);
-            return document.RootElement.Clone();
-        }
-        catch (JsonException exception) { throw new InvalidDataException($"Transition '{type}' has invalid JSON '{name}'.", exception); }
+        if (value.ValueKind is not (JsonValueKind.Object or JsonValueKind.Null))
+            throw new InvalidDataException($"Transition '{type}' requires an object for '{name}'.");
+        return value.Clone();
     }
     public static LayerDisplayMode DisplayMode(LayerDisplayMode? value) =>
         value ?? throw new InvalidDataException("Unknown layer displayMode ''.");
@@ -35,9 +31,7 @@ internal static class TransitionEntrySupport
     {
         try
         {
-            var transform = value.ValueKind == JsonValueKind.String
-                ? JsonCodec.Deserialize<LayerTransform>(value.GetString()!, TransformJsonOptions)
-                : JsonCodec.Deserialize<LayerTransform>(value, TransformJsonOptions);
+            var transform = JsonCodec.Deserialize<LayerTransform>(value, TransformJsonOptions);
             return transform is { ScaleX: > 0, ScaleY: > 0 } ? transform : throw new InvalidDataException();
         }
         catch (JsonException exception) { throw new InvalidDataException($"Transition '{type}' has invalid transform '{name}'.", exception); }
@@ -74,7 +68,7 @@ internal static class CrossFadeTransition
             Blocking = true,
             Skippable = true,
             Tracks = [OpacityTrack(oldHandle, 1, 0, frames), OpacityTrack(newHandle, 0, 1, frames)],
-            Events = [ShowLayer(newHandle, asset, TransitionEntrySupport.Json(options.Transform, "transform", BuiltinEntryIds.CrossFadeTransition), options.Z, 0, TransitionEntrySupport.DisplayMode(options.DisplayMode)), HideLayer(oldHandle, frames)]
+            Events = [ShowLayer(newHandle, asset, TransitionEntrySupport.TransformObject(options.Transform, "transform", BuiltinEntryIds.CrossFadeTransition), options.Z, 0, TransitionEntrySupport.DisplayMode(options.DisplayMode)), HideLayer(oldHandle, frames)]
         };
         return [TransitionEntrySupport.TimelineEntry(context, timeline, TransitionEntrySupport.NullIfWhiteSpace(options.BatchId))];
     }
@@ -177,7 +171,7 @@ internal static class BlindsTransition
                 // A program effect is created asynchronously by presentation hosts.  Attach the
                 // closed mask before queuing the incoming layer, otherwise the compositor can
                 // draw one unmasked frame while the program factory is initialized.
-                CrossFadeTransition.ShowLayer(newHandle, TransitionEntrySupport.Require(options.AssetId, "assetId", BuiltinEntryIds.BlindsTransition), TransitionEntrySupport.Json(options.Transform, "transform", BuiltinEntryIds.BlindsTransition), options.Z, 1, TransitionEntrySupport.DisplayMode(options.DisplayMode)),
+                CrossFadeTransition.ShowLayer(newHandle, TransitionEntrySupport.Require(options.AssetId, "assetId", BuiltinEntryIds.BlindsTransition), TransitionEntrySupport.TransformObject(options.Transform, "transform", BuiltinEntryIds.BlindsTransition), options.Z, 1, TransitionEntrySupport.DisplayMode(options.DisplayMode)),
                 StopMask(mask, frames),
                 CrossFadeTransition.HideLayer(oldHandle, frames)
             ]
@@ -238,7 +232,7 @@ internal static class ColorFieldTransition
             { ["handleId"] = JsonCodec.SerializeToElement(overlay), ["color"] = JsonCodec.SerializeToElement(color), ["transform"] = JsonCodec.SerializeToElement(new { }), ["z"] = JsonCodec.SerializeToElement(options.OverlayZ), ["opacity"] = JsonCodec.SerializeToElement(0f) } },
             CrossFadeTransition.HideLayer(oldHandle, swapFrame),
             new() { Frame = swapFrame, Type = BuiltinEntryIds.ShowLayer, Parameters = new Dictionary<string, JsonElement>(StringComparer.Ordinal)
-            { ["handleId"] = JsonCodec.SerializeToElement(newHandle), ["assetId"] = JsonCodec.SerializeToElement(TransitionEntrySupport.Require(options.ToAssetId, "toAssetId", type)), ["transform"] = TransitionEntrySupport.Json(options.ToTransform, "toTransform", type), ["z"] = JsonCodec.SerializeToElement(options.ToZ), ["opacity"] = JsonCodec.SerializeToElement(1f), ["displayMode"] = JsonCodec.SerializeToElement(TransitionEntrySupport.DisplayMode(options.ToDisplayMode).ToString()) } },
+            { ["handleId"] = JsonCodec.SerializeToElement(newHandle), ["assetId"] = JsonCodec.SerializeToElement(TransitionEntrySupport.Require(options.ToAssetId, "toAssetId", type)), ["transform"] = TransitionEntrySupport.TransformObject(options.ToTransform, "toTransform", type), ["z"] = JsonCodec.SerializeToElement(options.ToZ), ["opacity"] = JsonCodec.SerializeToElement(1f), ["displayMode"] = JsonCodec.SerializeToElement(TransitionEntrySupport.DisplayMode(options.ToDisplayMode).ToString()) } },
             CrossFadeTransition.HideLayer(overlay, duration)]
         };
         return [TransitionEntrySupport.TimelineEntry(context, timeline, TransitionEntrySupport.NullIfWhiteSpace(options.BatchId))];

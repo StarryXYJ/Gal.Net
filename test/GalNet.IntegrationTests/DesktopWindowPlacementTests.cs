@@ -31,7 +31,8 @@ public sealed class DesktopWindowPlacementTests
             using var settings = new AvaloniaPlayerSettingsService(localization, new GalNet.Avalonia.GameView.Presentation.GamePresentationState(), display);
             settings.BindWindow(window);
             await settings.AttachAsync(variables, new GameSettings());
-            var mode = settings.Categories.Single(category => category.Id == "graphics").Items.OfType<ChoiceSetting<PlayerDisplayMode>>().Single();
+            var graphics = settings.Categories.Single(category => category.Id == "graphics");
+            var mode = graphics.Items.OfType<ChoiceSetting<PlayerDisplayMode>>().Single();
             Assert.That(await mode.TrySetValueAsync(PlayerDisplayMode.BorderlessFullscreen), Is.True);
             await settings.FlushAsync();
             var path = Path.Combine(directory, "player-variables.json");
@@ -43,6 +44,12 @@ public sealed class DesktopWindowPlacementTests
             Assert.That(window.WindowState, Is.EqualTo(WindowState.Maximized));
             Assert.That(window.Width, Is.EqualTo(900));
             Assert.That(window.Height, Is.EqualTo(600));
+            Assert.That(File.ReadAllText(path), Is.EqualTo(before));
+
+            var size = graphics.Items.OfType<ChoiceSetting<PlayerWindowSize>>().Single();
+            Assert.That(await size.TrySetValueAsync(new(1600, 900)), Is.True);
+            Assert.That(display.WindowSize, Is.EqualTo(new PlayerWindowSize(1600, 900)));
+            await settings.FlushAsync();
             Assert.That(File.ReadAllText(path), Is.EqualTo(before));
         }
         finally
@@ -124,7 +131,7 @@ public sealed class DesktopWindowPlacementTests
     });
 
     [Test]
-    public Task SavedGeometryWinsOverLegacySizeBeforeFullscreen() => SampleUiTests.RunAsync(async () =>
+    public Task SavedGeometryWinsOverDefaultSizeBeforeFullscreen() => SampleUiTests.RunAsync(async () =>
     {
         WindowPlacement? result = null;
         var window = new Window { Width = 1280, Height = 720 };
