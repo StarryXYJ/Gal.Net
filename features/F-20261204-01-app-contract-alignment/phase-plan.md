@@ -9,7 +9,7 @@
 ## P3 文档及提交（planned）
 同步实际行为，记录未覆盖范围，按阶段提交。
 
-## P2b 来源引用与回退（in-progress）
+## P2b 来源引用与回退（verified：Windows）
 
 保存并解析显式 DLL、App 和默认来源，保留旧项目；缺失 App 契约给出提示并回退，显式 DLL 时跳过 App 契约检查。分别支持已发布 App、工程和模板映射，并处理项目 scope 生命周期与 Headless。针对同一 Windows 版本验证默认、App、显式覆盖、缺失回退、重新打开和实际导出。旧的复制同步方向被 2026-12-04 用户决定替代。
 
@@ -34,3 +34,5 @@ Headless `project create --app` 支持已发布 App、已构建工程与映射�
 外部调试启动不再按 App 与编辑器契约 DLL 哈希拒绝连接，保留编辑器会话内契约变化的重启检查；启动解析及异常进程 2 项、调试内容更新 2 项通过。真实 UI 调试会话未在本轮复验。
 
 未指定来源且项目无本地契约 DLL 时直接使用默认；显式指定缺失 DLL 不回退，空 Contracts 目录也不阻止默认加载。3 项针对性测试通过。
+
+最终 Windows 验证：GUI 创建/导出 12 项通过；真实 SDK 小型 App 发行合包 1 项通过；原始 GameTestCase 完整语义验证通过。实际 Android、Linux、Native AOT 及真实图形调试未复验；详见 summary。

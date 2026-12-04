@@ -1,4 +1,5 @@
 # GalNet Agent Knowledge
+- [契约来源与字节兼容](lessons/L-20261204-01-contract-bytes-are-not-compatibility.md)：显式 DLL > App > 默认；仅显式 DLL 复制，App 缺失提示回退；哈希差异不等于不兼容，合包不能证明自定义运行实现。
 - [Android 增量打包载荷切换](lessons/L-20261203-02-android-incremental-packaging-payload-switch.md)：按时间戳切换较旧 galpak 或 VLC 库可能复用旧 APK；核对最终游戏包和库的哈希并刷新相关 SDK 中间产物。
 - [Linux VLC 载荷归属](lessons/L-20261203-01-linux-vlc-media-bundle-ownership.md)：旧包混放媒体依赖，精简 VLC 本身不能自动移除旧库；隔离 VLC 载荷并在目标系统验证动态依赖，保守处理旧模板。
 - Windows x64 视频档位：项目设置显式选择 none/basic/extended/full，合包验证 PAK 中的视频轨与固定 hash 的载荷，旧项目默认 full；完整组合、动态媒体/隔行限制及许可资料见 [实现总结](../features/F-20261201-01-libvlc-profiles/summary.md)。
