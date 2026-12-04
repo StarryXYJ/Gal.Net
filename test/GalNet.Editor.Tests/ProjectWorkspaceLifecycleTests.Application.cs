@@ -45,6 +45,26 @@ public sealed partial class ProjectWorkspaceLifecycleTests
     }
 
     [Test]
+    public void NewProjectApplication_SwitchesAutomaticContractsButPreservesManualOverride()
+    {
+        using var services = Services();
+        var (firstApp, firstContracts) = CreateApplication("First App");
+        var (secondApp, secondContracts) = CreateApplication("Second App");
+        var settings = services.GetRequiredService<IEditorSettingsService>().GetSettings();
+        settings.DefaultContractsDirectory = "default contracts";
+        var panel = services.GetRequiredService<NewProjectPanelViewModel>();
+        panel.ApplicationPath = firstApp;
+        Assert.That(panel.ContractsDirectory, Is.EqualTo(firstContracts));
+        panel.ApplicationPath = secondApp;
+        Assert.That(panel.ContractsDirectory, Is.EqualTo(secondContracts));
+        panel.ApplicationPath = "";
+        Assert.That(panel.ContractsDirectory, Is.EqualTo("default contracts"));
+        panel.ContractsDirectory = "manual contracts";
+        panel.ApplicationPath = firstApp;
+        Assert.That(panel.ContractsDirectory, Is.EqualTo("manual contracts"));
+    }
+
+    [Test]
     public async Task NewProjectApplication_FindsDeclaredContractsCopiesOnlyDependenciesAndPersistsDebugApp()
     {
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EditorFormTestApplication).Assembly);
@@ -178,9 +198,9 @@ public sealed partial class ProjectWorkspaceLifecycleTests
             Throws.TypeOf<EditorOperationException>());
     }
 
-    private (string Executable, string Contracts) CreateApplication()
+    private (string Executable, string Contracts) CreateApplication(string name = "Game App")
     {
-        var root = Directory.CreateDirectory(Path.Combine(_root, "Game App")).FullName;
+        var root = Directory.CreateDirectory(Path.Combine(_root, name)).FullName;
         var contracts = Directory.CreateDirectory(Path.Combine(root, "lib")).FullName;
         foreach (var file in Directory.GetFiles(Contracts(), "*.dll"))
             File.Copy(file, Path.Combine(contracts, Path.GetFileName(file)));

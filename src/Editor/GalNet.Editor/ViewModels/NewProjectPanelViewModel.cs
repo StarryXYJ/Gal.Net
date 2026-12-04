@@ -43,15 +43,24 @@ public partial class NewProjectPanelViewModel : PageViewModelBase, IDisposable
 
     [ObservableProperty]
     private string _applicationPath = "";
+    private string _automaticContracts = "";
 
     partial void OnApplicationPathChanged(string value)
     {
         _error = null;
         Message = "";
-        if (string.IsNullOrWhiteSpace(value) || !string.IsNullOrWhiteSpace(ContractsDirectory)) return;
-        try { ContractsDirectory = ProjectContractSource.FindForApplication(value); }
+        if (!string.IsNullOrWhiteSpace(ContractsDirectory) && ContractsDirectory != _automaticContracts) return;
+        try
+        {
+            _automaticContracts = string.IsNullOrWhiteSpace(value)
+                ? _settings.GetSettings().DefaultContractsDirectory ?? ""
+                : ProjectContractSource.FindForApplication(value);
+            ContractsDirectory = _automaticContracts;
+        }
         catch (Exception error)
         {
+            _automaticContracts = "";
+            ContractsDirectory = "";
             _error = error;
             Message = EditorText.Error(error).Render(_localization);
         }
@@ -80,6 +89,7 @@ public partial class NewProjectPanelViewModel : PageViewModelBase, IDisposable
         _settings = settings;
         _localization = localization;
         ContractsDirectory = settings.GetSettings().DefaultContractsDirectory ?? "";
+        _automaticContracts = ContractsDirectory;
         ApplicationPath = settings.GetSettings().DefaultApplicationPath ?? "";
         _localization.PropertyChanged += OnCultureChanged;
         Title = _localization["Startup.NewProject"];
