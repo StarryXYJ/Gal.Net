@@ -70,8 +70,14 @@ function New-GameTestCaseExportSource([string]$ContractSource) {
 
 try {
     $sdk = (& dotnet --version).Trim()
-    $expectedSdk = (Get-Content -LiteralPath (Join-Path $repoRoot 'global.json') -Raw | ConvertFrom-Json).sdk.version
-    if ($sdk -ne $expectedSdk) { throw "SDK must be exactly $expectedSdk; got $sdk." }
+    $expectedSdk = [version](Get-Content -LiteralPath (Join-Path $repoRoot 'global.json') -Raw | ConvertFrom-Json).sdk.version
+    $actualSdk = $null
+    $validSdk = [version]::TryParse($sdk, [ref]$actualSdk)
+    $sameFeatureBand = $validSdk -and $actualSdk.Major -eq $expectedSdk.Major -and
+        $actualSdk.Minor -eq $expectedSdk.Minor -and [math]::Floor($actualSdk.Build / 100) -eq [math]::Floor($expectedSdk.Build / 100)
+    if (!$sameFeatureBand -or $actualSdk -lt $expectedSdk) {
+        throw "SDK must be $expectedSdk or a later patch in the same feature band; got $sdk."
+    }
 
     $headless = Join-Path $repoRoot 'src/Editor/GalNet.Editor.Headless/GalNet.Editor.Headless.csproj'
     $android = Join-Path $repoRoot 'src/Samples/GalNet.Sample.CrossPlatform/GalNet.Sample.CrossPlatform.Android/GalNet.Sample.CrossPlatform.Android.csproj'

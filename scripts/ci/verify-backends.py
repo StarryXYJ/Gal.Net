@@ -10,6 +10,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 from process_steps import run
+from sdk_policy import matches_sdk_policy
 
 
 SUITES = ("GalNet.Core.Tests", "GalNet.Assets.Tests", "GalNet.Runtime.Tests",
@@ -57,11 +58,12 @@ def verify(repo, output, native=None, dotnet="dotnet", restore=True):
               "physicalAudioDeviceTested": False, "guiRuntimeTested": False, "nativeAotTested": False}
     try:
         report["sourceCommit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
-        pinned = json.loads((repo / "global.json").read_text())["sdk"]["version"]
+        sdk_policy = json.loads((repo / "global.json").read_text())["sdk"]
+        required = sdk_policy["version"]
         run([dotnet, "--version"], repo, environment, logs / "sdk.log", report["steps"])
         actual = (logs / "sdk.log").read_text(encoding="utf-8-sig").strip()
-        if actual != pinned:
-            raise ValueError(f"SDK must be exactly {pinned}; got {actual}")
+        if not matches_sdk_policy(actual, sdk_policy):
+            raise ValueError(f"SDK must satisfy global.json ({required}, {sdk_policy.get('rollForward', 'patch')}); got {actual}")
         report["sdkVersion"] = actual
         if native is None:
             build = output / "native"

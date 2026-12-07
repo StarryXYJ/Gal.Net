@@ -1,6 +1,6 @@
 # Desktop application publish matrix
 
-`publish-applications.py` builds the real Editor, embedded CLI, and selected CrossPlatform players with the exact SDK in `global.json` (Player by default). It uses the separate `Desktop/<rid>` restore graph, locked restore followed by `publish --no-restore`, and the ordinary self-contained profile (no AOT, trimming, single file or R2R). The CrossPlatform host must carry the pinned SDL native payload and notices. Android has a separate Native AOT publish gate.
+`publish-applications.py` builds the real Editor, embedded CLI, and selected CrossPlatform players with the SDK range in `global.json` (Player by default): `10.0.401` or a later patch in the same feature band. It uses the separate `Desktop/<rid>` restore graph, locked restore followed by `publish --no-restore`, and the ordinary self-contained profile (no AOT, trimming, single file or R2R). The CrossPlatform host must carry the pinned SDL native payload and notices. Android has a separate Native AOT publish gate.
 
 ```sh
 python scripts/ci/publish-applications.py --rid win-x64 --out output/game-raw --pak path/to/game.galpak
@@ -9,7 +9,7 @@ python scripts/release/cross-platform-release.py desktop --raw output/game-raw -
 # For linux-x64, prepare the Linux media directory and pass --media to the packaging command.
 ```
 
-Python 3.11+, the pinned SDK, CMake and a native C compiler are required. The default builds miniaudio on the matching native host. Windows can supply the library built by the existing project target:
+Python 3.11+, a compatible SDK from `global.json`, CMake and a native C compiler are required. The default builds miniaudio on the matching native host. Windows can supply the library built by the existing project target:
 
 ```powershell
 python scripts/ci/publish-applications.py --rid win-x64 --out output/application-publish --native-audio src/Infrastructure/GalNet.Media.Miniaudio/obj/native/win-x64/galnet_miniaudio.dll

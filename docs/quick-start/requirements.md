@@ -8,7 +8,7 @@
 
 ## 从源码开发
 
-仓库以 [`global.json`](../../global.json) 固定 .NET SDK `10.0.401`，并关闭自动滚动版本。首次还原需要访问 NuGet，Avalonia BuildServices 需要可写的用户缓存。
+仓库以 [`global.json`](../../global.json) 要求 .NET SDK `10.0.401` 或同一 `10.0.4xx` feature band 的更新补丁版本。首次还原需要访问 NuGet，Avalonia BuildServices 需要可写的用户缓存。
 
 从仓库根目录检查 SDK：
 
@@ -16,7 +16,7 @@
 dotnet --version
 ```
 
-应显示 `10.0.401`。第一次只想运行桌面 Sample 时，不需要先安装 Android、iOS 或 Browser workload。
+应显示 `10.0.401` 或更高的 `10.0.4xx` 补丁版本。第一次只想运行桌面 Sample 时，不需要先安装 Android、iOS 或 Browser workload。
 
 ## 什么时候需要额外工具链？
 

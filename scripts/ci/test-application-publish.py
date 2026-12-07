@@ -89,7 +89,7 @@ class ApplicationPublishTests(unittest.TestCase):
         self.assertEqual(process.returncode, 1, process.stdout)
         report = json.loads((output / "application-publish.json").read_text())
         self.assertFalse(report["passed"])
-        self.assertIn("SDK must be exactly", report["error"])
+        self.assertIn("SDK must satisfy global.json", report["error"])
         self.assertEqual(len(report["steps"]), 1)
         self.assertFalse((output / "native").exists())
 
@@ -102,7 +102,8 @@ class ApplicationPublishTests(unittest.TestCase):
         self.assertEqual(process.returncode, 1, process.stdout)
         report = json.loads((output / "application-publish.json").read_text())
         self.assertFalse(report["passed"])
-        self.assertEqual(report["sdkVersion"], json.loads((REPO / "global.json").read_text())["sdk"]["version"])
+        self.assertTrue(publisher.matches_sdk_policy(
+            report["sdkVersion"], json.loads((REPO / "global.json").read_text())["sdk"]))
         self.assertEqual(len(report["steps"]), 1)
         self.assertFalse((output / "publish").exists())
 

@@ -28,7 +28,7 @@ public sealed class ProjectGameContentProvider : IGameContentProvider
         using var storyAssets = new AssetManager([new CompiledStoryAssetProvider(_directory)]);
         var graph = await GameGraphContentLoader.LoadResourcesAsync(storyAssets, StoryResourceIds.Graph, cancellationToken);
         using var assets = new ProjectAssetProvider(_directory, _resourceTypes);
-        using var archive = assets.OpenArchive("assets");
+        using var archive = await assets.OpenArchiveAsync("assets", cancellationToken);
         using var storyArchive = new CompiledStoryAssetProvider(_directory).OpenArchive("story");
         var gallery = new GalleryCatalogCompiler(_resourceTypes, _galleryTypes)
             .Compile(archive.AssetIds.Select(id => archive.GetAsset(id)!.Metadata)

@@ -1,4 +1,4 @@
-"""Exercise the repository's locked restore defaults with disposable local projects."""
+"""Exercise local lock updates and CI locked restores with disposable projects."""
 import json
 import os
 from pathlib import Path
@@ -28,32 +28,34 @@ class RestorePolicyTests(unittest.TestCase):
         assert self.root.resolve().parent == OUTPUT.resolve()
         shutil.rmtree(self.root)
 
-    def test_default_locked_restore_and_explicit_update(self):
+    def test_local_restore_updates_lock_and_ci_rejects_changes(self):
         project = self.root / "App.csproj"
         dependency = self.root / "Dep" / "Dep.csproj"
         dependency.parent.mkdir()
         dependency.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>', encoding="utf-8")
         project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>', encoding="utf-8")
         options = ("-p:NuGetAudit=false", "--verbosity", "quiet")
-        initial = dotnet("restore", project, "-p:RestoreLockedMode=false", *options)
+        initial = dotnet("restore", project, "-p:CI=false", *options)
         self.assertEqual(initial.returncode, 0, initial.stdout)
         lock = self.root / "packages.lock.json"
         original = lock.read_bytes()
         project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup><ProjectReference Include="Dep/Dep.csproj" /></ItemGroup></Project>', encoding="utf-8")
-        locked = dotnet("restore", project, *options)
-        self.assertNotEqual(locked.returncode, 0, locked.stdout)
-        self.assertIn("NU1004", locked.stdout)
+        locked_addition = dotnet("restore", project, "-p:CI=true", *options)
+        self.assertNotEqual(locked_addition.returncode, 0, locked_addition.stdout)
+        self.assertIn("NU1004", locked_addition.stdout)
         self.assertEqual(lock.read_bytes(), original)
-        updated = dotnet("restore", project, "-p:RestoreLockedMode=false", *options)
+        updated = dotnet("restore", project, "-p:CI=false", *options)
         self.assertEqual(updated.returncode, 0, updated.stdout)
         self.assertNotEqual(lock.read_bytes(), original)
-        verified = dotnet("restore", project, *options)
+        verified = dotnet("restore", project, "-p:CI=true", *options)
         self.assertEqual(verified.returncode, 0, verified.stdout)
         updated_lock = lock.read_bytes()
         project.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>', encoding="utf-8")
-        forced = dotnet("restore", project, "--force-evaluate", "-p:CI=false", *options)
-        self.assertEqual(forced.returncode, 0, forced.stdout)
+        local_update = dotnet("restore", project, "--force-evaluate", "-p:CI=false", *options)
+        self.assertEqual(local_update.returncode, 0, local_update.stdout)
         self.assertNotEqual(lock.read_bytes(), updated_lock)
+        verified = dotnet("restore", project, "-p:CI=true", *options)
+        self.assertEqual(verified.returncode, 0, verified.stdout)
 
     def test_first_restore_creates_a_missing_lock(self):
         project = self.root / "Fresh.csproj"
@@ -70,7 +72,7 @@ class RestorePolicyTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         properties = json.loads(result.stdout)["Properties"]
         host = "windows" if os.name == "nt" else "macos" if sys.platform == "darwin" else "linux" if sys.platform.startswith("linux") else "other"
-        self.assertEqual(properties["RestoreLockedMode"], "true")
+        self.assertNotEqual(properties["RestoreLockedMode"], "true")
         self.assertEqual(properties["GalNetBuildHost"], host)
         self.assertEqual(properties["BaseIntermediateOutputPath"], f"obj/publish/Desktop/linux-x64/{host}/")
         self.assertEqual(properties["BaseOutputPath"], f"bin/publish/Desktop/linux-x64/{host}/")

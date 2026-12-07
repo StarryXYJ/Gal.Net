@@ -1,4 +1,4 @@
-"""Build actual desktop applications with the pinned SDK and validate raw publish payloads."""
+"""Build actual desktop applications with the configured SDK and validate raw publish payloads."""
 import argparse
 import hashlib
 import json
@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 from process_steps import run
+from sdk_policy import matches_sdk_policy
 
 
 PROJECTS = {
@@ -170,12 +171,13 @@ def main():
               "rawPublishOnly": True, "runtimeTested": False, "physicalControllerTested": False,
               "privateVideoClosureTested": False, "steps": [], "applications": []}
     try:
-        pinned = json.loads((repo / "global.json").read_text())["sdk"]["version"]
+        sdk_policy = json.loads((repo / "global.json").read_text())["sdk"]
+        required = sdk_policy["version"]
         run([args.dotnet, "--version"], repo, environment, logs / "sdk.log", report["steps"])
         actual = [line.strip() for line in (logs / "sdk.log").read_text().splitlines() if re.fullmatch(r"\d+\.\d+\.\d+", line.strip())]
-        if actual != [pinned]:
-            raise ValueError(f"SDK must be exactly {pinned}; got {actual}")
-        report["sdkVersion"] = pinned
+        if len(actual) != 1 or not matches_sdk_policy(actual[0], sdk_policy):
+            raise ValueError(f"SDK must satisfy global.json ({required}, {sdk_policy.get('rollForward', 'patch')}); got {actual}")
+        report["sdkVersion"] = actual[0]
         if args.native_audio:
             native = args.native_audio.resolve()
         else:

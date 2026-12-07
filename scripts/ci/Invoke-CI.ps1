@@ -40,9 +40,15 @@ function Invoke-Check([string]$Name, [string[]]$Arguments, [switch]$ContinueOnFa
 
 Push-Location $repo
 try {
-    $expected = (Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
+    $expected = [version](Get-Content global.json -Raw | ConvertFrom-Json).sdk.version
     $actual = (& dotnet --version).Trim()
-    if ($LASTEXITCODE -ne 0 -or $actual -ne $expected) { throw "Expected .NET SDK $expected; selected $actual." }
+    $actualVersion = $null
+    $validVersion = [version]::TryParse($actual, [ref]$actualVersion)
+    $sameFeatureBand = $validVersion -and $actualVersion.Major -eq $expected.Major -and
+        $actualVersion.Minor -eq $expected.Minor -and [math]::Floor($actualVersion.Build / 100) -eq [math]::Floor($expected.Build / 100)
+    if ($LASTEXITCODE -ne 0 -or !$sameFeatureBand -or $actualVersion -lt $expected) {
+        throw "Expected .NET SDK $expected or a later patch in the same feature band; selected $actual."
+    }
     $guardRoot = Join-Path $OutputRoot "guards-$([guid]::NewGuid().ToString('N').Substring(0, 8))"
     $guardLog = Join-Path $OutputRoot 'release-guards.log'
     $guardTimer = [Diagnostics.Stopwatch]::StartNew()

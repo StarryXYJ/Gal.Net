@@ -23,9 +23,9 @@
       },
       "Microsoft.NET.Sdk.WebAssembly.Pack": {
         "type": "Direct",
-        "requested": "[10.0.12, )",
-        "resolved": "10.0.12",
-        "contentHash": "u1XrZ7IAKh4XfqSaU/MsVfi5pz7RgPNn5hZaw5750YulFaSLLc0kFsVxH9jaHxGbdBWWrkovnVA4J9emtrq8tg=="
+        "requested": "[10.0.15, )",
+        "resolved": "10.0.15",
+        "contentHash": "6qsQV7ia5tolOnjsouTg9E8OLL7+k56fdh4SMoVXlTvkCe0YrHWrPo7Y8Ku01k61ihnSyvKBt1Pq3PhKgsyuIg=="
       },
       "Antlr4.Runtime.Standard": {
         "type": "Transitive",
