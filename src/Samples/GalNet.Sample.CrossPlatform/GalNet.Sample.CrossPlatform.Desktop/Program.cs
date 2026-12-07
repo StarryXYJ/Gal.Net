@@ -1,6 +1,6 @@
 using System;
 using Avalonia;
-using GalNet.Avalonia.Themes;
+using GalNet.Sample.CrossPlatform;
 using GalNet.Storage.FileSystem;
 #if GALNET_GAME_DEBUG
 using GalNet.Avalonia.Debugging;
@@ -75,7 +75,6 @@ sealed class Program
 #if GALNET_GAME_DEBUG
             .WithDeveloperTools()
 #endif
-            .WithInterFont()
-            .With(GameTypography.CreateFontManagerOptions("fonts:Inter#Inter"))
+            .WithDefaultFonts()
             .LogToTrace();
 }

@@ -5,7 +5,6 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.iOS;
 using Avalonia.Media;
 using Foundation;
-using GalNet.Avalonia.Themes;
 using GalNet.Contracts.Builtins;
 using GalNet.Media.LibVlc;
 using GalNet.Runtime.Logging;
@@ -149,7 +148,6 @@ public partial class AppDelegate : AvaloniaAppDelegate<App>
             return new PlayerLaunchPaths(content, profile, Path.Combine(profile, "screenshots"));
         };
         return base.CustomizeAppBuilder(builder)
-            .WithInterFont()
-            .With(GameTypography.CreateFontManagerOptions("fonts:Inter#Inter"));
+            .WithDefaultFonts();
     }
 }

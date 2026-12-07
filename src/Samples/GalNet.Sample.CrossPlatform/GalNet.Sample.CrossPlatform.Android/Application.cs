@@ -2,7 +2,7 @@
 using Android.Runtime;
 using Avalonia;
 using Avalonia.Android;
-using GalNet.Avalonia.Themes;
+using GalNet.Sample.CrossPlatform;
 using GalNet.Storage.FileSystem;
 using GalNet.Media.LibVlc;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,8 +35,7 @@ namespace GalNet.Sample.CrossPlatform.Android
                 return new PlayerLaunchPaths(content, profile, Path.Combine(profile, "screenshots"));
             };
             return base.CustomizeAppBuilder(builder)
-            .WithInterFont()
-            .With(GameTypography.CreateFontManagerOptions("fonts:Inter#Inter"));
+            .WithDefaultFonts();
         }
     }
 }

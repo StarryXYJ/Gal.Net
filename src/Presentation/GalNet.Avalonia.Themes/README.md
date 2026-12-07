@@ -15,4 +15,4 @@ public static GamePalette PlayerPalette { get; } = GamePalette.Mono;
 
 GamePage 保留 Scene、Dialogue、Nvl、Choice 承载点；具体菜单、工具栏和布局由项目 XAML 决定。运行状态通过 `GamePage.Presentation` 指定，独立于页面 DataContext。详见 [页面规范](../../../docs/spec/presentation/game-view.md) 和 [Sample 定制](../../../docs/manual/extensions/customize-sample.md)。
 
-`GameTypography.CreateFontManagerOptions()` 统一平台字体回退，中文优先 Noto/思源黑体，未命中时由系统匹配。Sample 显式选择已打包的 Inter；Inter 不包含中文，实际中文显示仍需要系统或项目提供 CJK 字体。
+`GameTypography.CreateFontManagerOptions()` 统一平台字体回退，中文优先 Noto/思源黑体，未命中时由系统匹配。它只提供字体族名，不携带字体文件。Sample 和 `Templates/GameApp` 的应用项目另外通过 `WithDefaultFonts()` 注册各自 `Assets/Fonts` 中的 Noto Sans CJK SC Regular/Bold；`GalNet.Avalonia` 核心包不会因此增加字体资源。自定义应用可以改为自己的 `FontManagerOptions`，并删除不再使用的内置字体文件。

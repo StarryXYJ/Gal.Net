@@ -12,6 +12,8 @@ pwsh -NoProfile -File scripts/samples/run-cross-platform-sample.ps1
 
 如果只想验证剧情逻辑、不需要窗口，改用[使用 Headless](headless.md)。
 
+Sample 默认内置 Noto Sans CJK SC 的 Regular 和 Bold 字体，合计约 33.4 MB。字体会在 Desktop、Android、iOS 和 Browser 入口统一注册，因此中文显示不依赖目标设备或浏览器的系统字体；Browser 尤其不能假设英文之外的系统字体可用。
+
 常用参数：
 
 ```powershell

@@ -31,6 +31,14 @@ dotnet build src/GameApp/GalNet.GameApp/GalNet.GameApp.Desktop `
   -p:GalNetPackageVersion=<version> --no-restore
 ```
 
+### 默认字体
+
+Sample 和 `Templates/GameApp` 都自带 Noto Sans CJK SC 的 Regular、Bold 两个字重，并在四个平台入口统一调用 `WithDefaultFonts()`。它会先注册 Avalonia 自带的 Inter，再把内置 CJK 字体放在中文回退链的第一位；这样 Browser 不依赖浏览器或操作系统是否提供中文字体，Android 也不会因为系统字体映射差异出现缺字。
+
+两个 OTF 文件合计约 33.4 MB（未压缩，最终包体积取决于平台打包和压缩方式）。字体放在应用项目自己的 `Assets/Fonts` 下，不会因为引用 `GalNet.Avalonia` 而进入核心包。
+
+如果要换成自己的字体，请同时移除或替换应用项目中的 `Assets/Fonts` 字体文件，并把平台入口的 `.WithDefaultFonts()` 换成自定义的 `FontManagerOptions` 注册。只删除字体文件而保留 `WithDefaultFonts()` 会导致运行时找不到资源；Noto 字体随资源附带的 `NotoSansCJK-LICENSE.txt` 也应随替换一起处理。
+
 复制脚本会写入 `template-manifest.json`，记录来源提交、工作区是否有未提交改动和文件哈希。保留模板目录层级；不要复制引擎 C# 源码，也不要把生成的 `bin/`、`obj/` 或 lock 文件带入模板交付。
 
 ## 方式二：使用 dotnet new 模板包
