@@ -22,6 +22,7 @@
       <SolidColorBrush x:Key="GalNet.Brush.DisabledBorder" Color="{DynamicResource GalNet.Palette.TextSecondaryColor}" Opacity="0.5" />
       <SolidColorBrush x:Key="GalNet.Brush.ControlHover" Color="{DynamicResource GalNet.Palette.TextPrimaryColor}" Opacity="0.08" />
       <SolidColorBrush x:Key="GalNet.Brush.ControlPressed" Color="{DynamicResource GalNet.Palette.TextPrimaryColor}" Opacity="0.16" />
+      <SolidColorBrush x:Key="PaginationButtonDefaultForeground" Color="{DynamicResource GalNet.Palette.TextPrimaryColor}" />
       <!-- Fluent control resources also reach popup roots and focus/pressed template parts. -->
       <SolidColorBrush x:Key="ComboBoxForeground" Color="{DynamicResource GalNet.Palette.TextPrimaryColor}" />
       <SolidColorBrush x:Key="ComboBoxBackground" Color="{DynamicResource GalNet.Palette.SurfaceColor}" />
@@ -193,6 +194,11 @@
   <Style Selector=".galnet-player ItemsControl.player-card-grid">
     <Setter Property="ItemsPanel">
       <ItemsPanelTemplate><layout:AdaptiveCardGrid ColumnSpacing="6" RowSpacing="8" VerticalAlignment="Top" /></ItemsPanelTemplate>
+    </Setter>
+  </Style>
+  <Style Selector=".galnet-player ItemsControl.player-save-slot-grid">
+    <Setter Property="ItemsPanel">
+      <ItemsPanelTemplate><layout:AdaptiveSaveSlotGrid VerticalAlignment="Stretch" /></ItemsPanelTemplate>
     </Setter>
   </Style>
   <Style Selector=".galnet-player Border.player-gallery-card:pointerover">

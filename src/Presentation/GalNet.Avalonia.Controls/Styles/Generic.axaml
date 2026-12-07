@@ -67,7 +67,8 @@
       <ControlTheme x:Key="{x:Type local:SaveSlotCard}" TargetType="local:SaveSlotCard">
         <Setter Property="Template">
           <ControlTemplate>
-            <Border Name="PART_Frame" Height="{DynamicResource GalNet.Theme.CardHeight}" Background="{DynamicResource GalNet.Brush.Surface}"
+            <Border Name="PART_Frame" Background="{DynamicResource GalNet.Brush.Surface}"
+                    VerticalAlignment="Stretch"
                     BorderBrush="{DynamicResource GalNet.Brush.Border}" BorderThickness="1"
                     CornerRadius="{DynamicResource GalNet.Theme.CornerRadius}" ClipToBounds="True">
               <Grid>

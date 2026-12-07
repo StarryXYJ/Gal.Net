@@ -19,20 +19,18 @@
         </Grid>
         <Border Grid.Row="1" Classes="player-page-rule" />
         <Grid RowDefinitions="*,Auto" RowSpacing="18" Grid.Row="2" Margin="{DynamicResource GalNet.Theme.ContentMargin}">
-          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-            <ItemsControl Classes="player-card-grid" ItemsSource="{Binding Pages.Items}" VerticalAlignment="Top">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="sharedvm:GameSaveSlotRowViewModel">
-                  <Grid Margin="7">
-                    <controls:SaveSlotCard Preview="{Binding Preview}" SlotIndex="{Binding SlotIndex}" Timestamp="{Binding Timestamp}" Description="{Binding Description}" IsEmpty="{Binding IsEmpty}" IsCorrupt="{Binding IsCorrupt}" CanRename="{Binding CanRename}" RenameCommand="{Binding RenameCommand}" RenameError="{Binding RenameError}" Command="{Binding ActivateCommand}" />
-                    <ursa:Skeleton Margin="1,1,1,84" IsLoading="True" IsActive="True" IsVisible="{Binding IsPreviewLoading}" IsHitTestVisible="False" />
-                  </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </ScrollViewer>
+          <ItemsControl Classes="player-save-slot-grid" ItemsSource="{Binding Pages.Items}" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="sharedvm:GameSaveSlotRowViewModel">
+                <Grid Margin="7">
+                  <controls:SaveSlotCard Preview="{Binding Preview}" SlotIndex="{Binding SlotIndex}" Timestamp="{Binding Timestamp}" Description="{Binding Description}" IsEmpty="{Binding IsEmpty}" IsCorrupt="{Binding IsCorrupt}" CanRename="{Binding CanRename}" RenameCommand="{Binding RenameCommand}" RenameError="{Binding RenameError}" Command="{Binding ActivateCommand}" />
+                  <ursa:Skeleton Margin="1,1,1,84" IsLoading="True" IsActive="True" IsVisible="{Binding IsPreviewLoading}" IsHitTestVisible="False" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
           <StackPanel Grid.Row="1" Spacing="12">
-            <ursa:Pagination Name="SavePagination" HorizontalAlignment="Center" CurrentPage="{Binding Pages.CurrentPage, Mode=TwoWay}" TotalCount="{Binding Pages.TotalCount}" PageSize="{Binding Pages.PageSize}" IsVisible="{Binding Pages.HasMultiplePages}" />
+            <ursa:Pagination Name="SavePagination" Classes="player-save-pagination" HorizontalAlignment="Center" CurrentPage="{Binding Pages.CurrentPage, Mode=TwoWay}" TotalCount="{Binding Pages.TotalCount}" PageSize="{Binding Pages.PageSize}" IsVisible="{Binding Pages.HasMultiplePages}" />
             <TextBlock Text="{text:PlayerText SaveSlots.Hint, 'Saves are managed by the current game host.'}" Opacity="0.45" FontSize="{DynamicResource GalNet.Theme.AuxiliaryFontSize}" />
           </StackPanel>
         </Grid>

@@ -39,7 +39,7 @@ public sealed class GameSaveSlotRowViewModel : ObservableObject, IDisposable
         if (loadPreviewSynchronously && _previewBytes is { Length: > 0 }) Preview = DecodePreview(_previewBytes);
         SlotIndex = slot.SlotIndex;
         Timestamp = slot.DisplayTimestamp;
-        _description = slot.Description;
+        _description = slot.IsLocalizedDescription ? LocalizedDescription(slot) : slot.Description;
         IsEmpty = slot.IsEmpty;
         IsCorrupt = slot.IsCorrupt;
         IsSaveMode = isSaveMode;
@@ -62,6 +62,13 @@ public sealed class GameSaveSlotRowViewModel : ObservableObject, IDisposable
         LoadCommand = new AsyncRelayCommand(async () => { await FinishRenameAsync(); if (RenameError is null) await load(SlotIndex); }, () => !IsEmpty && !IsCorrupt);
     }
     private Task FinishRenameAsync() => RenameCommand.ExecutionTask ?? Task.CompletedTask;
+    private static string LocalizedDescription(GameSaveSlot slot)
+    {
+        var text = PlayerTextExtension.Source;
+        if (slot.IsCorrupt) return text?.GetText("SaveSlots.Corrupt") ?? slot.Description;
+        if (slot.IsEmpty) return text?.GetText("SaveSlots.Empty") ?? slot.Description;
+        return $"{text?.GetText("SaveSlots.Slot") ?? "Save"} {slot.SlotIndex + 1:D2}";
+    }
     private void OnRenameStateChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(RenameCommand.IsRunning)) OnPropertyChanged(nameof(CanRename));
