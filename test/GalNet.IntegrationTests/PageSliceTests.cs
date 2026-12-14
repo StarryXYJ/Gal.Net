@@ -1,5 +1,5 @@
 using System.Collections.ObjectModel;
-using GalNet.Sample.CrossPlatform.ViewModels;
+using GalNet.GameApp.ViewModels;
 
 namespace GalNet.IntegrationTests;
 

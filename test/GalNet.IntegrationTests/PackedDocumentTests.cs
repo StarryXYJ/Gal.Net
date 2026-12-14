@@ -91,12 +91,12 @@ public sealed class PackedDocumentTests
         Assert.That(resolver.Resolve("line"), Is.EqualTo("父语言"));
         Assert.That(resolver.Resolve("fallback"), Is.EqualTo("Default"));
         var moved = Path.Combine(_root, "moved");
-        var originalProfile = GalNet.Sample.CrossPlatform.SampleCustomization.GetProfileDirectory(Installed);
+        var originalProfile = GalNet.GameApp.SampleCustomization.GetProfileDirectory(Installed);
         Directory.Move(Installed, moved);
-        Assert.That(GalNet.Sample.CrossPlatform.SampleCustomization.GetProfileDirectory(moved), Is.EqualTo(originalProfile));
+        Assert.That(GalNet.GameApp.SampleCustomization.GetProfileDirectory(moved), Is.EqualTo(originalProfile));
         await Export();
         Assert.That(File.ReadAllBytes(Path.Combine(Installed, "game.pak")), Is.EqualTo(File.ReadAllBytes(Path.Combine(moved, "game.pak"))));
-        Assert.That(GalNet.Sample.CrossPlatform.SampleCustomization.GetProfileDirectory(Installed), Is.EqualTo(GalNet.Sample.CrossPlatform.SampleCustomization.GetProfileDirectory(moved)));
+        Assert.That(GalNet.GameApp.SampleCustomization.GetProfileDirectory(Installed), Is.EqualTo(GalNet.GameApp.SampleCustomization.GetProfileDirectory(moved)));
     }
 
     [Test]
@@ -172,7 +172,7 @@ public sealed class PackedDocumentTests
         bytes[^1] ^= 1;
         File.WriteAllBytes(path, bytes);
         Put(Installed, "settings.json", "{}");
-        Assert.DoesNotThrow(() => GalNet.Sample.CrossPlatform.SampleCustomization.GetProfileDirectory(Installed));
+        Assert.DoesNotThrow(() => GalNet.GameApp.SampleCustomization.GetProfileDirectory(Installed));
         Assert.ThrowsAsync<InvalidDataException>(async () => await Load());
     }
 

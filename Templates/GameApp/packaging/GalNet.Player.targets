@@ -27,7 +27,7 @@
   </Target>
   <!-- Expose AOT compiler inputs to the authoring tool; they are not runtime payloads. -->
   <Target Name="CaptureGalNetAotContracts" BeforeTargets="IlcCompile" DependsOnTargets="ComputeIlcCompileInputs"
-          Condition="'$(PublishAot)' == 'true' And '$(GalNetAotContractSnapshotDirectory)' != '' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe')">
+          Condition="'$(PublishAot)' == 'true' And '$(GalNetAotContractSnapshotDirectory)' != '' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe' Or '$(TargetPlatformIdentifier)' == 'android')">
     <ItemGroup>
       <_GalNetAotCore Include="@(IlcReference)" Condition="'%(IlcReference.Filename)' == 'GalNet.Core'" />
       <_GalNetAotBuiltins Include="@(IlcReference)" Condition="'%(IlcReference.Filename)' == 'GalNet.Contracts.Builtins'" />
@@ -39,7 +39,7 @@
     <Copy SourceFiles="@(_GalNetAotContract)" DestinationFolder="$(IntermediateOutputPath)galnet-aot-contracts" />
   </Target>
   <Target Name="ExposeGalNetAotContractsToAuthoringTool" AfterTargets="Publish"
-          Condition="'$(PublishAot)' == 'true' And '$(GalNetAotContractSnapshotDirectory)' != '' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe')">
+          Condition="'$(PublishAot)' == 'true' And '$(GalNetAotContractSnapshotDirectory)' != '' And ('$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe' Or '$(TargetPlatformIdentifier)' == 'android')">
     <ItemGroup>
       <_GalNetAotContractSnapshot Include="@(_GalNetAotContract->'$(IntermediateOutputPath)galnet-aot-contracts/%(Filename)%(Extension)')" />
     </ItemGroup>

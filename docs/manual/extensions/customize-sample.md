@@ -20,9 +20,9 @@ OncePerProfile 使用 profile 下 `opening-pages.txt` 保存已处理 ID，展�
 
 ## 项目页面与宿主
 
-`GalNet.Sample.CrossPlatform` 是正式维护的示例，共享主项目通过 `SampleCustomization` 注册页面、文案、契约和执行模块，Desktop/Android/iOS 项目提供平台入口。旧 Avalonia 桌面示例已退出版本控制，本机副本位于 Git 忽略的 `local-only/`，不再维护。
+`GalNet.Sample.CrossPlatform` 是仓库示例，直接编译 `Templates/GameApp/src/GameApp/GalNet.GameApp/GalNet.GameApp/` 的应用主体源码和资源。主体的 `SampleCustomization` 注册页面与内置执行模块；Sample 的 `SampleExtensions.cs` 注册自定义截图执行模块和调试策略。项目引用各自的契约，Desktop/Android/iOS 项目提供平台入口。
 
-全部应用页面及其 VM 已位于主项目的 `Views/` 和 `ViewModels/`。改标题菜单编辑 `Views/TitlePage.axaml`；改开始/继续前的业务编辑 `ViewModels/TitlePageViewModel.cs`；改工具栏和承载布局编辑 `Views/GamePage.axaml`。设置、存读档、鉴赏及其详情同样直接编辑对应页面与 VM。语言、退出/返回确认及音乐公告布局在项目的 `LanguageSelectionView.axaml`、`PlayerView.axaml`；截图布局在 `ScreenshotDialog.axaml`。
+全部应用页面及其 VM 位于 Template 主项目的 `Views/` 和 `ViewModels/`，Sample 直接使用这些源码。改标题菜单编辑 `Views/TitlePage.axaml`；改开始/继续前的业务编辑 `ViewModels/TitlePageViewModel.cs`；改工具栏和承载布局编辑 `Views/GamePage.axaml`。设置、存读档、鉴赏及其详情同样直接编辑对应页面与 VM。语言、退出/返回确认及音乐公告布局在项目的 `LanguageSelectionView.axaml`、`PlayerView.axaml`；截图布局在 `ScreenshotDialog.axaml`。
 
 项目 VM 组合内置状态：播放通过 `GamePresentationState`，存档行通过 `SaveSlotCollection`，鉴赏预览与播放通过 `GalleryThumbnailCollection`、`GalleryAudioState`、`GalleryVideoState`、`GalleryImageState`、`GalleryScenePlayback`。项目决定页面路由，内置状态负责取消、媒体及 Bitmap 释放。无需派生旧默认页面 VM或复制播放与资源管理逻辑。
 
@@ -70,7 +70,7 @@ dotnet build src/Samples/GalNet.Sample.CrossPlatform/GalNet.Sample.CrossPlatform
 
 ## 推荐改造顺序
 
-从源码建立独立产品时，在仓库根执行 `python scripts/samples/export-template.py --output C:/work/MyGame`，选择尚不存在的输出目录。脚本复制独立维护的 `Templates/GameApp` 和必要构建附件，并记录文件来源与哈希；Sample 保留自定义契约演示，GameApp 使用默认契约。
+从源码建立独立产品时，在仓库根执行 `python scripts/samples/export-template.py --output C:/work/MyGame`，选择尚不存在的输出目录。脚本复制作为共享应用源码的 `Templates/GameApp` 和必要构建附件，并记录文件来源与哈希；Sample 保留自定义契约演示，GameApp 使用默认契约。
 
 进入输出目录，配置可取得所选 GalNet 版本的 NuGet 源，再按根 README 在 restore/build/publish 时传入 `-p:GalNetPackageVersion=<version>`。模板使用同版本的引擎包及 `GalNet.DefaultProjectContracts`。保留交付目录层级以复用 Import、资源和 native 相对路径。模板不附游戏内容，也不负责自动升级合并；也可使用 `dotnet new galnet-game -n MyGame` 生成并重命名项目。
 

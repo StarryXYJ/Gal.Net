@@ -1,11 +1,11 @@
-using MissingGalleryPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.MissingGalleryPageViewModel;
-using SceneGalleryPlayerPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.SceneGalleryPlayerPageViewModel;
-using VideoGalleryPlayerPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.VideoGalleryPlayerPageViewModel;
-using CgGalleryImagePageViewModel = GalNet.Sample.CrossPlatform.ViewModels.CgGalleryImagePageViewModel;
-using GalleryPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.GalleryPageViewModel;
-using AboutPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.AboutPageViewModel;
-using SettingsPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.SettingsPageViewModel;
-using SaveSlotsPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.SaveSlotsPageViewModel;
+using MissingGalleryPageViewModel = GalNet.GameApp.ViewModels.MissingGalleryPageViewModel;
+using SceneGalleryPlayerPageViewModel = GalNet.GameApp.ViewModels.SceneGalleryPlayerPageViewModel;
+using VideoGalleryPlayerPageViewModel = GalNet.GameApp.ViewModels.VideoGalleryPlayerPageViewModel;
+using CgGalleryImagePageViewModel = GalNet.GameApp.ViewModels.CgGalleryImagePageViewModel;
+using GalleryPageViewModel = GalNet.GameApp.ViewModels.GalleryPageViewModel;
+using AboutPageViewModel = GalNet.GameApp.ViewModels.AboutPageViewModel;
+using SettingsPageViewModel = GalNet.GameApp.ViewModels.SettingsPageViewModel;
+using SaveSlotsPageViewModel = GalNet.GameApp.ViewModels.SaveSlotsPageViewModel;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Avalonia;
@@ -23,14 +23,14 @@ using GalNet.Avalonia.GameView.Page;
 using GalNet.Avalonia.GameView.Services;
 using GalNet.Avalonia.GameView.Composition;
 using GalNet.Contracts.Builtins.Gallery;
-using GalNet.Sample.CrossPlatform.ViewModels;
+using GalNet.GameApp.ViewModels;
 using GalNet.Avalonia.GameView.Presentation;
 using GalNet.Presentation.Abstractions.Application;
-using GalNet.Sample.CrossPlatform;
+using GalNet.GameApp;
 using Microsoft.Extensions.DependencyInjection;
-using SampleGame = GalNet.Sample.CrossPlatform.ViewModels.GamePageViewModel;
-using SampleTitle = GalNet.Sample.CrossPlatform.ViewModels.TitlePageViewModel;
-using SampleGameView = GalNet.Sample.CrossPlatform.Views.GamePage;
+using SampleGame = GalNet.GameApp.ViewModels.GamePageViewModel;
+using SampleTitle = GalNet.GameApp.ViewModels.TitlePageViewModel;
+using SampleGameView = GalNet.GameApp.Views.GamePage;
 
 namespace GalNet.IntegrationTests;
 
@@ -227,7 +227,7 @@ public sealed class SampleTemplatePagesTests
             window.MouseMove(point);
             window.MouseDown(point, MouseButton.Left);
             window.MouseUp(point, MouseButton.Left);
-            Assert.That(navigation.CurrentViewModel, Is.TypeOf<GalNet.Sample.CrossPlatform.ViewModels.SettingsPageViewModel>());
+            Assert.That(navigation.CurrentViewModel, Is.TypeOf<GalNet.GameApp.ViewModels.SettingsPageViewModel>());
             Assert.That(advances, Is.Zero);
         }
         finally { window.Close(); }
@@ -260,7 +260,7 @@ public sealed class SampleTemplatePagesTests
                 await navigation.NavigateAsync(page, NavigationTransition.None);
                 window.UpdateLayout();
                 var view = factory.Create(page);
-                Assert.That(view.GetType().Namespace, Is.EqualTo("GalNet.Sample.CrossPlatform.Views"));
+                Assert.That(view.GetType().Namespace, Is.EqualTo("GalNet.GameApp.Views"));
                 if (view.FindControl<Button>("PageBackButton") is { } back)
                     Assert.That(back.Command, Is.SameAs(((BackNavigablePageViewModel)page).BackCommand));
                 if (capture is not null)
@@ -277,15 +277,15 @@ public sealed class SampleTemplatePagesTests
                 var gallery = new GalleryTypeData(new GalleryTypeRegistration { TypeId = type, ResourceTypeId = type },
                     [new(new GalleryItem { Id = 42 }, false)]);
                 await galleryNavigation.OpenTypeAsync(gallery);
-                Assert.That(navigation.CurrentViewModel!.GetType().Namespace, Is.EqualTo("GalNet.Sample.CrossPlatform.ViewModels"));
-                Assert.That(factory.Create(navigation.CurrentViewModel).GetType().Namespace, Is.EqualTo("GalNet.Sample.CrossPlatform.Views"));
+                Assert.That(navigation.CurrentViewModel!.GetType().Namespace, Is.EqualTo("GalNet.GameApp.ViewModels"));
+                Assert.That(factory.Create(navigation.CurrentViewModel).GetType().Namespace, Is.EqualTo("GalNet.GameApp.Views"));
                 ((BackNavigablePageViewModel)navigation.CurrentViewModel).BackCommand.Execute(null);
             }
             await galleryNavigation.OpenTypeAsync(new(new GalleryTypeRegistration { TypeId = "custom", ResourceTypeId = "cg" }, []));
             Assert.That(navigation.CurrentViewModel, Is.TypeOf<MissingGalleryPageViewModel>());
             Assert.That(((MissingGalleryPageViewModel)navigation.CurrentViewModel!).Message, Does.Contain("custom"));
             Assert.That(services.GetRequiredService<IPageViewRegistry>().GetViewType(typeof(ScreenshotDialogViewModel)),
-                Is.EqualTo(typeof(GalNet.Sample.CrossPlatform.Views.ScreenshotDialog)));
+                Is.EqualTo(typeof(GalNet.GameApp.Views.ScreenshotDialog)));
             var replay = services.GetRequiredService<GalleryScenePlayback>();
             Assert.That(replay.Surface, Is.TypeOf<SampleGameView>());
             Assert.That(replay.Gameplay, Is.Not.SameAs(services.GetRequiredService<GamePresentationState>()));
@@ -366,13 +366,13 @@ public sealed class SampleTemplatePagesTests
             { CapturePreviewPngAsync = _ => { previews++; return Task.FromResult(bytes); } };
             var service = scope.ServiceProvider.GetRequiredService<IGameScreenshotService>();
             var capturing = service.CaptureAsync(request);
-            var dialog = (GalNet.Sample.CrossPlatform.Views.ScreenshotDialog)overlay.Children.OfType<CustomDialogControl>().Single().Content!;
+            var dialog = (GalNet.GameApp.Views.ScreenshotDialog)overlay.Children.OfType<CustomDialogControl>().Single().Content!;
             Assert.That(dialog.FindControl<Image>("Preview")!.Source, Is.Not.Null);
             dialog.FindControl<Button>("CancelButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await capturing.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.That(exports, Is.Zero);
             capturing = service.CaptureAsync(request);
-            dialog = (GalNet.Sample.CrossPlatform.Views.ScreenshotDialog)overlay.Children.OfType<CustomDialogControl>().Single().Content!;
+            dialog = (GalNet.GameApp.Views.ScreenshotDialog)overlay.Children.OfType<CustomDialogControl>().Single().Content!;
             dialog.FindControl<CheckBox>("IncludeUiBox")!.IsChecked = true;
             dialog.FindControl<Button>("SaveButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await capturing.WaitAsync(TimeSpan.FromSeconds(5));

@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Browser;
 using GalNet.Media.LibVlc;
-using GalNet.Sample.CrossPlatform;
+using GalNet.GameApp;
 using Microsoft.Extensions.DependencyInjection;
 
 internal sealed partial class Program

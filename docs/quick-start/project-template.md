@@ -8,7 +8,7 @@ GalNet 项目分成两层：**内容项目**保存剧情和资源，**应用项�
 | --- | --- |
 | 学习 Editor、写剧情 | 仓库自带 `GameTestCase` 或一个空内容项目 |
 | 给现有内容换一个玩家应用 | `Templates/GameApp` |
-| 修改仓库内 Sample 的页面和组合 | `src/Samples/GalNet.Sample.CrossPlatform/` |
+| 修改 Sample 与模板共用的页面和组合 | `Templates/GameApp/src/GameApp/GalNet.GameApp/GalNet.GameApp/` |
 | 修改引擎、Editor 或 CLI | 仓库源码和[首次源码构建](build-from-source.md) |
 
 不要把 `GameTestCase/Output/` 当成项目模板：它是编译产物，不是作者源文件。

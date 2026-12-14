@@ -1,5 +1,5 @@
 using GalNet.Avalonia.Themes;
-using GalNet.Sample.CrossPlatform;
+using GalNet.GameApp;
 namespace GeneralTest.Presentation;
 
 internal sealed class TemplateAppearance(GamePalette? palette = null)

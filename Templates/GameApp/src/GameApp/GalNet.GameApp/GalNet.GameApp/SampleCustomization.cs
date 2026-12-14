@@ -29,7 +29,7 @@ using GalNet.Runtime.Engine;
 namespace GalNet.GameApp;
 
 /// <summary>Project choices. The host owns services and resources; modules borrow platform ports.</summary>
-public static class SampleCustomization
+public static partial class SampleCustomization
 {
     /// <summary>Ordered factories create fresh pages for each application startup.</summary>
     public static Opening.OpeningSequence CreateOpeningSequence(IPlayerLocalization text) => new(
@@ -218,8 +218,11 @@ public static class SampleCustomization
     public static GameDebugHostOptions CreateDebugOptions(Func<CancellationToken, Task> restartAsync, Action? openLogDirectory = null)
     {
         var instructions = GameDebugHostOptions.CreateBuiltinReplayPolicy();
+        ConfigureProjectDebug(instructions);
         return new() { RestartAsync = restartAsync, OpenLogDirectory = openLogDirectory, Instructions = instructions };
     }
+
+    static partial void ConfigureProjectDebug(Dictionary<string, DebugReplayBehavior> instructions);
 #endif
 
     public static string GetProfileDirectory(string content, string? profileRoot = null) =>
@@ -238,7 +241,7 @@ public static class SampleCustomization
         {
             GameTitle = "GalNet CrossPlatform Sample",
             LaunchPolicy = GalNet.Storage.FileSystem.GameLaunchPolicy.FromAssembly(typeof(SampleCustomization).Assembly),
-            NoGameMessage = "Usage: GalNet.GameApp.Desktop <game-data-directory> [--profile <directory>]",
+            NoGameMessage = $"Usage: {typeof(SampleCustomization).Assembly.GetName().Name}.Desktop <game-data-directory> [--profile <directory>]",
             CreateContentCatalogs = CreateContentCatalogs,
             AttachRun = attachRun,
             PlayerProfile = playerProfile,
@@ -277,5 +280,9 @@ public static class SampleCustomization
             presenters.DialoguePresenter, presenters.LayerPresenter, presenters.AnimationPresenter,
             effects, content.Gallery, presenters.ParticlePresenter,
             presenters.NvlPresenter, audio, video, content.Localization.Characters, audioModule, imageVariants);
+        ConfigureProjectExecution(registration, page, content, screenshotDirectory);
     }
+
+    static partial void ConfigureProjectExecution(GameRegistration registration, GamePage page, GameContent content,
+        Func<string, string>? screenshotDirectory);
 }

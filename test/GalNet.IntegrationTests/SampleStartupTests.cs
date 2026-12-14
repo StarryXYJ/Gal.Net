@@ -1,4 +1,4 @@
-using LanguageSelectionView = GalNet.Sample.CrossPlatform.Views.LanguageSelectionView;
+using LanguageSelectionView = GalNet.GameApp.Views.LanguageSelectionView;
 using Avalonia.Controls;
 using DynamicLocalization.Core;
 using DynamicLocalization.Core.Providers;
@@ -10,8 +10,8 @@ using GalNet.Avalonia.GameHost.ViewModels;
 using GalNet.Avalonia.GameHost.Views;
 using GalNet.Storage.FileSystem;
 using GalNet.GameHost;
-using GalNet.Sample.CrossPlatform;
-using GalNet.Sample.CrossPlatform.Opening;
+using GalNet.GameApp;
+using GalNet.GameApp.Opening;
 
 namespace GalNet.IntegrationTests;
 

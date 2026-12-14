@@ -8,7 +8,7 @@ using Foundation;
 using GalNet.Contracts.Builtins;
 using GalNet.Media.LibVlc;
 using GalNet.Runtime.Logging;
-using GalNet.Sample.CrossPlatform;
+using GalNet.GameApp;
 using GalNet.Storage.FileSystem;
 using Microsoft.Extensions.DependencyInjection;
 using UIKit;

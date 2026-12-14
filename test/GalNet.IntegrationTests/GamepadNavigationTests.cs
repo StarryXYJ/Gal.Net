@@ -142,7 +142,7 @@ public sealed class GamepadNavigationTests
         using var input = Settings();
         var game = new GamePresentationState { IsGameUiReady = true };
         var choiceTask = game.WaitForChoiceAsync(new[] { "One", "Two", "Three" }, CancellationToken.None);
-        var page = new GalNet.Sample.CrossPlatform.Views.GamePage(game);
+        var page = new GalNet.GameApp.Views.GamePage(game);
         using var view = new View(page);
         using var router = new PlayerInputRouter(page, input, () => game, new Session(), () => Assert.Fail("Choice must own navigation"));
         Tap(input, "Down");
@@ -198,7 +198,7 @@ public sealed class GamepadNavigationTests
     public Task HostModalOwnsNavigationEvenWhenShellIsDisabled(bool eastConfirms) => Ui(async () =>
     {
         await using var host = await GalNet.Avalonia.GameHost.AvaloniaPlayerHost.CreateAsync(
-            GalNet.Sample.CrossPlatform.SampleCustomization.CreateHostOptions(), services => GalNet.Sample.CrossPlatform.SampleCustomization.ConfigureServices(services));
+            GalNet.GameApp.SampleCustomization.CreateHostOptions(), services => GalNet.GameApp.SampleCustomization.ConfigureServices(services));
         host.Services.GetRequiredService<GalNet.Avalonia.GameHost.IPlayerApplication>().CompleteStartup(null);
         var input = host.Settings.Input;
         await input.SetLayoutAsync(eastConfirms);
@@ -300,8 +300,8 @@ public sealed class GamepadNavigationTests
     public Task SettingsShouldersFollowFocusedCategoryOrDeviceTabs() => Ui(async () =>
     {
         await using var host = await GalNet.Avalonia.GameHost.AvaloniaPlayerHost.CreateAsync(
-            GalNet.Sample.CrossPlatform.SampleCustomization.CreateHostOptions(), services => GalNet.Sample.CrossPlatform.SampleCustomization.ConfigureServices(services));
-        var model = host.Services.GetRequiredService<GalNet.Sample.CrossPlatform.ViewModels.SettingsPageViewModel>();
+            GalNet.GameApp.SampleCustomization.CreateHostOptions(), services => GalNet.GameApp.SampleCustomization.ConfigureServices(services));
+        var model = host.Services.GetRequiredService<GalNet.GameApp.ViewModels.SettingsPageViewModel>();
         var page = host.Services.GetRequiredService<GalNet.Avalonia.GameView.Navigation.IPageViewFactory>().Create(model);
         using var view = new View(page);
         using var input = Settings();
@@ -324,16 +324,16 @@ public sealed class GamepadNavigationTests
     public Task ShoulderButtonsPageAllSampleCollectionsAndRespectBoundaries() => Ui(async () =>
     {
         await using var host = await GalNet.Avalonia.GameHost.AvaloniaPlayerHost.CreateAsync(
-            GalNet.Sample.CrossPlatform.SampleCustomization.CreateHostOptions(), services => GalNet.Sample.CrossPlatform.SampleCustomization.ConfigureServices(services));
+            GalNet.GameApp.SampleCustomization.CreateHostOptions(), services => GalNet.GameApp.SampleCustomization.ConfigureServices(services));
         var services = host.Services;
-        var saves = services.GetRequiredService<GalNet.Sample.CrossPlatform.ViewModels.SaveSlotsPageViewModel>();
+        var saves = services.GetRequiredService<GalNet.GameApp.ViewModels.SaveSlotsPageViewModel>();
         saves.Slots.Clear();
         for (var index = 0; index < 25; index++) saves.Slots.Add(new(new(index, default, "", true, false), true, _ => Task.CompletedTask, _ => Task.CompletedTask));
-        var cg = services.GetRequiredService<GalNet.Sample.CrossPlatform.ViewModels.CgGalleryPageViewModel>();
-        var video = services.GetRequiredService<GalNet.Sample.CrossPlatform.ViewModels.VideoGalleryPageViewModel>();
-        var scene = services.GetRequiredService<GalNet.Sample.CrossPlatform.ViewModels.SceneGalleryPageViewModel>();
-        var audio = services.GetRequiredService<GalNet.Sample.CrossPlatform.ViewModels.AudioGalleryPageViewModel>();
-        foreach (var gallery in new GalNet.Sample.CrossPlatform.ViewModels.GalleryGridPageViewModel[] { cg, video, scene })
+        var cg = services.GetRequiredService<GalNet.GameApp.ViewModels.CgGalleryPageViewModel>();
+        var video = services.GetRequiredService<GalNet.GameApp.ViewModels.VideoGalleryPageViewModel>();
+        var scene = services.GetRequiredService<GalNet.GameApp.ViewModels.SceneGalleryPageViewModel>();
+        var audio = services.GetRequiredService<GalNet.GameApp.ViewModels.AudioGalleryPageViewModel>();
+        foreach (var gallery in new GalNet.GameApp.ViewModels.GalleryGridPageViewModel[] { cg, video, scene })
             for (var index = 0; index < 25; index++)
                 gallery.Thumbnails.Items.Add(new(new(new GalNet.Contracts.Builtins.Gallery.GalleryItem { Id = index }, true)));
         for (var index = 0; index < 25; index++)
@@ -408,7 +408,7 @@ public sealed class GamepadNavigationTests
         var game = new GamePresentationState();
         game.HistoryLines = Enumerable.Range(0, 80).Select(i => new GalNet.Presentation.Abstractions.Application.DialogueHistoryLine("group", i.ToString(), "Speaker", "History line " + i, false)).ToArray();
         game.IsHistoryOpen = true;
-        var page = new GalNet.Sample.CrossPlatform.Views.GamePage(game);
+        var page = new GalNet.GameApp.Views.GamePage(game);
         using var view = new View(page);
         using var router = new PlayerInputRouter(page, input, () => game, new Session(), () => { });
         Dispatcher.UIThread.RunJobs(); view.Window.UpdateLayout();
@@ -460,7 +460,7 @@ public sealed class GamepadNavigationTests
     public Task ScreenshotOverlayAcquiresAndReleasesShellNavigation() => Ui(async () =>
     {
         using var input = Settings();
-        var registrations = new ServiceCollection(); GalNet.Sample.CrossPlatform.SampleCustomization.ConfigureServices(registrations);
+        var registrations = new ServiceCollection(); GalNet.GameApp.SampleCustomization.ConfigureServices(registrations);
         await using var services = registrations.BuildServiceProvider();
         var game = new GamePresentationState();
         var story = new Button { Content = "Story" };

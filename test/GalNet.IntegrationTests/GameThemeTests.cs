@@ -1,16 +1,16 @@
-using MissingGalleryPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.MissingGalleryPageViewModel;
-using AudioGalleryPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.AudioGalleryPageViewModel;
-using VideoGalleryPlayerPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.VideoGalleryPlayerPageViewModel;
-using CgGalleryImagePageViewModel = GalNet.Sample.CrossPlatform.ViewModels.CgGalleryImagePageViewModel;
-using VideoGalleryPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.VideoGalleryPageViewModel;
-using CgGalleryPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.CgGalleryPageViewModel;
-using GalleryPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.GalleryPageViewModel;
-using AboutPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.AboutPageViewModel;
-using SettingsPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.SettingsPageViewModel;
-using SaveSlotsPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.SaveSlotsPageViewModel;
-using LoadingPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.LoadingPageViewModel;
-using GamePageViewModel = GalNet.Sample.CrossPlatform.ViewModels.GamePageViewModel;
-using TitlePageViewModel = GalNet.Sample.CrossPlatform.ViewModels.TitlePageViewModel;
+using MissingGalleryPageViewModel = GalNet.GameApp.ViewModels.MissingGalleryPageViewModel;
+using AudioGalleryPageViewModel = GalNet.GameApp.ViewModels.AudioGalleryPageViewModel;
+using VideoGalleryPlayerPageViewModel = GalNet.GameApp.ViewModels.VideoGalleryPlayerPageViewModel;
+using CgGalleryImagePageViewModel = GalNet.GameApp.ViewModels.CgGalleryImagePageViewModel;
+using VideoGalleryPageViewModel = GalNet.GameApp.ViewModels.VideoGalleryPageViewModel;
+using CgGalleryPageViewModel = GalNet.GameApp.ViewModels.CgGalleryPageViewModel;
+using GalleryPageViewModel = GalNet.GameApp.ViewModels.GalleryPageViewModel;
+using AboutPageViewModel = GalNet.GameApp.ViewModels.AboutPageViewModel;
+using SettingsPageViewModel = GalNet.GameApp.ViewModels.SettingsPageViewModel;
+using SaveSlotsPageViewModel = GalNet.GameApp.ViewModels.SaveSlotsPageViewModel;
+using LoadingPageViewModel = GalNet.GameApp.ViewModels.LoadingPageViewModel;
+using GamePageViewModel = GalNet.GameApp.ViewModels.GamePageViewModel;
+using TitlePageViewModel = GalNet.GameApp.ViewModels.TitlePageViewModel;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Avalonia;
@@ -220,7 +220,7 @@ public sealed partial class GameThemeTests
             var view = scope.ServiceProvider.GetRequiredService<IPageViewFactory>().Create(page);
             var root = new Border { Child = view };
             root.Classes.Add("galnet-player");
-            root.Styles.Add(GalNet.Sample.CrossPlatform.SampleCustomization.CreateStyles());
+            root.Styles.Add(GalNet.GameApp.SampleCustomization.CreateStyles());
             var window = new Window { Width = 1280, Height = 720, Content = root };
             window.Show();
             try
@@ -259,7 +259,7 @@ public sealed partial class GameThemeTests
             Application.Current.Styles.Add(ursa);
             var root = new Border { Child = view };
             root.Classes.Add("galnet-player");
-            root.Styles.Add(GalNet.Sample.CrossPlatform.SampleCustomization.CreateStyles());
+            root.Styles.Add(GalNet.GameApp.SampleCustomization.CreateStyles());
             var window = new Window { Width = 1280, Height = 720, Content = root };
             window.Show();
             try
@@ -868,7 +868,7 @@ public sealed partial class GameThemeTests
                         audioGallery.State.Items.Add(new GalleryEntryViewModel(new GalleryItemData(
                             new GalleryItem { Id = 2, DisplayNameKey = "locked.name" }, false)));
                     }
-                    if (viewModel is GalNet.Sample.CrossPlatform.ViewModels.GalleryGridPageViewModel visualGallery)
+                    if (viewModel is GalNet.GameApp.ViewModels.GalleryGridPageViewModel visualGallery)
                     {
                         visualGallery.Thumbnails.Items.Add(new GalleryEntryViewModel(new GalleryItemData(
                             new GalleryItem { Id = 1, DisplayNameKey = "image.name" }, true), "Evening light / 暮色")
@@ -882,7 +882,7 @@ public sealed partial class GameThemeTests
                         imagePage.State.Image = CreateGalleryArtwork();
                     }
                     root.Child = factory.Create(viewModel);
-                    Assert.That(root.Child.GetType().Namespace, Is.EqualTo("GalNet.Sample.CrossPlatform.Views"));
+                    Assert.That(root.Child.GetType().Namespace, Is.EqualTo("GalNet.GameApp.Views"));
                     window.UpdateLayout();
                     if (root.Child.FindControl<Border>("PageFrame") is { } frame)
                     {
@@ -1002,7 +1002,7 @@ public sealed partial class GameThemeTests
             {
                 window.UpdateLayout();
                 var host = shell.FindControl<TransitioningContentControl>("PageHost")!;
-                Assert.That(host.Content!.GetType().Namespace, Is.EqualTo("GalNet.Sample.CrossPlatform.Views"));
+                Assert.That(host.Content!.GetType().Namespace, Is.EqualTo("GalNet.GameApp.Views"));
                 Assert.That(shell.Background, Is.Not.Null);
                 var title = (Control)host.Content;
                 foreach (var transition in new[] { NavigationTransition.None, NavigationTransition.None, NavigationTransition.CrossFade })
@@ -1244,7 +1244,7 @@ public sealed partial class GameThemeTests
     private static ServiceCollection CreateServices(TemplateAppearance theme, Action<IPageViewRegistryBuilder>? overrides = null)
     {
         var services = new ServiceCollection();
-        GalNet.Sample.CrossPlatform.SampleCustomization.ConfigureServices(services, overrides);
+        GalNet.GameApp.SampleCustomization.ConfigureServices(services, overrides);
         services.AddScoped<IGameSessionService, TestSession>();
         return services;
     }

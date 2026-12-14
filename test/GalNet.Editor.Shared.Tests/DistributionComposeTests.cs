@@ -59,7 +59,7 @@ public sealed class DistributionComposeTests
     }
 
     [Test]
-    public async Task AndroidExportRejectsInvalidRuntimeDependenciesBeforePublishing()
+    public async Task AndroidExportIgnoresStaleBuildDependenciesAndRequiresSignedApk()
     {
         var project = Path.Combine(_root, "Android.csproj");
         File.WriteAllText(project, "<Project />");
@@ -70,7 +70,7 @@ public sealed class DistributionComposeTests
         var request = new BuildComposeRequest(project, Content, Path.Combine(_root, "game.apk"), "android-arm64", "android", "1.0.0");
         var result = await new BuildComposeService(new AndroidBuildRunner { PublishSucceeds = true }).BuildAsync(request);
         Assert.That(result.Success, Is.False);
-        Assert.That(result.Diagnostics[0].Message, Does.Contain("dependency"));
+        Assert.That(result.Diagnostics[0].Message, Does.Contain("signed APK"));
         Assert.That(File.Exists(request.Output), Is.False);
         Assert.That(Directory.GetDirectories(_root, ".build-android-*"), Is.Empty);
     }

@@ -41,7 +41,7 @@ public sealed class ProjectConfigurationCompositionTests
         var state = new GalNet.Avalonia.GameView.Presentation.GamePresentationState() { TextSpeed = options.TextSpeed };
         var page = new GamePage();
         var root = new Border { Child = page, Classes = { "galnet-player" } };
-        root.Styles.Add(GalNet.Sample.CrossPlatform.SampleCustomization.CreateStyles());
+        root.Styles.Add(GalNet.GameApp.SampleCustomization.CreateStyles());
         var window = new Window { Content = root, Width = 640, Height = 360 };
         window.Show();
         window.UpdateLayout();

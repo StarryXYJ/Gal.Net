@@ -1,6 +1,6 @@
-using PlayerView = GalNet.Sample.CrossPlatform.Views.PlayerView;
-using GamePageViewModel = GalNet.Sample.CrossPlatform.ViewModels.GamePageViewModel;
-using TitlePageViewModel = GalNet.Sample.CrossPlatform.ViewModels.TitlePageViewModel;
+using PlayerView = GalNet.GameApp.Views.PlayerView;
+using GamePageViewModel = GalNet.GameApp.ViewModels.GamePageViewModel;
+using TitlePageViewModel = GalNet.GameApp.ViewModels.TitlePageViewModel;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Avalonia;
@@ -16,7 +16,7 @@ using GalNet.Avalonia.GameHost;
 using GalNet.Avalonia.GameHost.Views;
 using GalNet.Avalonia.GameView.Navigation;
 using GalNet.Avalonia.GameView.ViewModels;
-using GalNet.Sample.CrossPlatform;
+using GalNet.GameApp;
 using GalNet.Presentation.Abstractions.Application;
 using GalNet.Core.Execution;
 using GalNet.Core.Primitives;
@@ -63,19 +63,19 @@ public sealed class PlayerInteractionTests
             services => SampleCustomization.ConfigureServices(services));
         var navigation = host.Services.GetRequiredService<IGameNavigationService>();
         navigation.ResetTo<GamePageViewModel>(NavigationTransition.None);
-        host.Services.GetRequiredService<GalNet.Sample.CrossPlatform.Views.PlayerView>().CompleteStartup();
+        host.Services.GetRequiredService<GalNet.GameApp.Views.PlayerView>().CompleteStartup();
         var window = new Window { Content = host.View };
         window.Show();
         try
         {
             var game = host.Services.GetRequiredService<GalNet.Avalonia.GameView.Presentation.GamePresentationState>();
             game.ReturnToTitleCommand.Execute(null);
-            var confirmation = host.Services.GetRequiredService<GalNet.Sample.CrossPlatform.Views.PlayerView>().ConfirmReturnToTitleAsync();
+            var confirmation = host.Services.GetRequiredService<GalNet.GameApp.Views.PlayerView>().ConfirmReturnToTitleAsync();
             Assert.That(host.View.FindControl<Grid>("PlayerContent")!.IsEnabled, Is.True);
             Assert.That(game.IsInteractionBlocked, Is.True);
             Assert.That(navigation.CurrentViewModel, Is.SameAs(host.Services.GetRequiredService<GamePageViewModel>()));
             Capture(window, "return-to-title");
-            Assert.That(host.Services.GetRequiredService<GalNet.Sample.CrossPlatform.Views.PlayerView>().ConfirmReturnToTitleAsync(), Is.SameAs(confirmation));
+            Assert.That(host.Services.GetRequiredService<GalNet.GameApp.Views.PlayerView>().ConfirmReturnToTitleAsync(), Is.SameAs(confirmation));
             Assert.That(await host.ConfirmExitAsync(), Is.False);
             host.View.FindControl<Button>("CancelExitButton")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.That(await confirmation, Is.False);
@@ -107,13 +107,13 @@ public sealed class PlayerInteractionTests
         else await game.SetQuickHeldAsync(true);
         var advanced = 0;
         game.AdvanceRequested += () => advanced++;
-        var pending = host.Services.GetRequiredService<GalNet.Sample.CrossPlatform.Views.PlayerView>().ConfirmReturnToTitleAsync();
+        var pending = host.Services.GetRequiredService<GalNet.GameApp.Views.PlayerView>().ConfirmReturnToTitleAsync();
         Assert.That(controller.PlaybackMode, Is.EqualTo(PlaybackMode.Manual));
         game.AdvanceCommand.Execute(null);
         await game.ToggleQuickCommand.ExecuteAsync(null);
         Assert.That(advanced, Is.Zero);
         Assert.That(controller.PlaybackMode, Is.EqualTo(PlaybackMode.Manual));
-        host.Services.GetRequiredService<GalNet.Sample.CrossPlatform.Views.PlayerView>().CancelExitConfirmation();
+        host.Services.GetRequiredService<GalNet.GameApp.Views.PlayerView>().CancelExitConfirmation();
         Assert.That(await pending, Is.False);
         Assert.That(controller.PlaybackMode, Is.EqualTo(automatic ? PlaybackMode.Auto : PlaybackMode.Manual));
     });
@@ -135,7 +135,7 @@ public sealed class PlayerInteractionTests
         var ursa = new Ursa.Themes.Semi.UrsaSemiTheme();
         Application.Current!.Styles.Add(semi); Application.Current.Styles.Add(ursa);
         var content = new Border();
-        var window = new GalNet.Sample.CrossPlatform.Views.MainWindow { Width = 1200, Height = 800, Content = content };
+        var window = new GalNet.GameApp.Views.MainWindow { Width = 1200, Height = 800, Content = content };
         window.Show();
         try
         {
@@ -161,7 +161,7 @@ public sealed class PlayerInteractionTests
     [Test]
     public Task FullscreenRemovesAllCaptionDragTargetsAndRestoresWindowControls() => SampleUiTests.RunAsync(() =>
     {
-        var window = new GalNet.Sample.CrossPlatform.Views.MainWindow();
+        var window = new GalNet.GameApp.Views.MainWindow();
         var button = window.FindControl<Button>("FitAspectButton")!;
         var previousDecorations = window.WindowDecorations;
         var previousExtend = window.ExtendClientAreaToDecorationsHint;
@@ -233,7 +233,7 @@ public sealed class PlayerInteractionTests
     [Test]
     public Task FullscreenBlocksNativeMoveAndResizeWithoutChangingNormalOrMaximizedBehavior() => SampleUiTests.RunAsync(() =>
     {
-        var window = new GalNet.Sample.CrossPlatform.Views.MainWindow();
+        var window = new GalNet.GameApp.Views.MainWindow();
         var filter = window.GetType().GetMethod("FilterFullscreenMessages", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         foreach (var state in new[] { WindowState.Normal, WindowState.Maximized, WindowState.FullScreen })
         {

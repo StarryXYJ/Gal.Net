@@ -3,7 +3,7 @@ using GalNet.Contracts.Builtins;
 using GalNet.Core.Entry;
 using GalNet.Debugging;
 using GalNet.Editor.Shared.Services;
-using GalNet.Sample.CrossPlatform;
+using GalNet.GameApp;
 using GalNet.Storage.FileSystem;
 
 namespace GalNet.IntegrationTests;

@@ -1,10 +1,10 @@
-using TitlePageViewModel = GalNet.Sample.CrossPlatform.ViewModels.TitlePageViewModel;
+using TitlePageViewModel = GalNet.GameApp.ViewModels.TitlePageViewModel;
 using Avalonia.Controls;
 using GalNet.Avalonia.GameHost;
 using GalNet.Avalonia.GameView.Navigation;
 using GalNet.Avalonia.GameView.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
-using CrossSample = GalNet.Sample.CrossPlatform.SampleCustomization;
+using CrossSample = GalNet.GameApp.SampleCustomization;
 
 namespace GalNet.IntegrationTests;
 

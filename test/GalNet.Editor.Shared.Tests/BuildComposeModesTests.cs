@@ -14,6 +14,7 @@ public sealed class BuildComposeModesTests
         while (!File.Exists(Path.Combine(repo.FullName, "GalNet.slnx"))) repo = repo.Parent!;
         var root = Path.Combine(repo.FullName, "output", "build-compose-mode-tests", Guid.NewGuid().ToString("N"));
         var publish = Path.Combine(root, "publish");
+        Directory.CreateDirectory(publish);
         try
         {
             File.WriteAllText(Path.Combine(publish, "Player.exe"), "native fixture");
@@ -35,6 +36,7 @@ public sealed class BuildComposeModesTests
         while (!File.Exists(Path.Combine(repo.FullName, "GalNet.slnx"))) repo = repo.Parent!;
         var root = Path.Combine(repo.FullName, "output", "build-compose-mode-tests", Guid.NewGuid().ToString("N"));
         var publish = Path.Combine(root, "publish");
+        Directory.CreateDirectory(publish);
         try
         {
             File.WriteAllText(Path.Combine(publish, "Player.exe"), "native fixture");

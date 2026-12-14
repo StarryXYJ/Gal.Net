@@ -5,7 +5,7 @@ using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using GalNet.Avalonia.Themes;
-using GalNet.Sample.CrossPlatform;
+using GalNet.GameApp;
 
 namespace GeneralTest.Presentation;
 

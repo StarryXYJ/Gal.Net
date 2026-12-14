@@ -6,9 +6,9 @@ using BenchmarkDotNet.Attributes;
 using GalNet.Avalonia.GameView.Services;
 using GalNet.Avalonia.GameView.ViewModels;
 using GalNet.Contracts.Builtins.Gallery;
-using GalNet.Sample.CrossPlatform;
-using GalNet.Sample.CrossPlatform.ViewModels;
-using GalNet.Sample.CrossPlatform.Views;
+using GalNet.GameApp;
+using GalNet.GameApp.ViewModels;
+using GalNet.GameApp.Views;
 
 namespace GalNet.Sample.Benchmarks;
 

@@ -11,7 +11,7 @@ using GalNet.Avalonia.GameView.Controls;
 using GalNet.Avalonia.GameView.Navigation;
 using GalNet.Avalonia.GameView.Input;
 using GalNet.Avalonia.GameView.Page;
-using GalNet.Sample.CrossPlatform;
+using GalNet.GameApp;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GalNet.IntegrationTests;
@@ -38,7 +38,7 @@ public sealed class PlayerLayoutPolishTests
         try
         {
             window.UpdateLayout();
-            var page = window.GetVisualDescendants().OfType<GalNet.Sample.CrossPlatform.Views.TitlePage>().Single();
+            var page = window.GetVisualDescendants().OfType<GalNet.GameApp.Views.TitlePage>().Single();
             var button = page.FindControl<Button>("NewGameButton")!;
             var originalSize = button.Bounds.Size;
             var fontSize = button.FontSize;
@@ -81,7 +81,7 @@ public sealed class PlayerLayoutPolishTests
         try
         {
             window.UpdateLayout();
-            var title = window.GetVisualDescendants().OfType<GalNet.Sample.CrossPlatform.Views.TitlePage>().Single();
+            var title = window.GetVisualDescendants().OfType<GalNet.GameApp.Views.TitlePage>().Single();
             var group = title.FindControl<Grid>("TitleLayout")!;
             Assert.That(title.FindControl<TextBlock>("GameTitleText")!.TextLayout.TextLines.Any(line => line.HasCollapsed), Is.False);
             var menu = title.FindControl<StackPanel>("TitleButtons")!;
@@ -100,9 +100,9 @@ public sealed class PlayerLayoutPolishTests
             }
             Capture(window, $"title-{width}x{height}");
 
-            host.Services.GetRequiredService<IGameNavigationService>().ResetTo<GalNet.Sample.CrossPlatform.ViewModels.SettingsPageViewModel>(NavigationTransition.None);
+            host.Services.GetRequiredService<IGameNavigationService>().ResetTo<GalNet.GameApp.ViewModels.SettingsPageViewModel>(NavigationTransition.None);
             window.UpdateLayout();
-            var page = window.GetVisualDescendants().OfType<GalNet.Sample.CrossPlatform.Views.SettingsPage>().Single();
+            var page = window.GetVisualDescendants().OfType<GalNet.GameApp.Views.SettingsPage>().Single();
             Assert.That(page.GetVisualDescendants().OfType<Border>().Any(border => border.Classes.Contains("player-settings-card")), Is.False);
             var scroll = page.GetVisualDescendants().OfType<ScrollViewer>().Single(item => item.Name == "CategoryContentScroll");
             var tabs = page.GetVisualDescendants().OfType<TabControl>().Single(item => item.Name == "CategoryTabs");
@@ -129,7 +129,7 @@ public sealed class PlayerLayoutPolishTests
     {
         await using var host = await CreateHost();
         var navigation = host.Services.GetRequiredService<IGameNavigationService>();
-        var title = host.Services.GetRequiredService<GalNet.Sample.CrossPlatform.ViewModels.TitlePageViewModel>();
+        var title = host.Services.GetRequiredService<GalNet.GameApp.ViewModels.TitlePageViewModel>();
         var window = new Window { Width = width, Height = height, Content = host.View };
         window.Show();
         void Click(Control control)
@@ -144,14 +144,14 @@ public sealed class PlayerLayoutPolishTests
         {
             window.UpdateLayout();
             Click(window.GetVisualDescendants().OfType<Button>().Single(button => ReferenceEquals(button.Command, title.OpenAboutCommand)));
-            Assert.That(navigation.CurrentViewModel, Is.TypeOf<GalNet.Sample.CrossPlatform.ViewModels.AboutPageViewModel>());
-            await navigation.NavigateAsync(host.Services.GetRequiredService<GalNet.Sample.CrossPlatform.ViewModels.SettingsPageViewModel>(), NavigationTransition.None);
+            Assert.That(navigation.CurrentViewModel, Is.TypeOf<GalNet.GameApp.ViewModels.AboutPageViewModel>());
+            await navigation.NavigateAsync(host.Services.GetRequiredService<GalNet.GameApp.ViewModels.SettingsPageViewModel>(), NavigationTransition.None);
             window.UpdateLayout();
             var tabs = window.GetVisualDescendants().OfType<TabControl>().Single(item => item.Name == "CategoryTabs");
             Click((TabItem)tabs.ContainerFromIndex(1)!);
             Assert.That(tabs.SelectedIndex, Is.EqualTo(1));
             Click(window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "PageBackButton"));
-            Assert.That(navigation.CurrentViewModel, Is.TypeOf<GalNet.Sample.CrossPlatform.ViewModels.AboutPageViewModel>());
+            Assert.That(navigation.CurrentViewModel, Is.TypeOf<GalNet.GameApp.ViewModels.AboutPageViewModel>());
         }
         finally { window.Close(); }
     });
@@ -160,7 +160,7 @@ public sealed class PlayerLayoutPolishTests
     public Task CategoryNavigationRestoresScrollAndResizePreservesTheEditor() => SampleUiTests.RunAsync(async () =>
     {
         await using var host = await CreateHost();
-        host.Services.GetRequiredService<IGameNavigationService>().ResetTo<GalNet.Sample.CrossPlatform.ViewModels.SettingsPageViewModel>(NavigationTransition.None);
+        host.Services.GetRequiredService<IGameNavigationService>().ResetTo<GalNet.GameApp.ViewModels.SettingsPageViewModel>(NavigationTransition.None);
         var window = new Window { Width = 800, Height = 360, Content = host.View };
         window.Show();
         try
@@ -227,7 +227,7 @@ public sealed class PlayerLayoutPolishTests
         {
             Point? headerPosition = null;
             Point? backPosition = null;
-            foreach (var type in new[] { typeof(GalNet.Sample.CrossPlatform.ViewModels.SettingsPageViewModel), typeof(GalNet.Sample.CrossPlatform.ViewModels.AboutPageViewModel), typeof(GalNet.Sample.CrossPlatform.ViewModels.GalleryPageViewModel), typeof(GalNet.Sample.CrossPlatform.ViewModels.SaveSlotsPageViewModel) })
+            foreach (var type in new[] { typeof(GalNet.GameApp.ViewModels.SettingsPageViewModel), typeof(GalNet.GameApp.ViewModels.AboutPageViewModel), typeof(GalNet.GameApp.ViewModels.GalleryPageViewModel), typeof(GalNet.GameApp.ViewModels.SaveSlotsPageViewModel) })
             {
                 await navigation.NavigateAsync((PageViewModelBase)host.Services.GetRequiredService(type), NavigationTransition.None);
                 window.UpdateLayout();
@@ -236,7 +236,7 @@ public sealed class PlayerLayoutPolishTests
                 var heading = header.GetVisualDescendants().OfType<TextBlock>().First();
                 var position = header.TranslatePoint(default, host.View)!.Value;
                 var backPoint = back.TranslatePoint(default, host.View)!.Value;
-                if (type != typeof(GalNet.Sample.CrossPlatform.ViewModels.SettingsPageViewModel))
+                if (type != typeof(GalNet.GameApp.ViewModels.SettingsPageViewModel))
                 {
                     headerPosition ??= position;
                     backPosition ??= backPoint;
@@ -247,7 +247,7 @@ public sealed class PlayerLayoutPolishTests
                 }
                 Assert.That(heading.FontSize, Is.EqualTo(sizes.Heading));
                 Assert.That(back.FontSize, Is.EqualTo(sizes.Action));
-                if (type == typeof(GalNet.Sample.CrossPlatform.ViewModels.SettingsPageViewModel))
+                if (type == typeof(GalNet.GameApp.ViewModels.SettingsPageViewModel))
                 {
                     var tabs = window.GetVisualDescendants().OfType<TabControl>().Single(control => control.Name == "CategoryTabs");
                     var categories = window.GetVisualDescendants().OfType<SettingsCategories>().Single();
@@ -290,7 +290,7 @@ public sealed class PlayerLayoutPolishTests
         var settings = host.Services.GetRequiredService<AvaloniaPlayerSettingsService>();
         await settings.Categories.SelectMany(category => category.Items).OfType<ChoiceSetting<FontSizePreset>>().Single().TrySetValueAsync(preset);
         settings.Input.SelectedDevice = PlayerInputDevice.KeyboardMouse;
-        host.Services.GetRequiredService<IGameNavigationService>().ResetTo<GalNet.Sample.CrossPlatform.ViewModels.SettingsPageViewModel>(NavigationTransition.None);
+        host.Services.GetRequiredService<IGameNavigationService>().ResetTo<GalNet.GameApp.ViewModels.SettingsPageViewModel>(NavigationTransition.None);
         var window = new Window { Width = width, Height = height, Content = host.View };
         window.Show();
         try
@@ -366,14 +366,14 @@ public sealed class PlayerLayoutPolishTests
         host.Services.GetRequiredService<AvaloniaPlayerLocalization>().ApplyCulture(culture);
         var settings = host.Services.GetRequiredService<AvaloniaPlayerSettingsService>();
         Assert.That(await settings.Categories.SelectMany(category => category.Items).OfType<ChoiceSetting<FontSizePreset>>().Single().TrySetValueAsync(preset), Is.True);
-        host.Services.GetRequiredService<IGameNavigationService>().ResetTo<GalNet.Sample.CrossPlatform.ViewModels.SettingsPageViewModel>(NavigationTransition.None);
+        host.Services.GetRequiredService<IGameNavigationService>().ResetTo<GalNet.GameApp.ViewModels.SettingsPageViewModel>(NavigationTransition.None);
         var window = new Window { Width = width, Height = height, Content = host.View };
         window.Show();
         try
         {
             window.UpdateLayout();
             Dispatcher.UIThread.RunJobs();
-            var page = window.GetVisualDescendants().OfType<GalNet.Sample.CrossPlatform.Views.SettingsPage>().Single();
+            var page = window.GetVisualDescendants().OfType<GalNet.GameApp.Views.SettingsPage>().Single();
             var content = page.GetVisualDescendants().OfType<ScrollViewer>().Single(item => item.Name == "CategoryContentScroll");
             Assert.That(content.Viewport.Height, Is.GreaterThan(80));
             foreach (var control in page.GetVisualDescendants().OfType<Control>().Where(control => control is ComboBox or Slider or TextBox))

@@ -1,5 +1,5 @@
 using System.Reflection;
-using GalNet.Sample.CrossPlatform;
+using GalNet.GameApp;
 
 namespace GalNet.IntegrationTests;
 

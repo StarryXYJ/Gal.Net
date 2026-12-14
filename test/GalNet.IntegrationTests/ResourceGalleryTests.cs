@@ -101,7 +101,7 @@ public sealed class ResourceGalleryTests
     [TestCase(401, true)]
     public Task SceneGalleryRendersBothSampleScenesAndReturnsWithoutChangingPlayerProgress(int id, bool customLayout) => SampleUiTests.RunAsync(async () =>
     {
-        var original = GalNet.Sample.CrossPlatform.SampleCustomization.CreateHostOptions();
+        var original = GalNet.GameApp.SampleCustomization.CreateHostOptions();
         GalNet.GameHost.PlayerSession? player = null;
         var options = new GalNet.Avalonia.GameHost.AvaloniaGameHostOptions
         {
@@ -119,16 +119,16 @@ public sealed class ResourceGalleryTests
             }
         };
         await using var host = await GalNet.Avalonia.GameHost.AvaloniaPlayerHost.CreateAsync(options,
-            services => GalNet.Sample.CrossPlatform.SampleCustomization.ConfigureServices(services, views =>
+            services => GalNet.GameApp.SampleCustomization.ConfigureServices(services, views =>
             {
-                if (customLayout) views.Register<GalNet.Sample.CrossPlatform.ViewModels.GamePageViewModel, SampleTemplatePagesTests.ReplacementGameView>();
+                if (customLayout) views.Register<GalNet.GameApp.ViewModels.GamePageViewModel, SampleTemplatePagesTests.ReplacementGameView>();
             }));
         Assert.That(await host.Session.InitializeAsync(_built, Path.Combine(_root, "profile-" + id), (_, _) => Task.FromResult<string?>("zh-CN")), Is.True, host.Session.StatusMessage);
         var navigation = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<GalNet.Avalonia.GameView.Navigation.IGameNavigationService>(host.Services);
-        var model = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<GalNet.Sample.CrossPlatform.ViewModels.SceneGalleryPlayerPageViewModel>(host.Services);
-        navigation.ResetTo<GalNet.Sample.CrossPlatform.ViewModels.SceneGalleryPageViewModel>(GalNet.Avalonia.GameView.Navigation.NavigationTransition.None);
-        navigation.Navigate<GalNet.Sample.CrossPlatform.ViewModels.SceneGalleryPlayerPageViewModel>(GalNet.Avalonia.GameView.Navigation.NavigationTransition.None);
-        host.Services.GetRequiredService<GalNet.Sample.CrossPlatform.Views.PlayerView>().CompleteStartup();
+        var model = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<GalNet.GameApp.ViewModels.SceneGalleryPlayerPageViewModel>(host.Services);
+        navigation.ResetTo<GalNet.GameApp.ViewModels.SceneGalleryPageViewModel>(GalNet.Avalonia.GameView.Navigation.NavigationTransition.None);
+        navigation.Navigate<GalNet.GameApp.ViewModels.SceneGalleryPlayerPageViewModel>(GalNet.Avalonia.GameView.Navigation.NavigationTransition.None);
+        host.Services.GetRequiredService<GalNet.GameApp.Views.PlayerView>().CompleteStartup();
         var window = new global::Avalonia.Controls.Window { Width = 1000, Height = 600, Content = host.View }; window.Show();
         try
         {
@@ -138,7 +138,7 @@ public sealed class ResourceGalleryTests
             Assert.That(model.State.ErrorMessage, Is.Null.Or.Empty);
             window.UpdateLayout();
             Assert.That(model.State.Gameplay.IsGameToolbarVisible, Is.False);
-            var replayMenus = (GalNet.Sample.CrossPlatform.ViewModels.GamePageViewModel)model.State.Surface.DataContext!;
+            var replayMenus = (GalNet.GameApp.ViewModels.GamePageViewModel)model.State.Surface.DataContext!;
             await replayMenus.OpenSaveSlotsCommand.ExecuteAsync(null); await replayMenus.OpenLoadSlotsCommand.ExecuteAsync(null);
             replayMenus.OpenSettingsCommand.Execute(null);
             Assert.That(navigation.CurrentViewModel, Is.SameAs(model), "Replay commands cannot enter the main session's save/load/settings pages.");
@@ -151,7 +151,7 @@ public sealed class ResourceGalleryTests
             }
             for (var attempt = 0; attempt < 150 && navigation.CurrentViewModel == model; attempt++)
             { model.State.Gameplay.AdvanceCommand.Execute(null); await Task.Delay(25); }
-            Assert.That(navigation.CurrentViewModel, Is.TypeOf<GalNet.Sample.CrossPlatform.ViewModels.SceneGalleryPageViewModel>());
+            Assert.That(navigation.CurrentViewModel, Is.TypeOf<GalNet.GameApp.ViewModels.SceneGalleryPageViewModel>());
             var unlocked = id == 400 ? 100 : 101;
             Assert.That(player!.Variables.GetSnapshot(VariableScope.Player)[GalleryUnlockVariable.GetName(unlocked)].AsBool(), Is.False);
             Assert.That(player.Progress.IsRead(id == 400 ? "gallery-classroom" : "gallery-evening", "line-1"), Is.False);
@@ -166,12 +166,12 @@ public sealed class ResourceGalleryTests
     {
         var pluginPath = Environment.GetEnvironmentVariable("VLC_PLUGIN_PATH");
         await using var host = await GalNet.Avalonia.GameHost.AvaloniaPlayerHost.CreateAsync(
-            GalNet.Sample.CrossPlatform.SampleCustomization.CreateHostOptions(),
-            services => GalNet.Sample.CrossPlatform.SampleCustomization.ConfigureServices(services));
+            GalNet.GameApp.SampleCustomization.CreateHostOptions(),
+            services => GalNet.GameApp.SampleCustomization.ConfigureServices(services));
         if (OperatingSystem.IsLinux() && pluginPath is not null)
             Assert.That(Environment.GetEnvironmentVariable("VLC_PLUGIN_PATH"), Is.EqualTo(pluginPath));
         Assert.That(await host.Session.InitializeAsync(_built, Path.Combine(_root, "video-profile-" + id), (_, _) => Task.FromResult<string?>("zh-CN")), Is.True, host.Session.StatusMessage);
-        var model = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<GalNet.Sample.CrossPlatform.ViewModels.VideoGalleryPlayerPageViewModel>(host.Services);
+        var model = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<GalNet.GameApp.ViewModels.VideoGalleryPlayerPageViewModel>(host.Services);
         var media = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<GalNet.Avalonia.GameView.Services.GalleryMediaService>(host.Services);
         var item = host.Session.GalleryDataSource!.GetTypes().Single(type => type.Type.TypeId == "video").Items.Single(item => item.Item.Id == id);
         await model.ActivateAsync(item with { IsUnlocked = true });
@@ -207,10 +207,10 @@ public sealed class ResourceGalleryTests
     public Task MusicGalleryRetainsEachTrackPositionAndCanStartBySeeking(int firstId) => SampleUiTests.RunAsync(async () =>
     {
         await using var host = await GalNet.Avalonia.GameHost.AvaloniaPlayerHost.CreateAsync(
-            GalNet.Sample.CrossPlatform.SampleCustomization.CreateHostOptions(),
-            services => GalNet.Sample.CrossPlatform.SampleCustomization.ConfigureServices(services));
+            GalNet.GameApp.SampleCustomization.CreateHostOptions(),
+            services => GalNet.GameApp.SampleCustomization.ConfigureServices(services));
         Assert.That(await host.Session.InitializeAsync(_built, Path.Combine(_root, "music-profile-" + firstId), (_, _) => Task.FromResult<string?>("zh-CN")), Is.True, host.Session.StatusMessage);
-        var page = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<GalNet.Sample.CrossPlatform.ViewModels.AudioGalleryPageViewModel>(host.Services);
+        var page = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<GalNet.GameApp.ViewModels.AudioGalleryPageViewModel>(host.Services);
         var media = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<GalNet.Avalonia.GameView.Services.GalleryMediaService>(host.Services);
         var gallery = host.Session.GalleryDataSource!.GetTypes().Single(type => type.Type.TypeId == "audio");
         await page.ActivateAsync(new(gallery.Type, gallery.Items.Select(item => item with { IsUnlocked = true }).ToArray()));
@@ -254,8 +254,8 @@ public sealed class ResourceGalleryTests
     public Task MusicDurationParsingCanBeCanceledDuringGalleryDisposal() => SampleUiTests.RunAsync(async () =>
     {
         await using var host = await GalNet.Avalonia.GameHost.AvaloniaPlayerHost.CreateAsync(
-            GalNet.Sample.CrossPlatform.SampleCustomization.CreateHostOptions(),
-            services => GalNet.Sample.CrossPlatform.SampleCustomization.ConfigureServices(services));
+            GalNet.GameApp.SampleCustomization.CreateHostOptions(),
+            services => GalNet.GameApp.SampleCustomization.ConfigureServices(services));
         Assert.That(await host.Session.InitializeAsync(_built, Path.Combine(_root, "music-cancel-profile"), (_, _) => Task.FromResult<string?>("zh-CN")), Is.True);
         var media = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<GalNet.Avalonia.GameView.Services.GalleryMediaService>(host.Services);
         var items = host.Session.GalleryDataSource!.GetTypes().Single(type => type.Type.TypeId == "audio").Items;
