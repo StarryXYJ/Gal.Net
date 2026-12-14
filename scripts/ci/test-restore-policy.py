@@ -68,7 +68,7 @@ class RestorePolicyTests(unittest.TestCase):
         project = ROOT / "src/Shared/GalNet.Core/GalNet.Core.csproj"
         args = ("msbuild", project, "-p:PublishProfile=Desktop", "-p:GalNetDesktopPublishTarget=linux-x64",
                 "-getProperty:RestoreLockedMode,GalNetBuildHost,BaseIntermediateOutputPath,BaseOutputPath,NuGetLockFilePath", "-nologo")
-        result = dotnet(*args)
+        result = dotnet(*args, "-p:CI=false")
         self.assertEqual(result.returncode, 0, result.stdout)
         properties = json.loads(result.stdout)["Properties"]
         host = "windows" if os.name == "nt" else "macos" if sys.platform == "darwin" else "linux" if sys.platform.startswith("linux") else "other"
@@ -77,7 +77,7 @@ class RestorePolicyTests(unittest.TestCase):
         self.assertEqual(properties["BaseIntermediateOutputPath"], f"obj/publish/Desktop/linux-x64/{host}/")
         self.assertEqual(properties["BaseOutputPath"], f"bin/publish/Desktop/linux-x64/{host}/")
         self.assertTrue(properties["NuGetLockFilePath"].endswith("packages.lock.Desktop.linux-x64.json"))
-        unlocked = dotnet(*args, "-p:RestoreLockedMode=false")
+        unlocked = dotnet(*args, "-p:CI=true", "-p:RestoreLockedMode=false")
         self.assertEqual(unlocked.returncode, 0, unlocked.stdout)
         self.assertEqual(json.loads(unlocked.stdout)["Properties"]["RestoreLockedMode"], "false")
         ci = dotnet(*args, "-p:CI=true", "-p:RestoreForceEvaluate=true")
