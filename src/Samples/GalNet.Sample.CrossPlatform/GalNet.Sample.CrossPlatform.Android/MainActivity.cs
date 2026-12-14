@@ -8,6 +8,7 @@ using Android.Media;
 using Android.OS;
 using GalNet.Runtime.Logging;
 using GalNet.Contracts.Builtins;
+using GalNet.GameApp;
 
 namespace GalNet.Sample.CrossPlatform.Android;
 
