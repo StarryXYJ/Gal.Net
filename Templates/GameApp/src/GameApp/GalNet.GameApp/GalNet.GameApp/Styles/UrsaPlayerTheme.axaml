@@ -85,6 +85,7 @@
                 <ResourceInclude Source="avares://Ursa.Themes.Semi/Controls/UrsaWindow.axaml" />
                 <ResourceInclude Source="avares://Ursa.Themes.Semi/Themes/Shared/_index.axaml" />
                 <locale:zh_cn />
+                <locale:en_us />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Styles.Resources>
