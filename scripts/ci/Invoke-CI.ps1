@@ -72,6 +72,11 @@ try {
     }
     if ($Stage -in @('All', 'BuildTest')) {
         Invoke-Check 'build' @('build', $solution, '-c', $Configuration, '--no-restore', '-m:1', '-nr:false', '-p:UseSharedCompilation=false')
+        # ProjectContractSource resolves an application project's Debug TargetDir.
+        # Release tests exercise that real path and need the fixture built there.
+        if ($Configuration -ne 'Debug') {
+            Invoke-Check 'build-schema-a-debug' @('build', 'test/Fixtures/SchemaA/SchemaA.csproj', '-c', 'Debug', '--no-restore', '-m:1', '-nr:false', '-p:UseSharedCompilation=false')
+        }
         $projects = @(Get-DesktopProjects | Where-Object { $_ -match '^test/GalNet\.[^/]+\.Tests/|^test/GalNet\.IntegrationTests/' } | Sort-Object)
         if ($projects.Count -lt 14) { throw "Unexpected test project count: $($projects.Count)." }
         foreach ($project in $projects) {
