@@ -4,7 +4,7 @@
 
 <!-- navigation:start -->
 - [构建、测试与本地 CI](build-and-test.md)
-- [使用项目工具 CLI](cli.md)
+- [项目工具 CLI](cli.md)
 - [测量 CPU 启动](cpu-benchmark.md)
 - [文档维护与 Wiki 同步](documentation.md)
 <!-- navigation:end -->

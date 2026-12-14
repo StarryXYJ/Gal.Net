@@ -96,6 +96,16 @@ jobs:
           if ($env:COLLECT_COVERAGE -eq 'true') { $arguments.Coverage = $true }
           ./scripts/ci/Test-PlayerModes.ps1 -OutputRoot out/ci/player-modes
           ./scripts/ci/Invoke-CI.ps1 @arguments
+      - name: Verify Sample debug composition
+        shell: pwsh
+        run: |
+          $project = 'test/GalNet.IntegrationTests/GalNet.IntegrationTests.csproj'
+          dotnet restore $project --locked-mode -p:Configuration=Debug -m:1 -nr:false
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet test $project -c Debug --no-restore -m:1 -nr:false `
+            --filter 'FullyQualifiedName~SampleCustomizationTests|FullyQualifiedName~SampleWindowThemeTests' `
+            --logger 'trx;LogFileName=sample-debug.trx' --results-directory out/ci/sample-debug
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload check logs and test results
         if: always()
         uses: actions/upload-artifact@v4

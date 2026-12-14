@@ -1,3 +1,4 @@
+using System.Text.Json;
 using GalNet.Core.Parameters;
 using GalNet.Game.Controls.Forms;
 
@@ -8,9 +9,11 @@ public sealed class ChoiceSetting<T> : SettingItem<T>
 {
     private IReadOnlyList<SettingChoice<T>> _choices = [];
     public ChoiceSetting(string id, string nameKey, T defaultValue, IEnumerable<SettingChoice<T>> choices,
-        Func<T> read, Func<T, CancellationToken, Task> apply, object? label = null, Func<T>? forcedValue = null)
+        Func<T> read, Func<T, CancellationToken, Task> apply, object? label = null, Func<T>? forcedValue = null,
+        JsonSerializerOptions? jsonOptions = null)
         : base(id, nameKey, defaultValue, read, apply, label, forcedValue)
     {
+        if (jsonOptions is not null) ValueContract = new(typeof(T), jsonOptions: jsonOptions);
         SetOptions(choices);
     }
     public IReadOnlyList<SettingChoice<T>> Choices => _choices;

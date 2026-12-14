@@ -1,5 +1,5 @@
 using GalNet.Core.Assets;
-using GalNet.Sample.CrossPlatform;
+using GalNet.GameApp;
 using GalNet.Storage.FileSystem;
 
 namespace GalNet.IntegrationTests;

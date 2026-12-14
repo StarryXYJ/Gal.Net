@@ -7,7 +7,7 @@ using Avalonia.VisualTree;
 using GalNet.Avalonia.GameView.Page;
 using GalNet.Avalonia.GameView.Services;
 using GalNet.Avalonia.Themes;
-using GalNet.Sample.CrossPlatform.Views;
+using GalNet.GameApp.Views;
 
 
 
@@ -28,7 +28,7 @@ public sealed class ScreenshotDialogLayoutTests
             using var stream = new MemoryStream();
             bitmap.Save(stream);
             var bytes = stream.ToArray();
-            using GalNet.Avalonia.GameView.Page.ScreenshotDialog dialog = new GalNet.Sample.CrossPlatform.Views.ScreenshotDialog();
+            using GalNet.Avalonia.GameView.Page.ScreenshotDialog dialog = new GalNet.GameApp.Views.ScreenshotDialog();
             dialog.Styles.Add(new TemplateAppearance().CreateStyles());
             dialog.DataContext = new ScreenshotDialogViewModel("", "automatic.png",
                 _ => Task.FromResult(bytes), (_, _, _) => Task.FromResult<string?>(null))

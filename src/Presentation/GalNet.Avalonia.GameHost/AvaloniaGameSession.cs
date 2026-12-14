@@ -120,10 +120,10 @@ public partial class AvaloniaGameSession : ObservableObject, ISavePreviewSource,
             OnPropertyChanged(nameof(GalleryDataSource));
             OnPropertyChanged(nameof(GalleryResources));
 
-            await RefreshSlotsAsync(cancellationToken);
             if (!await _startup.InitializeAsync(saveSession.Variables,
                     projectOptions.DefaultCulture, selectLanguage, cancellationToken))
                 throw new OperationCanceledException("Language selection was cancelled.", cancellationToken);
+            await RefreshSlotsAsync(cancellationToken);
             await _settings.AttachAsync(saveSession.Variables,
                 projectOptions.Audio, _options.ShowTrackAudioControls, cancellationToken);
             await _settings.RestoreDisplayAsync(cancellationToken);
@@ -249,7 +249,11 @@ public partial class AvaloniaGameSession : ObservableObject, ISavePreviewSource,
             await OnUiAsync(() =>
             {
                 var index = _saveSlots.ToList().FindIndex(slot => slot.SlotIndex == slotIndex);
-                if (index >= 0) _saveSlots[index] = _saveSlots[index] with { Description = displayName };
+                if (index >= 0) _saveSlots[index] = _saveSlots[index] with
+                {
+                    Description = displayName,
+                    IsLocalizedDescription = string.IsNullOrWhiteSpace(name)
+                };
             });
             return displayName;
         }
@@ -396,7 +400,10 @@ public partial class AvaloniaGameSession : ObservableObject, ISavePreviewSource,
             : slot.Timestamp == default ? _localization.GetString("SaveSlots.Empty").Value
             : string.IsNullOrWhiteSpace(slot.Description) ? $"{_localization.GetString("SaveSlots.Slot").Value} {slot.SlotIndex + 1:D2}" : slot.Description,
         slot.Timestamp == default && !slot.IsCorrupt, slot.IsCorrupt)
-    { PreviewImage = preview };
+    {
+        PreviewImage = preview,
+        IsLocalizedDescription = slot.IsCorrupt || slot.Timestamp == default || string.IsNullOrWhiteSpace(slot.Description)
+    };
 
     private async Task RefreshSlotAsync(int slotIndex, CancellationToken cancellationToken)
     {

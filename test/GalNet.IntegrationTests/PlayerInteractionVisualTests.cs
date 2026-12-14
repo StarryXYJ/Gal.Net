@@ -5,7 +5,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using GalNet.Avalonia.Themes;
-using GalNet.Sample.CrossPlatform;
+using GalNet.GameApp;
 using SkiaSharp;
 
 namespace GalNet.IntegrationTests;

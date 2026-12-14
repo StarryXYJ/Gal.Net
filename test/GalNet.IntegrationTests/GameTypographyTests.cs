@@ -2,8 +2,10 @@ using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Media;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using GalNet.Avalonia.Themes;
+using GalNet.GameApp;
 
 namespace GeneralTest.Presentation;
 
@@ -25,6 +27,30 @@ public sealed class GameTypographyTests
         Assert.That(GameTypography.CreateFontManagerOptions("fonts:Inter#Inter").DefaultFamilyName,
             Is.EqualTo("fonts:Inter#Inter"));
     }
+
+    [Test]
+    public Task SampleDefaultFontResourcesMatchChineseAndKorean() =>
+        HeadlessUnitTestSession.GetOrStartForAssembly(typeof(GeneralTest.Integration.ScreenshotTestApplication).Assembly).Dispatch(() =>
+        {
+            var assemblyName = typeof(DefaultFonts).Assembly.GetName().Name!;
+            var familyUri = $"avares://{assemblyName}/Assets/Fonts#Noto Sans CJK SC";
+            Assert.That(AssetLoader.Exists(new Uri($"avares://{assemblyName}/Assets/Fonts/NotoSansCJKsc-Regular.otf")), Is.True);
+            Assert.That(AssetLoader.Exists(new Uri($"avares://{assemblyName}/Assets/Fonts/NotoSansCJKsc-Bold.otf")), Is.True);
+
+            foreach (var weight in new[] { FontWeight.Normal, FontWeight.Bold })
+            {
+                foreach (var codepoint in "中文한국어")
+                {
+                    Assert.That(FontManager.Current.TryMatchCharacter(codepoint, FontStyle.Normal, weight, FontStretch.Normal,
+                        new FontFamily(familyUri), CultureInfo.InvariantCulture, out var face), Is.True,
+                        $"Could not match U+{(int)codepoint:X4} in {familyUri}.");
+                    Assert.That(face.GlyphTypeface.CharacterToGlyphMap.GetGlyph(codepoint), Is.Not.Zero,
+                        $"Missing glyph U+{(int)codepoint:X4} in {face.FontFamily.Name}.");
+                }
+            }
+
+            return true;
+        }, TestContext.CurrentContext.CancellationToken);
 
     [Test]
     public Task ThemesShareTypographyAndRenderChineseInRegularAndBold() =>

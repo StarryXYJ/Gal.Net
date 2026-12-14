@@ -4,9 +4,9 @@ using Avalonia.Headless;
 using Avalonia.VisualTree;
 using BenchmarkDotNet.Attributes;
 using GalNet.Avalonia.GameView.Presentation;
-using GalNet.Sample.CrossPlatform;
-using GalNet.Sample.CrossPlatform.ViewModels;
-using GalNet.Sample.CrossPlatform.Views;
+using GalNet.GameApp;
+using GalNet.GameApp.ViewModels;
+using GalNet.GameApp.Views;
 
 namespace GalNet.Sample.Benchmarks;
 

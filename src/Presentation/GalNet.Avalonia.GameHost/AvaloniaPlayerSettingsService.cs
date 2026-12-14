@@ -80,7 +80,8 @@ public sealed partial class AvaloniaPlayerSettingsService : IAvaloniaPlayerSetti
         _liveSaveTimer.Tick += OnLiveSaveTimerTick;
         _displayMode = new ChoiceSetting<PlayerDisplayMode>("displayMode", "Settings.DisplayMode", PlayerDisplayMode.Window,
             _display.Modes.Select(mode => new SettingChoice<PlayerDisplayMode>(mode.ToString(), "Settings.Display." + mode, mode, localization.GetString("Settings.Display." + mode))),
-            () => _display.Mode, async (value, token) => { await _display.ApplyModeAsync(value, token); Store("player.galnet.settings.displayMode", value.ToString()); }, localization.GetString("Settings.DisplayMode"))
+            () => _display.Mode, async (value, token) => { await _display.ApplyModeAsync(value, token); Store("player.galnet.settings.displayMode", value.ToString()); }, localization.GetString("Settings.DisplayMode"),
+            jsonOptions: PlayerSettingsJson.Options)
         { EvaluateAvailability = () => new(_display.IsAvailable) };
         _windowSize = new ChoiceSetting<PlayerWindowSize>("windowSize", "Settings.WindowSize", new(1280, 720),
             _display.WindowSizes.Select(size => new SettingChoice<PlayerWindowSize>($"{size.Width}x{size.Height}", $"{size.Width} × {size.Height}", size)),
@@ -89,7 +90,7 @@ public sealed partial class AvaloniaPlayerSettingsService : IAvaloniaPlayerSetti
                 await _display.ApplyWindowSizeAsync(value, token);
                 if (_display is not AvaloniaWindowDisplayService { StoresWindowPlacement: true })
                     Store("player.galnet.settings.windowSize", $"{value.Width}x{value.Height}");
-            }, localization.GetString("Settings.WindowSize"))
+            }, localization.GetString("Settings.WindowSize"), jsonOptions: PlayerSettingsJson.Options)
         { EvaluateAvailability = () => new(_display.IsAvailable, _display.Mode == PlayerDisplayMode.Window, _display.Mode == PlayerDisplayMode.Window ? null : "Settings.WindowSizeFullscreen") };
         _language = new ChoiceSetting<string>("locale", "Settings.Language", localization.CultureService.CurrentCulture.Name,
             Languages(), () => localization.CultureService.CurrentCulture.Name,
@@ -123,7 +124,7 @@ public sealed partial class AvaloniaPlayerSettingsService : IAvaloniaPlayerSetti
         var fontSize = new ChoiceSetting<FontSizePreset>("fontSize", "Settings.FontSize", defaultFontSize, fontSizeChoices,
             () => RuntimeSettings.FontSize,
             (value, token) => ApplyRuntimeSettingAsync(fontSizeVariable, () => RuntimeSettings.FontSize = value, value.ToString(), token),
-            localization.GetString("Settings.FontSize"));
+            localization.GetString("Settings.FontSize"), jsonOptions: PlayerSettingsJson.Options);
         _restoreValues.Add(stored => RuntimeSettings.FontSize =
             stored.TryGetValue(fontSizeVariable, out var value) && value.Type == VariableType.String &&
             fontSizeChoices.FirstOrDefault(choice => choice.Id == value.AsString()) is { } choice ? choice.Value : defaultFontSize);

@@ -35,7 +35,11 @@ if ($Destination -contains 'NuGet') {
     }
 }
 if ($Destination -contains 'GitHub') {
-    if ($release.schemaVersion -eq 1 -and $assets.Count -ne 7) { throw 'Expected seven verified R2R/Contracts release ZIPs.' }
+    if ($release.schemaVersion -eq 1) {
+        $contractAssets = @($assets | Where-Object { [IO.Path]::GetFileName($_) -match '(?i)(^|-)Contracts(?:-|\.zip$)' })
+        if ($contractAssets.Count) { throw 'Standalone contract ZIPs are no longer valid release assets.' }
+        if ($assets.Count -ne 7) { throw 'Expected seven verified legacy R2R application ZIPs.' }
+    }
     if ($release.schemaVersion -eq 2) {
         $expectedAssets = @(
             foreach ($rid in @('win-x64', 'linux-x64')) {

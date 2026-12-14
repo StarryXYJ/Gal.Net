@@ -10,7 +10,6 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
-import zipfile
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 APPS = {"Sample": "GalNet.Sample.CrossPlatform.Desktop", "Editor": "GalNet.Editor", "CLI": "GalNet.Editor.Headless"}
@@ -198,12 +197,6 @@ def package(raw, media, output, content):
             path = content / relative
             if path.is_symlink() or path.stat().st_size != entry["size"] or digest(path) != entry["sha256"]:
                 raise RuntimeError(f"Content payload hash mismatch: {relative}")
-        for entry in descriptor["contractFiles"]:
-            if entry["path"] != pathlib.PurePosixPath(entry["path"]).name:
-                raise RuntimeError("Invalid contract path.")
-            path = roots["Sample"] / "lib" / entry["path"]
-            if path.stat().st_size != entry["size"] or digest(path) != entry["sha256"]:
-                raise RuntimeError(f"Content/runtime contract mismatch: {entry['path']}")
         game = work / roots["Sample"].name.replace("GalNet-Sample-", "GalNet-Sample-GameTestCase-")
         copy_tree(roots["Sample"], game)
         copy_tree(content, game / "pak")
@@ -216,11 +209,6 @@ def package(raw, media, output, content):
                    "nativeEntryPoint": "lib/" + APPS["Editor" if kind == "Editor" else "Sample"], "files": capture_files(root)})
         archive(root, assets / (root.name + ".tar.gz"))
         print(f"Archived {root.name}", flush=True)
-    contracts = ("GalNet.Core.dll", "GalNet.Contracts.Builtins.dll", "GalNet.Project.Contracts.dll")
-    with zipfile.ZipFile(assets / f"GalNet-Sample-Contracts-{version}-linux-x64.zip", "w", compression=zipfile.ZIP_DEFLATED) as contract_zip:
-        for name in contracts:
-            contract_zip.write(raw / "Sample" / name, name)
-        contract_zip.write(REPO / "LICENSE", "LICENSE")
     files = [{"path": "assets/" + path.name, "size": path.stat().st_size, "sha256": digest(path)} for path in sorted(assets.iterdir())]
     write_json(work / "candidate/linux-release-index.json", {"schemaVersion": 1, "version": version, "runtime": "linux-x64",
                "candidate": True, "sourceCommit": source_commit, "sampleFlavor": flavor, "files": files})

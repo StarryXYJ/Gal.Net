@@ -74,11 +74,18 @@ class BackendChecksTests(unittest.TestCase):
 
     def test_wrong_sdk_leaves_checks_unexecuted(self):
         self.sdk = "0.0.0"
-        with self.assertRaisesRegex(ValueError, "SDK must be exactly"):
+        with self.assertRaisesRegex(ValueError, "SDK must satisfy global.json"):
             self.verify()
         self.assertFalse(self.report()["passed"])
         self.assertTrue(all(check["status"] == "not_run" for check in self.report()["checks"]))
         self.assertEqual(len(self.commands), 1)
+
+    def test_sdk_policy_allows_later_patch_in_the_same_feature_band(self):
+        policy = json.loads((REPO / "global.json").read_text())["sdk"]
+        self.assertTrue(backend.matches_sdk_policy("10.0.402", policy))
+        self.assertTrue(backend.matches_sdk_policy("10.0.499", policy))
+        self.assertFalse(backend.matches_sdk_policy("10.0.400", policy))
+        self.assertFalse(backend.matches_sdk_policy("10.0.500", policy))
 
     def test_missing_native_is_failure_not_skip(self):
         with self.assertRaises(FileNotFoundError):

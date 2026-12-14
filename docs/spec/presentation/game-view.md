@@ -40,7 +40,7 @@ Sample 使用配色库的 `GameTypography.UiFontFamily`，经 `GalNet.Theme.Font
 
 Sample 的标题、加载、游戏、设置、存读档、Gallery/详情/诊断及关于页全部位于项目 Views/ViewModels。项目 VM 定义业务命令和明确路由，复用内置呈现、存档行、缩略图、媒体和重播状态。
 
-同一份 Sample 工程通过 GalNetUsePackages 条件切换内置源码与包依赖。独立复制清单包含平台入口、自有契约及必要构建附件，交付根用 GalNetPackageVersion 选择四个同版本 GalNet 包，不复制引擎 C# 工程或重写 csproj。具体复制、包源和构建步骤见[定制手册](../../manual/extensions/customize-sample.md)。
+仓库的 CrossPlatform Sample 仍通过 `GalNetUsePackages` 条件切换内置源码与包依赖；面向独立产品的 `Templates/GameApp` 则单独维护，并由复制脚本和 `dotnet new galnet-game` 生成。两者都不复制引擎 C# 工程或重写生成后的项目文件；具体复制、包源和构建步骤见[定制手册](../../manual/extensions/customize-sample.md)。
 
 `AddAvaloniaGameView(configureViews, configureGalleryPages)` 为显式映射的普通 VM/View 注册 Scoped 服务，不要求固定全量页面。注册表不可变，映射按实际 VM 类型查找；导航到没有映射的类型会报告其全名。启用游戏/截图能力时分别要求 GamePage/ScreenshotDialog 行为控件，截图窗口每次构造并释放。Gallery 只按显式内容类型匹配，缺失类型由应用的回调显示诊断。
 
@@ -104,7 +104,7 @@ Core token 保留原位置构造/解构参数，新增 `FontSizeScale`（默认 
 
 设置页整体置于居中的最大 800 设计单位区域，标题、分类按钮、正文与页脚提示共用左边界。一级 Tab 左右各留 12 单位内边距，项间距 8；选中用粗体，不加持续底色或下划线，hover/pressed 保留轻灰反馈。标题模板预留粗体宽度，切换不移动相邻标题。操作页设备 Tab 使用 Action 字号、常规字重和浅灰选中底，不显示下划线；设备 Tab 正文 Padding 为 0，与分类面板左边界一致。分类保持单行、必要时横向滚动；正文独立滚动，各分类记住偏移。ScrollViewer 的 DataContext 复用时也恢复正确分类位置，原生键盘选择保留。正文显式 Stretch，避免表单按最短控件的 DesiredSize 收缩。SettingRow 统一管理标签列 260、列距 32、上下排时的间距 8；行最小高 44、行间距 16，仅行宽 <600 时自然上下重排；全宽项不保留空标签行。数字输入宽 160，下拉框 280–360，二者靠左；滑条最多 520 且保持可用轨道，内部编辑器与输入列起点对齐。输入绑定保持现有内容重排及捕获状态。
 
-存档与图片、视频、场景鉴赏共用 AdaptiveCardGrid，按容器宽度/240 减列，最多使用 CardColumns（默认4）列。CardHeight 默认210，卡片外边距7、列距6、行距8，底部标题区域最小高84。三类鉴赏共用 GalleryCardTemplate，保留各页打开命令、名称提示及锁定隐藏名称；预览和标题在点击按钮上方绘制且不拦截命中。这些页面共用标题、右侧返回按钮及分隔线位置；设置页按自身居中表单宽度排列页头。
+存档页每页固定12项，按视口纵横比在2–4列间选择并以可用高度填充卡片行；卡片外边距7、列距6、行距8，底部标题区域最小高84。分页数字使用玩家主文字色保证未选中页码可见。图片、视频、场景鉴赏共用 AdaptiveCardGrid，按容器宽度/240 减列，最多使用 CardColumns（默认4）列，CardHeight 默认210。三类鉴赏共用 GalleryCardTemplate，保留各页打开命令、名称提示及锁定隐藏名称；预览和标题在点击按钮上方绘制且不拦截命中。这些页面共用标题、右侧返回按钮及分隔线位置；设置页按自身居中表单宽度排列页头。
 
 游戏页与场景鉴赏不套普通页面缩放，GameShell 在这两种活动页中保持实际视口。PlayerApplication 随导航切换同一 PageDesign 的尺寸，解绑时取消导航订阅；不复制页面、VM 或 presenter。游戏 scene/dialogue/NVL/choice 仍由内部 1920×1080 画布呈现，工具栏和包含 UI 的截图继续采用实际视口。启动可见性仍跟随原 GameCanvas，PlayerSurface 的确认、演出覆盖层和安全区所有权保持不变。
 

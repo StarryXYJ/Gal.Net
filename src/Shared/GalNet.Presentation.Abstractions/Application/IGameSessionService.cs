@@ -61,5 +61,6 @@ public interface ISaveSlotNamingSession
 public sealed record GameSaveSlot(int SlotIndex, DateTime Timestamp, string Description, bool IsEmpty, bool IsCorrupt)
 {
     public byte[]? PreviewImage { get; init; }
+    public bool IsLocalizedDescription { get; init; }
     public string DisplayTimestamp => Timestamp == default ? string.Empty : Timestamp.ToString("g", CultureInfo.CurrentCulture);
 }

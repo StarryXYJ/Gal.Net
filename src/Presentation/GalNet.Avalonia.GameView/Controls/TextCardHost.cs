@@ -78,6 +78,15 @@ public sealed class TextCardHost : Grid, ITextCardPresenter
         await GalNet.Avalonia.GameView.Presentation.AvaloniaUiDispatcher.Instance.InvokeAsync(async () =>
         {
             if (duration <= TimeSpan.Zero) { slot.Card.Opacity = entering ? 1 : 0; return; }
+            if (SynchronizationContext.Current is null)
+            {
+                // Animation.RunAsync requires a SynchronizationContext. Browser dispatchers may
+                // own the UI thread without installing one, so keep the card usable and finish
+                // the transition immediately instead of faulting the game flow.
+                slot.Card.Opacity = entering ? 1 : 0;
+                ((TranslateTransform)slot.Card.RenderTransform!).X = entering ? 0 : slot.Offset;
+                return;
+            }
             var animation = new Animation { Duration = duration, FillMode = FillMode.Forward, Easing = new CubicEaseOut(),
                 Children = {
                     new KeyFrame { Cue = new Cue(0), Setters = { new Setter(OpacityProperty, entering ? 0d : slot.Card.Opacity), new Setter(TranslateTransform.XProperty, entering ? slot.Offset : 0d) } },

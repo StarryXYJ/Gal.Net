@@ -1,8 +1,8 @@
 # GalNet cross-platform sample
 
-当前 CrossPlatform 已接入游戏会话，不再是欢迎页骨架。本项目是后续正式维护的图形 Sample，通过共享主项目的 `SampleCustomization` 注册页面、项目文案、契约、执行模块与目录策略。旧 Avalonia 桌面 Sample 已从仓库移除，本机副本保留在 Git 忽略的 `local-only/src/Samples/GalNet.Sample.Avalonia/`，不再同步或维护。
+CrossPlatform Sample 直接编译 `Templates/GameApp/src/GameApp/GalNet.GameApp/GalNet.GameApp/` 的应用主体源码及资源。Sample 项目引用 `GalNet.Sample.Contracts`，在 `SampleExtensions.cs` 注册截图执行模块与调试策略；Desktop、Android、iOS 和 Browser 工程提供平台入口。
 
-主项目的 `Views/` 和 `ViewModels/` 拥有标题、加载、游戏、设置、存读档、鉴赏及详情、关于、截图、语言选择和确认/公告布局。按钮与页面命令直接编辑项目源码；普通页面只需在 `SampleCustomization` 注册一次 VM→View 映射，VM/View 自动注册为 Scoped，Gallery 另按实际内容类型注册。`PlayerApplication` 提供应用启动/返回策略。
+Template 主项目的 `Views/` 和 `ViewModels/` 拥有标题、加载、游戏、设置、存读档、鉴赏及详情、关于、截图、语言选择和确认/公告布局。按钮与页面命令直接编辑项目源码；普通页面只需在 `SampleCustomization` 注册一次 VM→View 映射，VM/View 自动注册为 Scoped，Gallery 另按实际内容类型注册。`PlayerApplication` 提供应用启动/返回策略。
 
 Sample 内置英语、简体中文、日语和韩语界面。`Localization/` 的日语和韩语资源也覆盖共享播放器界面；游戏正文由游戏内容单独提供，缺少所选语言时按游戏的语言回退规则显示。
 
@@ -19,11 +19,11 @@ Sample 内置英语、简体中文、日语和韩语界面。`Localization/` 的
 | iOS | Bundle 内容、静态音频/VLC、AVAudioSession 与生命周期已接入；尚未在 Mac 构建/运行 |
 | Browser | 保留原工程，不在本 feature 支持范围内 |
 
-SDK 固定 `10.0.401`，Avalonia `12.0.5`；仓库开发默认引用内置源码工程。独立交付仍使用同一份 Sample，按明确清单复制必要构建附件，由交付根配置切换为同版本包引用，无需手改工程 XML。
+SDK 固定 `10.0.401`，Avalonia `12.0.5`；仓库开发默认引用内置源码工程。修改公共应用页面、样式、资源或初始化时编辑 Template；Sample 下次构建直接使用这些源码。
 
 ## 复制为独立项目
 
-也可以从同一份 Sample 生成 `dotnet new` 模板包。模板包版本同时决定生成项目默认引用的 GalNet 包版本；该版本必须能从 NuGet 包源取得。以下示例在仓库根执行，并使用全新的输出目录：
+可以从 `Templates/GameApp` 生成 `dotnet new` 模板包。模板包版本同时决定生成项目默认引用的 GalNet 包版本；该版本必须能从 NuGet 包源取得。以下示例在仓库根执行，并使用全新的输出目录：
 
 ```powershell
 python scripts/samples/build-dotnet-template.py --version <version> --work-directory output/template-stage --output-directory output/template-package
@@ -31,7 +31,7 @@ dotnet new install output/template-package/GalNet.Templates.<version>.nupkg
 dotnet new galnet-game -n MyGame --title "我的游戏" -o MyGame
 ```
 
-项目名称目前请使用以英文字母开头、仅包含英文字母、数字和下划线的名称；游戏标题可使用中文和空格，应为单行文本。省略 `--title` 时使用项目名称。生成目录的解决方案包含共享应用、契约和所有现有平台工程，并使用包引用；仓库内 Sample 仍默认使用源码引用。CI 会验证模板并上传测试版本包及对应的引擎包，但该 CI 产物并不代表已发布到 NuGet。正式发布后可通过 `dotnet new update` 更新已安装模板；现有游戏项目不会自动更新。
+项目名称目前请使用以英文字母开头、仅包含英文字母、数字和下划线的名称；游戏标题可使用中文和空格，应为单行文本。省略 `--title` 时使用项目名称。生成目录的解决方案包含共享应用和所有现有平台工程，并通过包引用使用默认项目契约；仓库内 Sample 使用自定义契约。CI 会验证模板并上传测试版本包及对应的引擎包，但该 CI 产物并不代表已发布到 NuGet。正式发布后可通过 `dotnet new update` 更新已安装模板；现有游戏项目不会自动更新。
 
 模板生成不附内容包；各平台工具链、原生依赖和验收状态仍以本页及生成项目的 README 为准。
 
@@ -41,9 +41,9 @@ dotnet new galnet-game -n MyGame --title "我的游戏" -o MyGame
 python scripts/samples/export-template.py --output C:/work/MyGame
 ```
 
-进入输出目录，按根 README 配置包源，并在 restore/build/publish 时传入 `-p:GalNetPackageVersion=<version>`。该版本必须已在所选包源中可取得；复制命令不会发布包。文件清单位于 `Template/files.json`，输出 `template-manifest.json` 记录文件来源和哈希。
+进入输出目录，按根 README 配置包源，并在 restore/build/publish 时传入 `-p:GalNetPackageVersion=<version>`。该版本必须已在所选包源中可取得；复制命令不会发布包。输出的 `template-manifest.json` 记录文件来源和哈希。
 
-交付包含共享应用、平台入口、自有契约、Branding、移动 native 源码及必要 MSBuild 附件，不包含引擎 C# 工程、仓库测试和 CI。保留最小目录层级以复用已有相对路径。应用页面和 VM 仍只有一份；标题按钮、命令、新页面、局部 ControlTheme 和配色均在项目中定制。模板不附游戏内容，内容导出必须使用目标应用实际构建的完整契约集合。
+交付包含共享应用、平台入口、默认契约包引用、Branding、移动 native 源码及必要 MSBuild 附件，不包含引擎 C# 工程、仓库测试和 CI。保留最小目录层级以复用已有相对路径。应用页面和 VM 仍只有一份；标题按钮、命令、新页面、局部 ControlTheme 和配色均在项目中定制。模板不附游戏内容，内容导出必须使用目标应用实际构建的完整契约集合。
 
 ## 桌面开发
 
@@ -57,7 +57,7 @@ python scripts/samples/export-template.py --output C:/work/MyGame
 dotnet run --project src/Samples/GalNet.Sample.CrossPlatform/GalNet.Sample.CrossPlatform.Desktop -- '导出的内容目录' --profile '独立玩家目录'
 ```
 
-默认从应用布局定位 `pak`，profile 按内容 projectId 定位至用户目录；换内容缓存版本或移动安装位置不会重置同一项目的进度。显式 `--profile` 用于开发/验证。正式合包使用 Desktop profile 和目标 RID，并继续遵守严格契约字节规则。
+默认从应用布局定位 `pak`，profile 按内容 projectId 定位至用户目录；换内容缓存版本或移动安装位置不会重置同一项目的进度。显式 `--profile` 用于开发/验证。正式合包使用 Desktop profile 和目标 RID，并使用目标应用实际构建的契约集合。
 
 ## 可选调试
 

@@ -1,5 +1,5 @@
-using TitlePageViewModel = GalNet.Sample.CrossPlatform.ViewModels.TitlePageViewModel;
-using SettingsPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.SettingsPageViewModel;
+using TitlePageViewModel = GalNet.GameApp.ViewModels.TitlePageViewModel;
+using SettingsPageViewModel = GalNet.GameApp.ViewModels.SettingsPageViewModel;
 using System.Globalization;
 using System.Text.Json;
 using Avalonia.Controls;
@@ -17,7 +17,7 @@ using GalNet.Core.Variable;
 using GalNet.Game.Controls.Forms;
 using GalNet.Media.LibVlc;
 using GalNet.Runtime.Variables;
-using GalNet.Sample.CrossPlatform;
+using GalNet.GameApp;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GalNet.IntegrationTests;

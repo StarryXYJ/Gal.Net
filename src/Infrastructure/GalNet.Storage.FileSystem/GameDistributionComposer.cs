@@ -92,7 +92,6 @@ public static partial class GameDistributionComposer
 
             var preparedContent = Path.Combine(stage, "content");
             var packed = await PrepareContentAsync(contentSource, preparedContent, cancellationToken);
-            VerifyContracts(game, layout, packed.Manifest);
             var videoProfile = ReadVideoProfile(packed);
             if (videoProfile != "full")
             {
@@ -286,30 +285,6 @@ public static partial class GameDistributionComposer
                 && !(path.StartsWith("ResourcePatches/", StringComparison.Ordinal) && path.EndsWith(".pak", StringComparison.OrdinalIgnoreCase)
                     && !path["ResourcePatches/".Length..].Contains('/')))
                 throw new InvalidDataException($"Undeclared game content '{path}'.");
-    }
-
-    private static void VerifyContracts(string root, ApplicationPackageLayout layout, GameContentManifest content)
-    {
-        var contracts = content.ContractFiles;
-        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (contracts is null || !contracts.Any(file => file.Path == "GalNet.Project.Contracts.dll"))
-            throw new InvalidDataException("Content has no project contract identity. Export it from a project with a contract source.");
-        foreach (var contract in contracts)
-            if (contract.Path != Path.GetFileName(contract.Path) || !paths.Add(contract.Path))
-                throw new InvalidDataException("Invalid contract identity path.");
-        foreach (var name in new[] { "GalNet.Core.dll", "GalNet.Contracts.Builtins.dll" })
-        {
-            var path = FileSystemPaths.ResolveRelativeFile(root, layout.ContractsDirectory + "/" + name);
-            if (!File.Exists(path)) throw new InvalidDataException($"Runtime dependency is missing: '{name}'.");
-            try
-            {
-                if (!string.Equals(System.Reflection.AssemblyName.GetAssemblyName(path).Name,
-                    Path.GetFileNameWithoutExtension(name), StringComparison.Ordinal))
-                    throw new InvalidDataException($"Runtime dependency has the wrong name: '{name}'.");
-            }
-            catch (BadImageFormatException error)
-            { throw new InvalidDataException($"Runtime dependency is invalid: '{name}'.", error); }
-        }
     }
 
     private static async Task VerifyFileAsync(string root, GalpakFileEntry file, CancellationToken ct)

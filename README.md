@@ -6,7 +6,7 @@ GalNet 是一个基于 .NET 的视觉小说（Galgame）引擎与编辑器项目
 
 ## 环境要求
 
-- .NET SDK `10.0.401`，以 [`global.json`](global.json) 为准。
+- .NET SDK `10.0.401` 或同一 `10.0.4xx` feature band 的更高补丁版本，以 [`global.json`](global.json) 为准。
 - Windows 是主要开发和普通 CI 环境；其他平台前提与实际验证范围见[平台支持](docs/manual/sample/platform-support.md)。
 - 原生音频源码构建需要目标平台工具链；移动与 Browser 工程需要对应 workload。见[环境与依赖](docs/quick-start/requirements.md)。
 

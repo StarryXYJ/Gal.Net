@@ -14,7 +14,7 @@
           {
             "source": "quick-start/requirements.md",
             "id": "Quick-Start-Requirements",
-            "title": "环境与依赖"
+            "title": "环境要求"
           },
           {
             "source": "quick-start/run-sample.md",
@@ -25,6 +25,16 @@
             "source": "quick-start/first-project.md",
             "id": "Quick-Start-First-Project",
             "title": "创建第一个项目"
+          },
+          {
+            "source": "quick-start/headless.md",
+            "id": "Quick-Start-Headless",
+            "title": "使用 Headless"
+          },
+          {
+            "source": "quick-start/project-template.md",
+            "id": "Quick-Start-Project-Template",
+            "title": "项目模板与推荐流程"
           },
           {
             "source": "quick-start/build-from-source.md",
@@ -214,7 +224,7 @@
               {
                 "source": "manual/development/cli.md",
                 "id": "Manual-Development-Cli",
-                "title": "使用项目工具 CLI"
+                "title": "项目工具 CLI"
               },
               {
                 "source": "manual/development/cpu-benchmark.md",

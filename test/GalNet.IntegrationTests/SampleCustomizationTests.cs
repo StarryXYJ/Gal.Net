@@ -13,9 +13,10 @@ using GalNet.Presentation.Abstractions.View;
 using GalNet.Project.Contracts;
 using GalNet.GameHost.Content;
 using GalNet.Runtime.Runtime;
-using GalNet.Sample.CrossPlatform;
+using GalNet.GameApp;
 #if GALNET_GAME_DEBUG
 using GalNet.Avalonia.Debugging;
+using GalNet.Runtime.Engine;
 #endif
 using GalNet.Sample.CrossPlatform.Presentation;
 using GalNet.Avalonia.GameHost.Presentation;
@@ -27,6 +28,15 @@ namespace GalNet.IntegrationTests;
 [NonParallelizable]
 public sealed class SampleCustomizationTests
 {
+#if GALNET_GAME_DEBUG
+    [Test]
+    public void DebugReplayIgnoresTheSampleScreenshotEntry()
+    {
+        var options = SampleCustomization.CreateDebugOptions(_ => Task.CompletedTask);
+        Assert.That(options.Instructions[ScreenshotSchema.TypeId], Is.EqualTo(DebugReplayBehavior.Ignore));
+    }
+#endif
+
     [TestCase("ja-JP", "設定", "プレイ前のご案内")]
     [TestCase("ko-KR", "설정", "플레이 전 안내")]
     public void SampleLanguagesCoverSharedAndProjectUiBeforeAndAfterGameAttachment(string culture, string settings, string notice)
@@ -63,7 +73,7 @@ public sealed class SampleCustomizationTests
 #if GALNET_GAME_DEBUG
                 Assert.That(host.Services.GetService<GameDebugViewModel>() is not null, Is.EqualTo(enableDebug));
 #endif
-                Assert.That(host.View, Is.SameAs(host.Services.GetRequiredService<GalNet.Sample.CrossPlatform.Views.PlayerView>()));
+                Assert.That(host.View, Is.SameAs(host.Services.GetRequiredService<GalNet.GameApp.Views.PlayerView>()));
             }
             Assert.That(GalNet.Avalonia.GameView.MarkupExtensions.PlayerTextExtension.Source, Is.Null);
             return true;

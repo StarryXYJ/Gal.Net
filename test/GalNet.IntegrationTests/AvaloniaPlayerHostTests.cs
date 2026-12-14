@@ -1,5 +1,5 @@
-using GamePageViewModel = GalNet.Sample.CrossPlatform.ViewModels.GamePageViewModel;
-using TitlePageViewModel = GalNet.Sample.CrossPlatform.ViewModels.TitlePageViewModel;
+using GamePageViewModel = GalNet.GameApp.ViewModels.GamePageViewModel;
+using TitlePageViewModel = GalNet.GameApp.ViewModels.TitlePageViewModel;
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -9,7 +9,7 @@ using GalNet.Avalonia.GameHost;
 using GalNet.Avalonia.GameHost.Presentation;
 using GalNet.Avalonia.GameHost.ViewModels;
 using GalNet.Avalonia.GameHost.Views;
-using PlayerView = GalNet.Sample.CrossPlatform.Views.PlayerView;
+using PlayerView = GalNet.GameApp.Views.PlayerView;
 using GalNet.Avalonia.GameView.Composition;
 using GalNet.Avalonia.GameView.MarkupExtensions;
 using GalNet.Avalonia.GameView.Navigation;
@@ -62,7 +62,7 @@ public sealed class AvaloniaPlayerHostTests
     internal static void Configure(IServiceCollection services, string label)
     {
         var theme = new TemplateAppearance(GamePalette.Mono);
-        GalNet.Sample.CrossPlatform.SampleCustomization.ConfigureServices(services);
+        GalNet.GameApp.SampleCustomization.ConfigureServices(services);
         services
             .AddSingleton<IPlayerLocalization>(_ =>
             {

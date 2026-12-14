@@ -1,4 +1,4 @@
-using GamePageViewModel = GalNet.Sample.CrossPlatform.ViewModels.GamePageViewModel;
+using GamePageViewModel = GalNet.GameApp.ViewModels.GamePageViewModel;
 using GalNet.Avalonia.GameHost;
 using GalNet.Avalonia.GameView.Page;
 using GalNet.Avalonia.GameView.Services;
@@ -10,7 +10,7 @@ using GalNet.GameHost.Gallery;
 using GalNet.Media.LibVlc;
 using GalNet.Runtime.Persistence;
 using GalNet.Runtime.Variables;
-using GalNet.Sample.CrossPlatform;
+using GalNet.GameApp;
 using GalNet.Storage.FileSystem;
 using Microsoft.Extensions.DependencyInjection;
 

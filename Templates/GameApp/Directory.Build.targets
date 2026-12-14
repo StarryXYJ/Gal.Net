@@ -1,25 +1,5 @@
 <Project>
   <Import Project="packaging/GalNet.Player.targets" />
-  <!-- Contracts use strict binary identity, including referenced metadata and
-       PDB checksums. Keep this compile-time closure stable across Git commits. -->
-  <PropertyGroup Condition="'$(AssemblyName)' == 'GalNet.Project.Contracts' Or '$(MSBuildProjectName)' == 'GalNet.Core' Or '$(MSBuildProjectName)' == 'GalNet.Contracts.Builtins'">
-    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
-    <!-- Preserve portable PDBs and local debugging; omit commit-specific URLs. -->
-    <EnableSourceLink>false</EnableSourceLink>
-  </PropertyGroup>
-  <!-- The SDK maps the repository root, but leaves profile/RID-specific obj
-       paths in portable PDBs. Those paths also change the DLL's PDB checksum. -->
-  <Target Name="NormalizeContractGeneratedPaths" BeforeTargets="CoreCompile" DependsOnTargets="_SetPathMapFromSourceRoots"
-          Condition="'$(AssemblyName)' == 'GalNet.Project.Contracts' Or '$(MSBuildProjectName)' == 'GalNet.Core' Or '$(MSBuildProjectName)' == 'GalNet.Contracts.Builtins'">
-    <PropertyGroup>
-      <_ContractIntermediateRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)'))</_ContractIntermediateRoot>
-      <PathMap>$(_ContractIntermediateRoot)=/_/generated/$(MSBuildProjectName)/,$(PathMap)</PathMap>
-    </PropertyGroup>
-  </Target>
-  <!-- Contract identity is the deployed IL binary, not an R2R-transformed copy. -->
-  <ItemGroup Condition="'$(PublishReadyToRun)' == 'true'">
-    <PublishReadyToRunExclude Include="GalNet.Core.dll;GalNet.Contracts.Builtins.dll;GalNet.Project.Contracts.dll" />
-  </ItemGroup>
   <!-- SkiaSharp 3.119.4 R2R can crash in SKStream.Read during synthetic
        system-font creation on win-x64/.NET 10. Keep its original IL; the
        application and other dependencies still use ReadyToRun. -->

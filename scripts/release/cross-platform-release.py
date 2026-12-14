@@ -15,7 +15,6 @@ sys.path.insert(0, str(REPO / "scripts/ci"))
 spec = importlib.util.spec_from_file_location("publisher", REPO / "scripts/ci/publish-applications.py")
 publisher = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(publisher)
-CONTRACTS = ("GalNet.Core.dll", "GalNet.Contracts.Builtins.dll", "GalNet.Project.Contracts.dll")
 
 
 def read(path):
@@ -183,9 +182,6 @@ def desktop(raw, output, media=None, demo_only=False, game_only=False):
         (root / "docs").mkdir(exist_ok=True)
         shutil.copyfile(REPO / "LICENSE", root / "docs/LICENSE")
         if role in ("CrossPlatform-Bound", "CrossPlatform-BoundDeveloper"):
-            for entry in report["content"]["contractFiles"]:
-                if Path(entry["path"]).name != entry["path"] or digest(library / entry["path"]) != entry["sha256"]:
-                    raise ValueError("Game/runtime contract identity differs.")
             copy_tree(raw / "content", root / "pak")
         for directory in ("I18n", "ResourcePatches", "StoryPatches"):
             (root / "pak" / directory).mkdir(parents=True, exist_ok=True)
@@ -213,11 +209,6 @@ def desktop(raw, output, media=None, demo_only=False, game_only=False):
               "boundProjectId": report["boundProjectId"] if role in ("CrossPlatform-Bound", "CrossPlatform-BoundDeveloper") else None,
               "sampleFlavor": role.partition("-")[2] or None, "files": inventory(root)})
         archive(root, assets / name, linux)
-    if deployment == "SelfContained" and not demo_only and not game_only:
-        with zipfile.ZipFile(assets / f"GalNet-CrossPlatform-Sample-Contracts-{version}-{rid}.zip", "w", zipfile.ZIP_DEFLATED) as zipped:
-            for name in CONTRACTS:
-                zipped.write(raw / "publish/CrossPlatform-Bound" / name, name)
-            zipped.write(REPO / "LICENSE", "LICENSE")
     write(output / "bundle.json", {"passed": True, "version": version, "sourceCommit": report["sourceCommit"],
           "target": rid, "deployment": deployment, "files": inventory(assets)})
 

@@ -1,10 +1,10 @@
-using VideoGalleryControls = GalNet.Sample.CrossPlatform.Views.VideoGalleryControls;
-using AudioGalleryPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.AudioGalleryPageViewModel;
-using VideoGalleryPlayerPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.VideoGalleryPlayerPageViewModel;
-using SceneGalleryPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.SceneGalleryPageViewModel;
-using VideoGalleryPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.VideoGalleryPageViewModel;
-using CgGalleryPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.CgGalleryPageViewModel;
-using GalleryPageViewModel = GalNet.Sample.CrossPlatform.ViewModels.GalleryPageViewModel;
+using VideoGalleryControls = GalNet.GameApp.Views.VideoGalleryControls;
+using AudioGalleryPageViewModel = GalNet.GameApp.ViewModels.AudioGalleryPageViewModel;
+using VideoGalleryPlayerPageViewModel = GalNet.GameApp.ViewModels.VideoGalleryPlayerPageViewModel;
+using SceneGalleryPageViewModel = GalNet.GameApp.ViewModels.SceneGalleryPageViewModel;
+using VideoGalleryPageViewModel = GalNet.GameApp.ViewModels.VideoGalleryPageViewModel;
+using CgGalleryPageViewModel = GalNet.GameApp.ViewModels.CgGalleryPageViewModel;
+using GalleryPageViewModel = GalNet.GameApp.ViewModels.GalleryPageViewModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -23,7 +23,7 @@ namespace GeneralTest.Presentation;
 public sealed partial class GameThemeTests
 {
     private sealed class ControlledGalleryPage(GalNet.Avalonia.GameView.Services.GalleryMediaService media)
-        : GalNet.Sample.CrossPlatform.ViewModels.GalleryGridPageViewModel(null!, media)
+        : GalNet.GameApp.ViewModels.GalleryGridPageViewModel(null!, media)
     {
         public List<TaskCompletionSource<global::Avalonia.Media.Imaging.Bitmap?>> Loads { get; } = [];
         protected override Task<global::Avalonia.Media.Imaging.Bitmap?> LoadThumbnailAsync(GalleryItemData item, CancellationToken cancellationToken)
@@ -86,7 +86,7 @@ public sealed partial class GameThemeTests
             var ursa = new Ursa.Themes.Semi.UrsaSemiTheme();
             Application.Current!.Styles.Add(semi); Application.Current.Styles.Add(ursa);
             var root = new Border { Classes = { "galnet-player" } };
-            root.Styles.Add(GalNet.Sample.CrossPlatform.SampleCustomization.CreateStyles());
+            root.Styles.Add(GalNet.GameApp.SampleCustomization.CreateStyles());
             var window = new Window { Width = 1280, Height = 720, Content = root };
             window.Show();
             try
@@ -119,7 +119,7 @@ public sealed partial class GameThemeTests
     [TestCase(360)]
     [TestCase(1000)]
     [TestCase(1920)]
-    public async Task VisualGalleryCardsMatchSaveCardsAndKeepTheirPreviewAndClickTargets(int width)
+    public async Task VisualGalleryPagesKeepConsistentCardsAndTheirPreviewAndClickTargets(int width)
     {
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(GeneralTest.Integration.ScreenshotTestApplication).Assembly);
         await session.Dispatch(async () =>
@@ -129,7 +129,7 @@ public sealed partial class GameThemeTests
             await using var scope = provider.CreateAsyncScope();
             var services = scope.ServiceProvider;
             var factory = services.GetRequiredService<IPageViewFactory>();
-            var saves = services.GetRequiredService<GalNet.Sample.CrossPlatform.ViewModels.SaveSlotsPageViewModel>();
+            var saves = services.GetRequiredService<GalNet.GameApp.ViewModels.SaveSlotsPageViewModel>();
             saves.Slots.Clear();
             for (var index = 0; index < 8; index++)
                 saves.Slots.Add(new(new(index, default, "Save", true, false), false, _ => Task.CompletedTask, _ => Task.CompletedTask));
@@ -141,11 +141,12 @@ public sealed partial class GameThemeTests
             try
             {
                 window.UpdateLayout();
-                var expected = root.GetVisualDescendants().OfType<GalNet.Game.Controls.SaveSlotCard>()
+                var saveCards = root.GetVisualDescendants().OfType<GalNet.Game.Controls.SaveSlotCard>()
                     .Where(card => card.IsVisible).Select(Bounds).ToArray();
-                Assert.That(expected, Has.Length.EqualTo(8));
+                Assert.That(saveCards, Has.Length.EqualTo(8));
                 Capture(window, $"cards-save-{width}");
-                GalNet.Sample.CrossPlatform.ViewModels.GalleryGridPageViewModel[] pages =
+                Rect[]? expectedGallery = null;
+                GalNet.GameApp.ViewModels.GalleryGridPageViewModel[] pages =
                     [services.GetRequiredService<CgGalleryPageViewModel>(), services.GetRequiredService<VideoGalleryPageViewModel>(), services.GetRequiredService<SceneGalleryPageViewModel>()];
                 foreach (var page in pages)
                 {
@@ -155,7 +156,10 @@ public sealed partial class GameThemeTests
                     root.Child = factory.Create(page);
                     window.UpdateLayout();
                     var cards = root.GetVisualDescendants().OfType<Border>().Where(card => card.Name == "GalleryCard").ToArray();
-                    Assert.That(cards.Select(Bounds), Is.EqualTo(expected), "Card size, columns, spacing and page inset must all match saves.");
+                    Assert.That(cards, Has.Length.EqualTo(8));
+                    var cardBounds = cards.Select(Bounds).ToArray();
+                    if (expectedGallery is null) expectedGallery = cardBounds;
+                    else Assert.That(cardBounds, Is.EqualTo(expectedGallery), "Gallery pages use the same card layout.");
                     var first = cards[0];
                     var preview = first.GetVisualDescendants().OfType<Image>().Single();
                     Assert.That(preview.Source, Is.Not.Null);
@@ -329,7 +333,7 @@ public sealed partial class GameThemeTests
             var theme = CreateTheme(layout, "Ocean");
             await using var provider = CreateServices(theme).BuildServiceProvider();
             await using var scope = provider.CreateAsyncScope();
-            GalNet.Sample.CrossPlatform.ViewModels.GalleryGridPageViewModel page = type switch
+            GalNet.GameApp.ViewModels.GalleryGridPageViewModel page = type switch
             {
                 "cg" => scope.ServiceProvider.GetRequiredService<CgGalleryPageViewModel>(),
                 "video" => scope.ServiceProvider.GetRequiredService<VideoGalleryPageViewModel>(),

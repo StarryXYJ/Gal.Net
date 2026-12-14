@@ -10,7 +10,7 @@
 ./GalNet.Editor.Headless.exe compose --runtime 'Sample目录' --content '导出的pak目录' --output 'MyGame.zip'
 ```
 
-接受带布局元数据的纯 `win-x64` Sample ZIP/目录或 `linux-x64` Sample tar.gz/目录，以及完整 v4 galpak/内容目录；Windows 输出新 ZIP，Linux 输出新 tar.gz。已有输出、已有游戏内容的运行包、损坏或未声明的文件、越界路径、软/硬链接及特殊设备条目、缺少必要运行程序集均拒绝；契约 DLL 字节不同不会单独导致拒绝。输入不被修改，最终清单重建为 `Sample-Game`，包含内容 projectId/buildId 与所有发行文件 hash。内容目录中显式部署的 I18n JSON 与 ResourcePatches PAK 随包复制；这些覆盖内容仍由运行时执行语义校验。
+接受带布局元数据的纯 `win-x64` Sample ZIP/目录或 `linux-x64` Sample tar.gz/目录，以及完整 v4 galpak/内容目录；Windows 输出新 ZIP，Linux 输出新 tar.gz。已有输出、已有游戏内容的运行包、损坏或未声明的文件、越界路径、软/硬链接及特殊设备条目、缺少必要运行程序集均拒绝。输入不被修改，最终清单重建为 `Sample-Game`，包含内容 projectId/buildId 与所有发行文件 hash；不另列契约 DLL 身份。内容目录中显式部署的 I18n JSON 与 ResourcePatches PAK 随包复制；这些覆盖内容仍由运行时执行语义校验。
 
 ## 视频播放格式
 
@@ -43,9 +43,13 @@ Android 编译方式提供 `IL`、`MonoAOT` 和 `AOT`（Native AOT）；Android 
 
 Linux tar 可包含一个顶层应用目录，也可直接使用应用根；输出包含以输出文件名命名的顶层目录，并保留执行权限与空目录。普通文件/目录只接受 rwx 权限，拒绝 setuid/setgid/sticky。Linux 入口须为 x64 ELF，或以 `#!/bin/sh` 开头、由发行清单 nativeEntryPoint 指向包内 x64 ELF 的启动脚本；两者都须有用户执行位。Linux 目录输入需要 Unix 宿主才能读取实际权限；在 Windows 合并 Linux 包时使用 tar.gz 输入，避免猜测执行位。
 
-应用发布生成 `docs/application-layout.json`（schemaVersion 1），记录 runtimeIdentifier、entryPoint、managedDirectory、contractsDirectory、contentDirectory。所有位置相对发行根，内容不得与程序/契约/清单位置重叠。Sample 从此布局定位默认 pak，与工作目录无关。部署方式与开发能力继续由 release-manifest.json 的 selfContained/sampleFlavor 声明。
+应用发布生成 `docs/application-layout.json`（schemaVersion 1），记录 runtimeIdentifier、entryPoint、managedDirectory、contractsDirectory、contentDirectory。所有位置相对发行根，内容不得与程序/契约/清单位置重叠；`contractsDirectory` 指向 Editor 查找程序集的普通 `lib/` 目录，Native AOT 发布物没有单独的契约 DLL。Sample 从此布局定位默认 pak，与工作目录无关。部署方式与开发能力继续由 release-manifest.json 的 selfContained/sampleFlavor 声明。
 
-内容导出的 `contractFiles` 记录加载该项目 schema 时的完整契约闭包字节身份，并参与 buildId。重新导出前若所用来源的磁盘契约与已加载 catalog 不一致则拒绝，需重新加载项目；合包验证发行文件完整性和必要运行程序集，但不会因契约 DLL 字节不同而拒绝。普通编辑器默认契约和 Sample 契约并不相同，创作项目应使用目标运行包的契约。低层 API 手工构造且没有契约身份的 catalog 可以导出，但其内容不能用于严格合包。
+## 契约来源与验证边界
+
+项目契约按显式 `Contracts/`/指定 DLL、App 发布契约、Editor/CLI 默认契约的顺序选择；仅显式 DLL 会复制到项目 `Contracts/`，默认或 App 来源记录在 `project-contract.json`。Editor 打开项目时固定本次来源；更换来源或重新构建 App 后需重新打开。创建规则以[Editor 创作工作区](../editor/projects-and-workspace.md#项目契约来源)为准。
+
+内容包不记录契约 DLL 身份，`buildId` 只由游戏内容及实际分片布局决定；Editor 导出期间仍检查已加载 schema 的源文件没有变化。合包只检查应用与内容自身的完整性，不加载或比较契约 DLL，也不能由已导出的内容证明 App 自定义运行代码的语义兼容。
 
 Linux 本地候选归档见[引擎发布](engine-release.md)；macOS `compose` 与签名仍在后续阶段。旧候选中的 CLI 不自动更新，使用包含上述能力的新构建。
 
@@ -61,23 +65,21 @@ Linux 本地候选归档见[引擎发布](engine-release.md)；macOS `compose` �
 
 也可直接运行 `GalNet.Editor.Headless[.exe] build-compose ...` 或 `Tools/build-compose.sh`。目标可选 `win-x64`、`linux-x64`、`android-arm64`、`android-x64`；Android 一键导出尚需端到端验收。配置默认 Release，flavor 默认 Player，可传 `--sample-flavor Developer`。`--publish-profile` 是应用项目中已存在的 profile 名称，不接受路径。桌面 `--compilation` 可选 `IL`、`R2R`、`AOT`，Android 可选 `IL`、`MonoAOT`、`AOT`；默认 `IL`。桌面 AOT 隐含裁剪，最终链接警告视为错误，并使用临时还原图而不改日常锁文件。仅 Developer 启用调试工具。
 
-`--app-project` 也可指向包含 `app-projects.json` 的应用模板目录；工具按 `--runtime-id` 查找明确声明的 `.csproj`，映射缺失或无效时失败。桌面需提供入口，Android 不使用该参数；输出须位于模板目录之外。桌面 `--game-project` 读取磁盘上已保存的项目，使用显式指定的契约，否则使用本次 App 发布契约或默认回退，不会更新或替换项目目录中的契约。GUI 桌面完整导出同样选择契约，内容在发布后捕获；无法加载所选契约或内容不符合该契约时失败。Android 目前仍使用项目现有契约。
+`--app-project` 也可指向包含 `app-projects.json` 的应用模板目录；工具按 `--runtime-id` 查找明确声明的 `.csproj`，映射缺失或无效时失败。桌面需提供入口，Android 不使用该参数；输出须位于模板目录之外。桌面 `--game-project` 读取磁盘上已保存的项目，不更新或替换项目目录中的契约；Android 仍使用项目现有契约。
 
 `--msbuild-properties` 接受 JSON 对象，附加字符串、数字或布尔 MSBuild 属性；例如 `--msbuild-properties '{"ContinuousIntegrationBuild":true}'`。附加属性可覆盖一般默认值；构建模式、目标 RID、版本、配置、profile、调试 flavor 和严格 AOT 链接由对应 CLI 选项或既定要求控制，不能通过附加属性覆盖。按目标平台准备 AOT 原生工具链；不要从 Windows x64 的验证推断 Linux AOT 已验收。
 
-应用发布输出必须包含显式 `--entry-point` 文件及 Core/Builtins；桌面源码导出在没有 Project.Contracts 时使用默认契约并提示（显式指定时使用该契约）。AOT 捕获原生编译实际使用的 Core/Builtins 及可选项目契约；项目契约缺失时同样使用选定或默认契约。IL/R2R 发布还需要自包含运行时；AOT 不依赖 CoreCLR，GalNet Player 的发布目标捕获原生编译器实际使用的 Core/Builtins 和可选项目契约并验证构建期间未变化，放入 `lib/contracts`。封装统一使用 `lib/docs/pak`；Windows 入口为 `lib/<apphost.exe>`，Linux 根目录的 sh 入口设置自己的 loader 路径并调用 `lib/<apphost>`。应用需按 application-layout.json 定位内容和可写用户目录，不能硬编码工作目录。不同布局的定制宿主需自行适配后使用预编译 compose，不猜测任意 csproj 的入口。
+应用发布输出必须包含显式 `--entry-point` 文件；桌面源码导出在没有 Project.Contracts 时使用默认契约并提示。IL/R2R 契约 DLL 按普通托管依赖留在 `lib/`；AOT 只在 Editor 构建内容时从编译输入读取契约 DLL，发布物不携带单独契约目录。IL/R2R 发布还需要自包含运行时，AOT 不依赖 CoreCLR。封装统一使用 `lib/docs/pak`；Windows 入口为 `lib/<apphost.exe>`，Linux 根目录的 sh 入口设置自己的 loader 路径并调用 `lib/<apphost>`。应用需按 application-layout.json 定位内容和可写用户目录，不能硬编码工作目录。不同布局的定制宿主需自行适配后使用预编译 compose，不猜测任意 csproj 的入口。
 
 Linux 另需 `--media-directory <准备好的目录>`，其中包含 native、licenses、media-manifest.json，格式来自 prepare-linux-media.py；`--miniaudio-native <目标动态库>` 可把已编译的音频库交给项目。Windows 构建 Linux 时必须提供目标库，不能使用 Windows native。示例使用 `--runtime-id linux-x64 --entry-point GalNet.Sample.CrossPlatform.Desktop --publish-profile Desktop --miniaudio-native libgalnet_miniaudio.so --media-directory linux-media --output MyGame.tar.gz`。媒体库核对 ELF x64，完整目标系统加载仍需 Linux 实跑。
 
 使用 `--content` 时，合包无法重新校验作者数据与 App 契约的语义；契约或内容变化后应使用作者项目重新导出并测试。桌面 `--game-project` 在本次构建后使用显式指定的契约，否则使用 App 发布契约或默认回退。SDK、还原、发布分别保留 stdout/stderr 和退出码，日志目录随 JSON 结果返回；失败不发布最终游戏包，清理自有暂存目录，保留诊断日志。Ctrl+C 停止本次 SDK 进程树并返回 130，普通构建失败返回 5，参数错误返回 2。构建可能产生应用项目正常的 bin/obj 和原生编译缓存，不清除这些项目缓存。
 
-契约字节可能因构建配置和源码路径上下文不同而变化。项目打开和编辑按来源引用默认或 App 契约；仅显式指定的 DLL 保存在项目 `Contracts/`。桌面一键导出优先使用显式契约，否则使用本次发布的 App 契约。已导出内容的独立合包不以 DLL 字节身份判断兼容，也不能重新验证作者数据，需通过实际运行验证。该流程只验证可加载契约和项目内容，不能证明自定义运行时代码的一切行为。
-
 需要联调时，在 `scripts/ci/publish-applications.py` 使用 `--debug`；同时传入 `--bind-game` 可构建绑定 GameTestCase 的调试播放器。BoundDeveloper 接受调试启动参数，但仍校验加载内容的项目身份。正式发布的附件和编译方式见[引擎发布](engine-release.md)；其他模式可按需在本地构建。见 [应用发布矩阵](../../../scripts/ci/README-applications.md)。
 
 完整版无需用户安装 .NET；系统 DLL、Avalonia/Skia/HarfBuzz 与 VLC 视频插件都是体积来源。R2R 保留 IL 并增加预编译代码，不能按 AOT 的体积预期评估。DLL 数量主要来自 VLC 插件，不能仅按扩展名删除；当前保留 x64 插件能力集合。Editor 与 CLI 先独立发布，再将字节一致的重名文件合并到同一目录，依赖冲突会明确失败，不覆盖另一程序的依赖。
 
-应用封装会核对版本、源码 commit、完整文件哈希、部署方式与契约字节身份，最终使用 `cross-platform-release.py seal` 封存矩阵。具体参数见 [引擎发布](engine-release.md) 与 [应用发布矩阵](../../../scripts/ci/README-applications.md)。归档检查不能代替真实桌面/设备的启动、正常退出、存读档和音视频验收。
+应用封装会核对版本、源码 commit、完整文件哈希和部署方式，最终使用 `cross-platform-release.py seal` 封存矩阵。内容包不包含契约身份清单，也不要求运行包与导出输入 DLL 哈希相同。具体参数见 [引擎发布](engine-release.md) 与 [应用发布矩阵](../../../scripts/ci/README-applications.md)。归档检查不能代替真实桌面/设备的启动、正常退出、存读档和音视频验收。
 
 ## 维护者构建绑定游戏
 
@@ -88,4 +90,4 @@ python scripts/ci/publish-applications.py --rid win-x64 --out output/game-raw --
 python scripts/release/cross-platform-release.py desktop --raw output/game-raw --out output/game-bundle --game-only
 ```
 
-`--debug` 启用游戏调试；`--framework` 不包含 .NET 运行时。Linux 的 `--rid linux-x64` 封装还需 `--media` 指向准备好的私有媒体目录。脚本构建的是仓库 Sample 宿主，游戏包必须由该目标构建字节一致的契约导出；它会安装校验包、提取项目身份并核对契约，不能用它构建任意自定义宿主。Android 可运行 `pwsh scripts/ci/publish-android-sample.ps1 -Out output/android -Pak path/to/game.galpak`；省略 `-Pak` 时使用 GameTestCase。Android 构建还需要对应 workload 和 NDK，并校验目标契约。移动端调试暂未接通。
+`--debug` 启用游戏调试；`--framework` 不包含 .NET 运行时。Linux 的 `--rid linux-x64` 封装还需 `--media` 指向准备好的私有媒体目录。脚本构建的是仓库 Sample 宿主，`--bind-game` 导出 GameTestCase 时会从目标 Sample 读取 Entry 注册；内容包不保存这些 DLL 的身份，也不会在合包时比较哈希。脚本会安装校验包并提取项目身份，不能用它构建任意自定义宿主。Android 可运行 `pwsh scripts/ci/publish-android-sample.ps1 -Out output/android -Pak path/to/game.galpak`；省略 `-Pak` 时使用 GameTestCase。Android 构建还需要对应 workload 和 NDK。移动端调试暂未接通。

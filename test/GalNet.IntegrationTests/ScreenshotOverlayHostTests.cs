@@ -100,7 +100,7 @@ public sealed class ScreenshotOverlayHostTests
     private static ServiceCollection CreateScreenshotServices()
     {
         var services = new ServiceCollection();
-        GalNet.Sample.CrossPlatform.SampleCustomization.ConfigureServices(services);
+        GalNet.GameApp.SampleCustomization.ConfigureServices(services);
         return services;
     }
 

@@ -7,9 +7,8 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <Deterministic>true</Deterministic>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <!-- Ordinary restores must not rewrite tracked graphs. Locally, explicitly
-         forcing reevaluation or setting RestoreLockedMode=false permits updates. Benchmark has a temporary graph. -->
-    <RestoreLockedMode Condition="'$(RestoreLockedMode)' == '' And ('$(CI)' == 'true' Or ('$(Benchmark)' != 'true' And '$(RestoreForceEvaluate)' != 'true'))">true</RestoreLockedMode>
+    <!-- Local restores reconcile tracked graphs; CI keeps the checked-in graph strict. -->
+    <RestoreLockedMode Condition="'$(RestoreLockedMode)' == '' And '$(CI)' == 'true'">true</RestoreLockedMode>
     <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
     <DefineConstants Condition="'$(Benchmark)' == 'true'">$(DefineConstants);BENCHMARK</DefineConstants>
   </PropertyGroup>

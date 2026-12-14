@@ -1,4 +1,4 @@
-using GamePageViewModel = GalNet.Sample.CrossPlatform.ViewModels.GamePageViewModel;
+using GamePageViewModel = GalNet.GameApp.ViewModels.GamePageViewModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;

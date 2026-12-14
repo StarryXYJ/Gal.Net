@@ -5,6 +5,8 @@ using CommunityToolkit.Mvvm.Input;
 using GalNet.Avalonia.GameView.Navigation;
 using GalNet.Avalonia.GameView.Services;
 using GalNet.Avalonia.GameView.ViewModels;
+using DynamicLocalization.Core;
+using GalNet.Avalonia.GameHost;
 
 namespace GalNet.GameApp.ViewModels;
 
@@ -13,6 +15,7 @@ public sealed partial class SaveSlotsPageViewModel : BackNavigablePageViewModel,
 {
     private readonly IGameSessionService _session;
     private readonly GameLaunchFlow _launchFlow;
+    private readonly IPlayerLocalization _localization;
 
     public ReadOnlyObservableCollection<GameSaveSlot> SaveSlots => _session.SaveSlots;
     private readonly SaveSlotCollection _rows;
@@ -27,13 +30,16 @@ public sealed partial class SaveSlotsPageViewModel : BackNavigablePageViewModel,
     public SaveSlotsPageViewModel(
         IGameSessionService session,
         IGameNavigationService navigation,
-        GameLaunchFlow launchFlow) : base(navigation)
+        GameLaunchFlow launchFlow,
+        IPlayerLocalization localization) : base(navigation)
     {
         _session = session;
         _launchFlow = launchFlow;
+        _localization = localization;
         _rows = new(session, SaveSlotAsync, slot => LoadSlotAsync(slot, CancellationToken.None), loadPreviewsSynchronously: false);
         Pages = new(_rows.Slots, SampleCustomization.PageSize);
         Pages.Changed += LoadVisiblePreviews;
+        _localization.CultureService.CultureChanged += OnCultureChanged;
         Pages.UpdateSource(() => _rows.Refresh(IsSaveMode));
     }
 
@@ -65,11 +71,19 @@ public sealed partial class SaveSlotsPageViewModel : BackNavigablePageViewModel,
         _visibleRows = Pages.Items.ToArray();
         foreach (var row in _visibleRows) _ = row.LoadPreviewAsync();
     }
+    private void OnCultureChanged(object? sender, CultureChangedEventArgs args) =>
+        Pages.UpdateSource(() => _rows.Refresh(IsSaveMode));
     protected override void OnBack()
     {
         foreach (var row in _visibleRows) row.ClearPreview();
         _visibleRows = [];
         base.OnBack();
     }
-    public void Dispose() { Pages.Changed -= LoadVisiblePreviews; Pages.Dispose(); _rows.Dispose(); }
+    public void Dispose()
+    {
+        _localization.CultureService.CultureChanged -= OnCultureChanged;
+        Pages.Changed -= LoadVisiblePreviews;
+        Pages.Dispose();
+        _rows.Dispose();
+    }
 }

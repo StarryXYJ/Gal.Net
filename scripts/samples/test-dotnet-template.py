@@ -38,9 +38,17 @@ def main():
     capture = targets.find("Target[@Name='CaptureGalNetAotContracts']")
     assert capture is not None
     assert 'TargetPlatformIdentifier' in capture.get('Condition')
+    assert 'GalNetAotContractSnapshotDirectory' in capture.get('Condition')
     assert capture.find("ItemGroup/_GalNetAotCore") is not None
     assert capture.find("ItemGroup/_GalNetAotBuiltins") is not None
     assert capture.find('Error').get('Condition')
+    repository_targets = ET.parse(Path(__file__).resolve().parents[2] / 'packaging/GalNet.Player.targets')
+    for name in ('CaptureGalNetAotContracts', 'ExposeGalNetAotContractsToAuthoringTool'):
+        template_target = targets.find(f"Target[@Name='{name}']")
+        repository_target = repository_targets.find(f"Target[@Name='{name}']")
+        assert template_target is not None and repository_target is not None
+        assert template_target.get('Condition') == repository_target.get('Condition')
+    assert targets.find("Target[@Name='ExposeGalNetAotContractsToAuthoringTool']/Copy").get('DestinationFolder') == '$(GalNetAotContractSnapshotDirectory)'
     android_project = ET.parse(app / 'MyGame.Android/MyGame.Android.csproj')
     assert any(element.get('Condition') and 'GalNetAndroidCompilation' in element.get('Condition')
                for element in android_project.iter())
@@ -67,7 +75,43 @@ def main():
     project = app / 'MyGame.Desktop/MyGame.Desktop.csproj'
     run('dotnet', 'restore', str(project), '--configfile', str(config), '-p:NuGetAudit=false')
     run('dotnet', 'build', str(project), '--no-restore', '-v:q')
-    print('Template installation, generation, title, solution and Desktop build passed.')
+
+    # Load the generated application's own XAML and resources, rather than only
+    # compiling them. The same source is also linked into the repository Sample.
+    probe = work / 'runtime-probe'
+    probe.mkdir()
+    probe_project = probe / 'RuntimeProbe.csproj'
+    probe_project.write_text('''<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings><ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally></PropertyGroup>
+  <ItemGroup><PackageReference Include="Avalonia.Headless" Version="12.0.5" />
+    <ProjectReference Include=''' + quoteattr(str(app / 'MyGame/MyGame.csproj')) + ''' /></ItemGroup>
+</Project>''', encoding='utf-8')
+    (probe / 'Program.cs').write_text('''using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using GalNet.Core.Entry;
+using GalNet.Project.Contracts;
+using MyGame;
+
+AppBuilder.Configure<App>().UseHeadless(new AvaloniaHeadlessPlatformOptions()).SetupWithoutStarting();
+var view = SampleCustomization.CreateView();
+var window = new Window { Width = 800, Height = 450, Content = view };
+window.Show();
+window.UpdateLayout();
+if (view.FindResource("GalNet.Theme.CardColumns") is null)
+    throw new InvalidOperationException("Template styles or dimensions could not be loaded.");
+using var localization = SampleCustomization.CreateLocalizationService();
+if (localization["App.Title"] != args[0])
+    throw new InvalidOperationException("Template localization did not load the generated title.");
+var catalog = new TargetProfileEntryCatalog(ProjectSchemas.Modules);
+if (!catalog.TryGet("dialogue.text", out _) || catalog.TryGet("sample.screenshot", out _))
+    throw new InvalidOperationException("Generated template has the wrong project contract.");
+window.Close();
+''', encoding='utf-8')
+    run('dotnet', 'restore', str(probe_project), '--configfile', str(config), '-p:NuGetAudit=false')
+    run('dotnet', 'run', '--project', str(probe_project), '--no-restore', '--', title)
+    print('Template installation, generation, Desktop build, resources and contract passed.')
 
 
 if __name__ == '__main__':

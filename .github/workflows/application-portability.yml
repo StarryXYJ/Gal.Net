@@ -9,6 +9,7 @@ on:
       - 'src/Editor/**'
       - 'src/Samples/GalNet.Sample.CrossPlatform/**'
       - 'src/Samples/GalNet.Sample.Contracts/**'
+      - 'Templates/GameApp/**'
       - 'GameTestCase/**'
       - 'scripts/ci/publish-applications.py'
       - 'scripts/ci/publish-aot-demo.py'

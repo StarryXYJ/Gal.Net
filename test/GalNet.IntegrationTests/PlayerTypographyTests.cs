@@ -11,7 +11,7 @@ using GalNet.Avalonia.GameView.Settings;
 using GalNet.Game.Controls;
 using GalNet.GameHost;
 using GalNet.Runtime.Variables;
-using GalNet.Sample.CrossPlatform;
+using GalNet.GameApp;
 using GalNet.Storage.FileSystem;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -108,7 +108,7 @@ public sealed class PlayerTypographyTests
                 Assert.That(title.FontSize, Is.GreaterThanOrEqualTo(initialTitleSize));
                 Assert.That(title.FontSize, Is.LessThanOrEqualTo(larger.Title));
                 var navigation = host.Services.GetRequiredService<IGameNavigationService>();
-                navigation.ResetTo<GalNet.Sample.CrossPlatform.ViewModels.GamePageViewModel>(NavigationTransition.None);
+                navigation.ResetTo<GalNet.GameApp.ViewModels.GamePageViewModel>(NavigationTransition.None);
                 var page = host.Services.GetRequiredService<GamePage>();
                 var state = host.Services.GetRequiredService<GamePresentationState>();
                 state.IsDialogueVisible = true;
@@ -138,7 +138,7 @@ public sealed class PlayerTypographyTests
                 var history = page.History.GetVisualDescendants().OfType<TypewriterTextBlock>().Single();
                 Assert.That(history.FontSize, Is.EqualTo(large.Body * 21 / 18));
                 Assert.That(history.Inlines!.OfType<Run>().Last().FontSize, Is.EqualTo(large.Body * 21 / 18 * 1.25));
-                using (var screenshot = new GalNet.Sample.CrossPlatform.Views.ScreenshotDialog(settings))
+                using (var screenshot = new GalNet.GameApp.Views.ScreenshotDialog(settings))
                     Assert.That(screenshot.FindResource("GalNet.Theme.DialogueFontSize"), Is.EqualTo(large.Dialogue));
                 Assert.That(await FontSizeSetting(settings).TrySetValueAsync(FontSizePreset.Smaller), Is.True);
                 window.UpdateLayout();

@@ -7,9 +7,9 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using GalNet.Avalonia.GameHost;
-using GalNet.Sample.CrossPlatform;
-using GalNet.Sample.CrossPlatform.Opening;
-using GalNet.Sample.CrossPlatform.Views;
+using GalNet.GameApp;
+using GalNet.GameApp.Opening;
+using GalNet.GameApp.Views;
 using Microsoft.Extensions.DependencyInjection;
 using Serilog;
 

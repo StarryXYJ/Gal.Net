@@ -36,7 +36,7 @@ public sealed class CrossPlatformWindowChromeTests
             };
             Application.Current!.Styles.Add(semi);
             Application.Current.Styles.Add(ursa);
-            var window = new GalNet.Sample.CrossPlatform.Views.MainWindow
+            var window = new GalNet.GameApp.Views.MainWindow
             {
                 RequestedThemeVariant = darkHost ? ThemeVariant.Dark : ThemeVariant.Light
             };
@@ -54,7 +54,7 @@ public sealed class CrossPlatformWindowChromeTests
                 Assert.That(window.FindResource(typeof(UrsaView)), Is.InstanceOf<ControlTheme>());
                 Assert.That(window.FindResource(typeof(OverlayDialogHost)), Is.InstanceOf<ControlTheme>());
                 Assert.That(window.FindResource(typeof(CustomDialogControl)), Is.InstanceOf<ControlTheme>());
-                Assert.That(window.FindResource("STRING_PAGINATION_JUMP_TO"), Is.EqualTo("跳至"));
+                Assert.That(window.FindResource("STRING_PAGINATION_JUMP_TO"), Is.EqualTo("Jump to page"));
                 Assert.That(window.IsMinimizeButtonVisible && window.IsRestoreButtonVisible && window.IsCloseButtonVisible, Is.True);
                 var titleBar = window.GetVisualDescendants().OfType<TitleBar>().Single();
                 Assert.That(WindowDecorationProperties.GetElementRole(titleBar), Is.EqualTo(WindowDecorationsElementRole.TitleBar));
@@ -87,16 +87,16 @@ public sealed class CrossPlatformWindowChromeTests
         await session.Dispatch<bool>(async () =>
         {
             await using var host = await AvaloniaPlayerHost.CreateAsync(
-                GalNet.Sample.CrossPlatform.SampleCustomization.CreateHostOptions(), services =>
+                GalNet.GameApp.SampleCustomization.CreateHostOptions(), services =>
                 {
-                    GalNet.Sample.CrossPlatform.SampleCustomization.ConfigureServices(services);
+                    GalNet.GameApp.SampleCustomization.ConfigureServices(services);
                     services.AddGameDebugTools(new() { RestartAsync = _ => Task.CompletedTask }, new());
                 });
             var semi = new Semi.Avalonia.SemiTheme();
             var ursa = new Ursa.Themes.Semi.UrsaSemiTheme();
             Application.Current!.Styles.Add(semi);
             Application.Current.Styles.Add(ursa);
-            var window = new GalNet.Sample.CrossPlatform.Views.MainWindow();
+            var window = new GalNet.GameApp.Views.MainWindow();
             window.AttachDebugServices(host.Services);
             window.RequestedThemeVariant = darkHost ? ThemeVariant.Dark : ThemeVariant.Light;
             try
@@ -123,7 +123,7 @@ public sealed class CrossPlatformWindowChromeTests
                 window.UpdateLayout();
                 Assert.That(clear.IsEnabled && saves.IsEnabled, Is.True);
 
-                if (window is GalNet.Sample.CrossPlatform.Views.MainWindow desktop)
+                if (window is GalNet.GameApp.Views.MainWindow desktop)
                 {
                     desktop.DetachDebugServices();
                     Assert.That(logs.IsVisible, Is.False);

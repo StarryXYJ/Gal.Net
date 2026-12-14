@@ -36,3 +36,7 @@ Headless `project create --app` 支持已发布 App、已构建工程与映射�
 未指定来源且项目无本地契约 DLL 时直接使用默认；显式指定缺失 DLL 不回退，空 Contracts 目录也不阻止默认加载。3 项针对性测试通过。
 
 最终 Windows 验证：GUI 创建/导出 12 项通过；真实 SDK 小型 App 发行合包 1 项通过；原始 GameTestCase 完整语义验证通过。实际 Android、Linux、Native AOT 及真实图形调试未复验；详见 summary。
+
+## P2c 内容与发布不携带契约身份（implemented; verification not run）
+
+按 2026-12-04 用户确认，galpak 不再输出 `contractFiles` 或把契约哈希纳入 `buildId`；旧 `contractFiles` 字段不提供读取兼容。合包、桌面/Android 发布和 Release 资产不再比较内容与应用契约身份，也不生成独立 Sample 契约 ZIP。IL/R2R DLL 留在 `lib/` 作为普通依赖；AOT 发布不带 sidecar，只有构建内容时临时导出 ILC 契约输入供 Editor 读取 Entry 注册。更新了 CI/Release 脚本、文档及 superseded lessons。静态 diff 检查通过；本轮未运行测试、构建或平台发布，因此未标记 verified。

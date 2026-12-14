@@ -1,6 +1,6 @@
-using LanguageSelectionView = GalNet.Sample.CrossPlatform.Views.LanguageSelectionView;
-using PlayerView = GalNet.Sample.CrossPlatform.Views.PlayerView;
-using TitlePageViewModel = GalNet.Sample.CrossPlatform.ViewModels.TitlePageViewModel;
+using LanguageSelectionView = GalNet.GameApp.Views.LanguageSelectionView;
+using PlayerView = GalNet.GameApp.Views.PlayerView;
+using TitlePageViewModel = GalNet.GameApp.ViewModels.TitlePageViewModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -12,8 +12,8 @@ using GalNet.Avalonia.GameHost;
 using GalNet.Avalonia.GameView.MarkupExtensions;
 using GalNet.Avalonia.GameView.Navigation;
 using GalNet.Avalonia.GameView.ViewModels;
-using GalNet.Sample.CrossPlatform;
-using GalNet.Sample.CrossPlatform.Views;
+using GalNet.GameApp;
+using GalNet.GameApp.Views;
 #if GALNET_GAME_DEBUG
 using GalNet.Avalonia.Debugging.Views;
 using GalNet.Avalonia.Debugging;

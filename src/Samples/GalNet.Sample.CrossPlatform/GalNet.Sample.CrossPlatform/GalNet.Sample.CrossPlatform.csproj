@@ -8,14 +8,16 @@
   </PropertyGroup>
   
   <ItemGroup>
+    <Compile Include="../../../../Templates/GameApp/src/GameApp/GalNet.GameApp/GalNet.GameApp/**/*.cs" Exclude="../../../../Templates/GameApp/src/GameApp/GalNet.GameApp/GalNet.GameApp/bin/**;../../../../Templates/GameApp/src/GameApp/GalNet.GameApp/GalNet.GameApp/obj/**" Link="%(RecursiveDir)%(Filename)%(Extension)" />
+    <AvaloniaXaml Include="../../../../Templates/GameApp/src/GameApp/GalNet.GameApp/GalNet.GameApp/**/*.axaml" Exclude="../../../../Templates/GameApp/src/GameApp/GalNet.GameApp/GalNet.GameApp/bin/**;../../../../Templates/GameApp/src/GameApp/GalNet.GameApp/GalNet.GameApp/obj/**" Link="%(RecursiveDir)%(Filename)%(Extension)" />
     <ProjectReference Include="../../../Presentation/GalNet.Avalonia.GameHost/GalNet.Avalonia.GameHost.csproj" Condition="'$(GalNetUsePackages)' != 'true'" />
     <ProjectReference Include="../../../Presentation/GalNet.Avalonia.Themes/GalNet.Avalonia.Themes.csproj" Condition="'$(GalNetUsePackages)' != 'true'" />
     <ProjectReference Include="../../GalNet.Sample.Contracts/GalNet.Sample.Contracts.csproj" />
     <ProjectReference Include="../../../Presentation/GalNet.Avalonia.Debugging/GalNet.Avalonia.Debugging.csproj" Condition="'$(EnableGameDebugging)' == 'true' And '$(GalNetUsePackages)' != 'true'" />
-    <AvaloniaResource Include="Assets\**" />
+    <AvaloniaResource Include="../../../../Templates/GameApp/src/GameApp/GalNet.GameApp/GalNet.GameApp/Assets/**" Link="Assets/%(RecursiveDir)%(Filename)%(Extension)" />
     <AvaloniaResource Include="..\..\..\Branding\galnet.ico" Link="Assets\galnet.ico" />
     <AvaloniaResource Include="..\..\..\Branding\galnet.png" Link="Assets\galnet.png" />
-    <EmbeddedResource Include="Localization/*.json" />
+    <EmbeddedResource Include="../../../../Templates/GameApp/src/GameApp/GalNet.GameApp/GalNet.GameApp/Localization/*.json" Link="Localization/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(Benchmark)' == 'true'">

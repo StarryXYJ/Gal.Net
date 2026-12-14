@@ -18,7 +18,7 @@ dotnet build src/Samples/GalNet.Sample.CrossPlatform/GalNet.Sample.CrossPlatform
 - 改按钮和工具栏：直接编辑 Views 中的 XAML；改业务动作：编辑对应 ViewModels。
 - 加页面：添加 View/VM，再在 SampleCustomization 注册映射和导航。无需新的主题或播放机制。
 - 配色、350ms 加载停留和公告时长：编辑 SampleCustomization。单按钮可使用自己的 Avalonia ControlTheme。
-- 项目契约重新构建后，用应用实际输出的完整契约集合交给 CLI/Editor，再导出内容。不要混用 Editor 默认项目契约，也不要假设不同 OS 重新编译会逐字节一致。
+- 需要导出项目自定义 Entry 时，用目标应用输出的契约 DLL 作为 CLI/Editor 的注册来源，不要混用 Editor 默认项目契约。内容包不保存契约 DLL 哈希，也不要求不同 OS 的应用产物字节一致。
 
 启动时默认读取应用同级 `pak/`；模板不附带游戏内容。内容准备失败会显示应用错误界面，仍能退出。稳定 profile 与存档由现有宿主负责。
 

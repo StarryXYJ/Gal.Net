@@ -83,26 +83,13 @@ class ApplicationPublishTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stdout)
         self.assertFalse(output.exists())
 
-    def test_game_contracts_reject_missing_mismatched_and_unsafe_entries(self):
-        contract = self.root / "Contract.dll"
-        contract.write_bytes(b"expected")
-        entry = {"path": contract.name, "size": contract.stat().st_size, "sha256": publisher.sha256(contract)}
-        publisher.validate_game_contracts({"contractFiles": [entry]}, self.root)
-        with self.assertRaisesRegex(ValueError, "missing"):
-            publisher.validate_game_contracts({}, self.root)
-        contract.write_bytes(b"modified")
-        with self.assertRaisesRegex(ValueError, "differs"):
-            publisher.validate_game_contracts({"contractFiles": [entry]}, self.root)
-        with self.assertRaisesRegex(ValueError, "Invalid"):
-            publisher.validate_game_contracts({"contractFiles": [{**entry, "path": "../Contract.dll"}]}, self.root)
-
     def test_incorrect_sdk_is_rejected_before_native_build(self):
         output = self.root / "wrong-sdk"
         process = self.cli("--output", output, "--dotnet", sys.executable)
         self.assertEqual(process.returncode, 1, process.stdout)
         report = json.loads((output / "application-publish.json").read_text())
         self.assertFalse(report["passed"])
-        self.assertIn("SDK must be exactly", report["error"])
+        self.assertIn("SDK must satisfy global.json", report["error"])
         self.assertEqual(len(report["steps"]), 1)
         self.assertFalse((output / "native").exists())
 
@@ -115,7 +102,8 @@ class ApplicationPublishTests(unittest.TestCase):
         self.assertEqual(process.returncode, 1, process.stdout)
         report = json.loads((output / "application-publish.json").read_text())
         self.assertFalse(report["passed"])
-        self.assertEqual(report["sdkVersion"], json.loads((REPO / "global.json").read_text())["sdk"]["version"])
+        self.assertTrue(publisher.matches_sdk_policy(
+            report["sdkVersion"], json.loads((REPO / "global.json").read_text())["sdk"]))
         self.assertEqual(len(report["steps"]), 1)
         self.assertFalse((output / "publish").exists())
 

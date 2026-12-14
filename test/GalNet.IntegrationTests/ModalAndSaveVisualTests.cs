@@ -8,7 +8,7 @@ using GalNet.Avalonia.GameHost;
 using GalNet.Avalonia.GameView.Navigation;
 using GalNet.Avalonia.Themes;
 using GalNet.Game.Controls;
-using GalNet.Sample.CrossPlatform;
+using GalNet.GameApp;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
 
@@ -64,7 +64,7 @@ public sealed class ModalAndSaveVisualTests
     {
         await using var host = await AvaloniaPlayerHost.CreateAsync(SampleCustomization.CreateHostOptions(), services => SampleCustomization.ConfigureServices(services));
         host.Services.GetRequiredService<IPlayerApplication>().CompleteStartup(null);
-        var title = host.Services.GetRequiredService<GalNet.Sample.CrossPlatform.ViewModels.TitlePageViewModel>();
+        var title = host.Services.GetRequiredService<GalNet.GameApp.ViewModels.TitlePageViewModel>();
         var navigation = host.Services.GetRequiredService<IGameNavigationService>();
         var window = new Window { Width = 1280, Height = 720, Content = host.View };
         window.Show();

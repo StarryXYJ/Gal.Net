@@ -1,9 +1,11 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
   <PropertyGroup>
     <TargetFramework>net10.0-browser</TargetFramework>
     <OutputType>Exe</OutputType>
+    <WasmBuildNative>true</WasmBuildNative>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Nullable>enable</Nullable>
+    <GalNetBrowserContentDirectory Condition="'$(GalNetBrowserContentDirectory)' == ''">$(MSBuildThisFileDirectory)..\..\..\..\GameTestCase\Output</GalNetBrowserContentDirectory>
   </PropertyGroup>
 
   <ItemGroup>
@@ -12,5 +14,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\GalNet.Sample.CrossPlatform\GalNet.Sample.CrossPlatform.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="Exists('$(GalNetBrowserContentDirectory)\settings.json')">
+    <EmbeddedResource Include="$(GalNetBrowserContentDirectory)\**\*"
+        Exclude="$(GalNetBrowserContentDirectory)\Debug\**;$(GalNetBrowserContentDirectory)\.galnet\**;$(GalNetBrowserContentDirectory)\**\*.mp3;$(GalNetBrowserContentDirectory)\**\*.mp3.meta;$(GalNetBrowserContentDirectory)\**\*.mp4;$(GalNetBrowserContentDirectory)\**\*.mp4.meta">
+      <LogicalName>GalNetBrowserContent%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 </Project>

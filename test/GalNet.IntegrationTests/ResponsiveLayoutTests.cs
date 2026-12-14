@@ -15,7 +15,7 @@ using GalNet.Avalonia.GameView.Navigation;
 using GalNet.Avalonia.GameView.Page;
 using GalNet.Avalonia.GameView.Presentation;
 using GalNet.Game.Controls;
-using GalNet.Sample.CrossPlatform;
+using GalNet.GameApp;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace GalNet.IntegrationTests;
@@ -68,7 +68,7 @@ public sealed class ResponsiveLayoutTests
     public Task WideToolbarKeepsAllActionsAndUsesBlackBordersOnlyWhenNeeded(int width, int height, bool expands) => SampleUiTests.RunAsync(async () =>
     {
         await using var host = await ResponsiveHost();
-        host.Services.GetRequiredService<IGameNavigationService>().ResetTo<GalNet.Sample.CrossPlatform.ViewModels.GamePageViewModel>(NavigationTransition.None);
+        host.Services.GetRequiredService<IGameNavigationService>().ResetTo<GalNet.GameApp.ViewModels.GamePageViewModel>(NavigationTransition.None);
         host.Services.GetRequiredService<GamePresentationState>().CompleteOpeningPresentation();
         var page = host.Services.GetRequiredService<GamePage>();
         var window = new Window { Width = width, Height = height, Content = host.View };
@@ -134,14 +134,15 @@ public sealed class ResponsiveLayoutTests
             var titleButton = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "NewGameButton");
             Assert.That(titleButton.Bounds.Height, Is.GreaterThanOrEqualTo(36));
             Capture(window, $"title-{width}x{height}");
-            navigation.ResetTo<GalNet.Sample.CrossPlatform.ViewModels.SaveSlotsPageViewModel>(NavigationTransition.None);
-            var model = host.Services.GetRequiredService<GalNet.Sample.CrossPlatform.ViewModels.SaveSlotsPageViewModel>();
+            navigation.ResetTo<GalNet.GameApp.ViewModels.SaveSlotsPageViewModel>(NavigationTransition.None);
+            var model = host.Services.GetRequiredService<GalNet.GameApp.ViewModels.SaveSlotsPageViewModel>();
             for (var index = 0; index < 8; index++) model.Slots.Add(new(new(index, default, "", true, false), false, _ => Task.CompletedTask, _ => Task.CompletedTask));
             window.UpdateLayout();
-            var grid = window.GetVisualDescendants().OfType<GalNet.Sample.CrossPlatform.Views.AdaptiveCardGrid>().Single();
-            Assert.That(grid.Columns, Is.EqualTo(width < 600 ? 1 : 4));
+            var grid = window.GetVisualDescendants().OfType<GalNet.GameApp.Views.AdaptiveSaveSlotGrid>().Single();
+            Assert.That(grid.Columns, Is.InRange(2, 4));
+            Assert.That(grid.Rows, Is.EqualTo((SampleCustomization.PageSize + grid.Columns - 1) / grid.Columns));
             Capture(window, $"slots-{width}x{height}");
-            navigation.ResetTo<GalNet.Sample.CrossPlatform.ViewModels.GalleryPageViewModel>(NavigationTransition.None);
+            navigation.ResetTo<GalNet.GameApp.ViewModels.GalleryPageViewModel>(NavigationTransition.None);
             window.UpdateLayout();
             var frame = window.GetVisualDescendants().OfType<Border>().Single(item => item.Name == "PageFrame");
             Assert.That(frame.TranslatePoint(new Point(frame.Bounds.Width, 0), host.View)!.Value.X, Is.LessThanOrEqualTo(width));
@@ -168,7 +169,7 @@ public sealed class ResponsiveLayoutTests
     {
         await using var host = await ResponsiveHost(preset);
         var navigation = host.Services.GetRequiredService<IGameNavigationService>();
-        navigation.ResetTo<GalNet.Sample.CrossPlatform.ViewModels.GamePageViewModel>(NavigationTransition.None);
+        navigation.ResetTo<GalNet.GameApp.ViewModels.GamePageViewModel>(NavigationTransition.None);
         var state = host.Services.GetRequiredService<GamePresentationState>();
         state.IsDialogueVisible = true;
         state.CompleteOpeningPresentation();
@@ -226,12 +227,12 @@ public sealed class ResponsiveLayoutTests
             Capture(window, $"more-{width}x{height}");
             var settings = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header?.ToString(), "Settings"));
             Assert.That(settings.FontSize, Is.InRange(14, 18));
-            Assert.That(settings.Command, Is.SameAs(host.Services.GetRequiredService<GalNet.Sample.CrossPlatform.ViewModels.GamePageViewModel>().OpenSettingsCommand));
+            Assert.That(settings.Command, Is.SameAs(host.Services.GetRequiredService<GalNet.GameApp.ViewModels.GamePageViewModel>().OpenSettingsCommand));
             Assert.That(await host.Services.GetRequiredService<IPlayerApplication>().HandleBackAsync(), Is.False);
             Assert.That(menu.IsOpen, Is.False);
-            Assert.That(navigation.CurrentViewModel, Is.TypeOf<GalNet.Sample.CrossPlatform.ViewModels.GamePageViewModel>());
+            Assert.That(navigation.CurrentViewModel, Is.TypeOf<GalNet.GameApp.ViewModels.GamePageViewModel>());
             more.Flyout.ShowAt(more);
-            navigation.ResetTo<GalNet.Sample.CrossPlatform.ViewModels.SettingsPageViewModel>(NavigationTransition.None);
+            navigation.ResetTo<GalNet.GameApp.ViewModels.SettingsPageViewModel>(NavigationTransition.None);
             window.UpdateLayout();
             Assert.That(menu.IsOpen, Is.False, "Leaving the page closes its popup.");
         }
@@ -242,13 +243,13 @@ public sealed class ResponsiveLayoutTests
     public Task NarrowSettingsReflowWithoutRecreatingEditorsOrLosingValues() => SampleUiTests.RunAsync(async () =>
     {
         await using var host = await ResponsiveHost();
-        host.Services.GetRequiredService<IGameNavigationService>().ResetTo<GalNet.Sample.CrossPlatform.ViewModels.SettingsPageViewModel>(NavigationTransition.None);
+        host.Services.GetRequiredService<IGameNavigationService>().ResetTo<GalNet.GameApp.ViewModels.SettingsPageViewModel>(NavigationTransition.None);
         var window = new Window { Width = 800, Height = 400, Content = host.View };
         window.Show();
         try
         {
             window.UpdateLayout();
-            var page = window.GetVisualDescendants().OfType<GalNet.Sample.CrossPlatform.Views.SettingsPage>().Single();
+            var page = window.GetVisualDescendants().OfType<GalNet.GameApp.Views.SettingsPage>().Single();
             var back = page.FindControl<Button>("PageBackButton")!;
             Assert.That(back.Bounds.Height, Is.GreaterThanOrEqualTo(40));
             var row = page.GetVisualDescendants().OfType<SettingRow>().First(item => item.Children[0].IsVisible);
@@ -278,7 +279,7 @@ public sealed class ResponsiveLayoutTests
     [TestCase(1500, 6)]
     public Task TilesUseAvailableWidth(int width, int columns) => SampleUiTests.RunAsync(() =>
     {
-        var grid = new GalNet.Sample.CrossPlatform.Views.AdaptiveCardGrid();
+        var grid = new GalNet.GameApp.Views.AdaptiveCardGrid();
         grid.Resources.Add("GalNet.Theme.CardColumns", 6);
         for (var index = 0; index < 8; index++) grid.Children.Add(new Border { Height = 210 });
         grid.Measure(new Size(width, double.PositiveInfinity));
@@ -327,7 +328,7 @@ public sealed class ResponsiveLayoutTests
         try
         {
             window.UpdateLayout();
-            var title = window.GetVisualDescendants().OfType<GalNet.Sample.CrossPlatform.Views.TitlePage>().Single();
+            var title = window.GetVisualDescendants().OfType<GalNet.GameApp.Views.TitlePage>().Single();
             var layout = title.FindControl<Grid>("TitleLayout")!;
             var button = title.FindControl<Button>("NewGameButton")!;
             Assert.That(button.Bounds.Width, Is.EqualTo(380).Within(1));
@@ -357,7 +358,7 @@ public sealed class ResponsiveLayoutTests
     public Task DesktopToolbarClosesMoreWhenResizeRestoresFullActions() => SampleUiTests.RunAsync(async () =>
     {
         await using var host = await ResponsiveHost(FontSizePreset.Smaller);
-        host.Services.GetRequiredService<IGameNavigationService>().ResetTo<GalNet.Sample.CrossPlatform.ViewModels.GamePageViewModel>(NavigationTransition.None);
+        host.Services.GetRequiredService<IGameNavigationService>().ResetTo<GalNet.GameApp.ViewModels.GamePageViewModel>(NavigationTransition.None);
         var state = host.Services.GetRequiredService<GamePresentationState>();
         state.CompleteOpeningPresentation();
         var page = host.Services.GetRequiredService<GamePage>();
@@ -407,7 +408,7 @@ public sealed class ResponsiveLayoutTests
             Assert.That(shell.Resources["GalNet.Theme.SpeakerFontSize"], Is.EqualTo(sizes.Emphasis));
             Capture(window, $"audit-title-{width}x{height}");
             var navigation = host.Services.GetRequiredService<IGameNavigationService>();
-            foreach (var type in new[] { typeof(GalNet.Sample.CrossPlatform.ViewModels.SettingsPageViewModel), typeof(GalNet.Sample.CrossPlatform.ViewModels.SaveSlotsPageViewModel), typeof(GalNet.Sample.CrossPlatform.ViewModels.GalleryPageViewModel), typeof(GalNet.Sample.CrossPlatform.ViewModels.AboutPageViewModel) })
+            foreach (var type in new[] { typeof(GalNet.GameApp.ViewModels.SettingsPageViewModel), typeof(GalNet.GameApp.ViewModels.SaveSlotsPageViewModel), typeof(GalNet.GameApp.ViewModels.GalleryPageViewModel), typeof(GalNet.GameApp.ViewModels.AboutPageViewModel) })
             {
                 await navigation.NavigateAsync((GalNet.Avalonia.GameView.Navigation.PageViewModelBase)host.Services.GetRequiredService(type), NavigationTransition.None);
                 window.UpdateLayout();
@@ -419,14 +420,14 @@ public sealed class ResponsiveLayoutTests
                 Assert.That(back.Bounds.Height, Is.GreaterThanOrEqualTo(
                     back.GetVisualDescendants().OfType<TextBlock>().Single().DesiredSize.Height + back.Padding.Top + back.Padding.Bottom),
                     "Navigation grows with the player's font choice instead of clipping its label.");
-                if (type == typeof(GalNet.Sample.CrossPlatform.ViewModels.SettingsPageViewModel) && width >= 1000)
+                if (type == typeof(GalNet.GameApp.ViewModels.SettingsPageViewModel) && width >= 1000)
                 {
                     var languageRow = window.GetVisualDescendants().OfType<SettingRow>().First(row => row.IsEffectivelyVisible);
                     Assert.That(languageRow.Bounds.Height, Is.LessThanOrEqualTo(44), "A field without an error must not reserve an empty validation line.");
                 }
                 Capture(window, $"audit-{type.Name}-{width}x{height}");
             }
-            navigation.ResetTo<GalNet.Sample.CrossPlatform.ViewModels.GamePageViewModel>(NavigationTransition.None);
+            navigation.ResetTo<GalNet.GameApp.ViewModels.GamePageViewModel>(NavigationTransition.None);
             var state = host.Services.GetRequiredService<GamePresentationState>();
             state.CompleteOpeningPresentation();
             state.IsDialogueVisible = true;
@@ -502,7 +503,7 @@ public sealed class ResponsiveLayoutTests
             Capture(window, $"audit-confirm-{width}x{height}");
             cancel.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.That(await confirm, Is.False);
-            var returnConfirm = ((GalNet.Sample.CrossPlatform.Views.PlayerView)host.View).ConfirmReturnToTitleAsync();
+            var returnConfirm = ((GalNet.GameApp.Views.PlayerView)host.View).ConfirmReturnToTitleAsync();
             window.UpdateLayout();
             var returnButton = host.View.FindControl<Button>("ConfirmReturnToTitleButton")!;
             Assert.That(returnButton.IsEffectivelyVisible, Is.True);
@@ -546,7 +547,7 @@ public sealed class ResponsiveLayoutTests
     {
         await using var host = await AvaloniaPlayerHost.CreateAsync(SampleCustomization.CreateHostOptions(), services => SampleCustomization.ConfigureServices(services));
         host.Services.GetRequiredService<IPlayerApplication>().CompleteStartup(null);
-        host.Services.GetRequiredService<IGameNavigationService>().ResetTo<GalNet.Sample.CrossPlatform.ViewModels.GamePageViewModel>(NavigationTransition.None);
+        host.Services.GetRequiredService<IGameNavigationService>().ResetTo<GalNet.GameApp.ViewModels.GamePageViewModel>(NavigationTransition.None);
         var state = host.Services.GetRequiredService<GamePresentationState>();
         state.IsDialogueVisible = true;
         state.CompleteOpeningPresentation();

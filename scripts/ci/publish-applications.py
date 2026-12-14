@@ -1,4 +1,4 @@
-"""Build actual desktop applications with the pinned SDK and validate raw publish payloads."""
+"""Build actual desktop applications with the configured SDK and validate raw publish payloads."""
 import argparse
 import hashlib
 import json
@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 from process_steps import run
+from sdk_policy import matches_sdk_policy
 
 
 PROJECTS = {
@@ -47,19 +48,6 @@ def check_binary(path, target):
 
 def msbuild_value(value):
     return "".join(f"%{ord(char):02X}" if char in "%$@();?*'," else char for char in str(value))
-
-
-def validate_game_contracts(content, directory):
-    contracts = content.get("contractFiles")
-    if not contracts:
-        raise ValueError("Game package is missing its contract identity.")
-    for entry in contracts:
-        name = entry["path"]
-        if "/" in name or "\\" in name or Path(name).name != name:
-            raise ValueError("Invalid game contract path: " + name)
-        path = directory / name
-        if not path.is_file() or path.stat().st_size != entry["size"] or sha256(path) != entry["sha256"]:
-            raise ValueError("Game package/player contract identity differs: " + name)
 
 
 def validate_sample_capabilities(root, role, dependencies):
@@ -106,13 +94,13 @@ def validate_publish(root, role, target, self_contained=True):
     capabilities = validate_sample_capabilities(root, role, dependencies) if kind == "CrossPlatform" else {}
     if any(name.startswith("GalNet.Media.Miniaudio/") for name in dependencies):
         check_binary(root / TARGETS[target][0], target)
-    contracts = root / "DefaultContracts" if kind == "Editor" else root
-    contract_names = ["GalNet.Core.dll", "GalNet.Contracts.Builtins.dll"]
-    if kind != "CLI":
-        contract_names.append("GalNet.Project.Contracts.dll")
-    for filename in contract_names:
-        if not (contracts / filename).is_file():
-            raise FileNotFoundError(f"Incomplete contracts in {role}: {filename}")
+    if kind == "Editor":
+        # The Editor needs its default Entry registrations for authoring. Game
+        # applications keep managed assemblies as ordinary publish files.
+        default_contracts = root / "DefaultContracts"
+        for filename in ("GalNet.Core.dll", "GalNet.Contracts.Builtins.dll", "GalNet.Project.Contracts.dll"):
+            if not (default_contracts / filename).is_file():
+                raise FileNotFoundError(f"Editor is missing default Entry registrations: {filename}")
     if kind == "CrossPlatform":
         notices = root / "ThirdParty/SDL3"
         for filename in ("native-runtime.json", "SDL-LICENSE.txt", "SDL3-CS-LICENSE.txt"):
@@ -124,7 +112,6 @@ def validate_publish(root, role, target, self_contained=True):
         if sha256(native) != inventory["assets"][target]["sha256"]:
             raise ValueError("SDL differs from the pinned native inventory.")
     return {"role": role, "root": str(root), "entry": entry.name, **capabilities,
-            "contracts": {filename: sha256(contracts / filename) for filename in contract_names},
             "files": [{"path": path.relative_to(root).as_posix(), "size": path.stat().st_size, "sha256": sha256(path)}
                       for path in sorted(root.rglob("*")) if path.is_file()]}
 
@@ -184,12 +171,13 @@ def main():
               "rawPublishOnly": True, "runtimeTested": False, "physicalControllerTested": False,
               "privateVideoClosureTested": False, "steps": [], "applications": []}
     try:
-        pinned = json.loads((repo / "global.json").read_text())["sdk"]["version"]
+        sdk_policy = json.loads((repo / "global.json").read_text())["sdk"]
+        required = sdk_policy["version"]
         run([args.dotnet, "--version"], repo, environment, logs / "sdk.log", report["steps"])
         actual = [line.strip() for line in (logs / "sdk.log").read_text().splitlines() if re.fullmatch(r"\d+\.\d+\.\d+", line.strip())]
-        if actual != [pinned]:
-            raise ValueError(f"SDK must be exactly {pinned}; got {actual}")
-        report["sdkVersion"] = pinned
+        if len(actual) != 1 or not matches_sdk_policy(actual[0], sdk_policy):
+            raise ValueError(f"SDK must satisfy global.json ({required}, {sdk_policy.get('rollForward', 'patch')}); got {actual}")
+        report["sdkVersion"] = actual[0]
         if args.native_audio:
             native = args.native_audio.resolve()
         else:
@@ -245,7 +233,6 @@ def main():
                 if not re.fullmatch(r"[A-Za-z0-9_-]+", report["boundProjectId"]):
                     raise ValueError("Invalid bound project identity.")
                 report["content"] = inspection["data"]
-                validate_game_contracts(report["content"], output / "publish/CrossPlatform-Player")
             kind = role.split("-")[0]
             project = repo / PROJECTS[kind]
             properties = ["-p:Configuration=Release", "-p:PublishProfile=Desktop",
@@ -274,17 +261,6 @@ def main():
             application = validate_publish(destination, role, args.target, args.deployment == "SelfContained")
             application["boundProjectId"] = report.get("boundProjectId") if flavor in ("Bound", "BoundDeveloper") else None
             report["applications"].append(application)
-        for filename in ("GalNet.Core.dll", "GalNet.Contracts.Builtins.dll"):
-            hashes = {application["contracts"][filename] for application in report["applications"]}
-            if len(hashes) != 1:
-                raise ValueError("Strict shared contract bytes differ between application publishes: " + filename)
-        cross_platform_contracts = {application["contracts"]["GalNet.Project.Contracts.dll"]
-                                    for application in report["applications"] if application.get("flavor")}
-        if len(cross_platform_contracts) != 1:
-            raise ValueError("Strict project contract bytes differ between CrossPlatform player/developer publishes.")
-        for flavor in ("Bound", "BoundDeveloper"):
-            if binding and flavor in args.flavors:
-                validate_game_contracts(report["content"], output / ("publish/CrossPlatform-" + flavor))
         report["passed"] = True
     except Exception as error:
         report["error"] = str(error)

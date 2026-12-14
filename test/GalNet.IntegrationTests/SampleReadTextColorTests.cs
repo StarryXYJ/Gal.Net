@@ -7,7 +7,7 @@ using GalNet.Avalonia.GameView.Settings;
 using GalNet.Avalonia.GameView.ViewModels;
 using GalNet.Avalonia.Themes;
 using GalNet.Runtime.Variables;
-using GalNet.Sample.CrossPlatform;
+using GalNet.GameApp;
 using GalNet.Storage.FileSystem;
 
 namespace GalNet.IntegrationTests;
@@ -35,7 +35,7 @@ public sealed class SampleReadTextColorTests
                     Assert.That(category.DisplayItems.Any(item => item.Id == "enableReadTextColor"), Is.False);
                     using var editor = colorSetting.CreateEditor();
                     var root = new Border { Child = editor.Control, Classes = { "galnet-player" } };
-                    root.Styles.Add(GalNet.Sample.CrossPlatform.SampleCustomization.CreateStyles());
+                    root.Styles.Add(GalNet.GameApp.SampleCustomization.CreateStyles());
                     var window = new Window { Width = 800, Height = 650, Content = root };
                     window.Styles.Add(new global::Avalonia.Themes.Fluent.FluentTheme());
                     window.Show();
