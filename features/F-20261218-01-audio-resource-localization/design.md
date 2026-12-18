@@ -8,7 +8,7 @@
 
 ## 运行时
 
-Avalonia 宿主在音频 host 使用的 `IAssetFileMaterializer` 外包一层轻量解析器。解析器读取 `CultureService.CurrentCulture`，把逻辑 ID 映射为当前文化或父文化、项目默认文化或默认资源 ID，再委托原 materializer。视频和 Gallery 继续使用原 materializer。缓存和租约由现有 materializer 所有。
+Avalonia 宿主在剧情音频 host 使用的 `IAssetFileMaterializer` 外包一层轻量解析器。解析器读取 `CultureService.CurrentCulture`，把逻辑 ID 映射为当前文化或父文化、项目默认文化或默认资源 ID，再委托原 materializer。Gallery 资源解析器预载 catalog 中声明的音频变体，并在每次解析 Gallery 资源路径时根据当前文化选择租约；视频继续使用原 materializer。缓存和租约由现有 materializer 所有。
 
 ## Editor
 
@@ -18,4 +18,4 @@ Avalonia 宿主在音频 host 使用的 `IAssetFileMaterializer` 外包一层轻
 
 ## 验证
 
-Core 测试 locale fallback；Storage 测试 catalog 作者/打包读取与验证；Editor.Shared 测试严格 JSON、扫描和补空行为；Editor UI 测试表格编辑/历史；Presentation 或 Integration 测试音频材料化使用变体并在切换文化后仅影响新请求。
+Core 测试 locale fallback；Storage 测试 catalog 作者/打包读取与验证；Editor.Shared 测试严格 JSON；Editor 测试表格编辑撤销重做和扫描补空行为；Presentation 测试剧情材料化与 Gallery 路径使用变体并在切换文化后仅影响后续播放。

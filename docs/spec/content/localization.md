@@ -84,7 +84,7 @@ Avalonia Sample 在载入游戏内容和玩家变量后、显示标题和创建 
 
 音频区域变体由项目级 `I18n/catalog/audio-assets.json` 显式映射。每项以 `TargetLocale` 的基础音频资源 ID 为身份，`baseCulture` 记录基础版本语言，`variants` 保存其他文化到音频资源 ID 的映射。安装包将该目录放入 `localization.pak` 的 `audio-assets.json`；旧包缺少此文档时按空映射加载。项目加载、检查和打包验证映射资源存在且类型为 audio。
 
-Editor 的“音频本地化”表格可以按资源 ID、路径和语言筛选并编辑单元格。扫描优先识别文件名中的 `.culture` 后缀，其次识别文化目录；默认语言版本作为行身份。扫描预览会列出缺少默认版本或候选不唯一的文件组，应用只新增映射或填充空单元格。音频播放按当前文化、父文化、项目默认文化解析，最后回退到基础资源；文化切换只影响后续加载。
+Editor 的“音频本地化”表格可以按资源 ID、路径和语言筛选并编辑单元格。扫描优先识别文件名中的 `.culture` 后缀，其次识别文化目录；默认语言版本作为行身份。扫描预览会列出缺少默认版本或候选不唯一的文件组，应用只新增映射或填充空单元格。剧情播放和音乐鉴赏预览按当前文化、父文化、项目默认文化解析，最后回退到基础资源；文化切换只影响后续播放，已开始的播放保持当前文件。
 
 文化与来源覆盖算法由 `Runtime.I18n.GameTextResolver` 统一实现，仅接收 `LocalizedTextSource` 查询委托；Runtime 不依赖 DynamicLocalization 或 JSON 格式。GameHost 的文本源解析为字典，Storage 校验复用同一解析规则；Avalonia.GameHost 负责嵌入来源和 observable 文本适配。Headless 不依赖 DynamicLocalization，两个宿主消费同一 Runtime 查询规则。默认文化由加载器写入 GameLocalizationContent.DefaultCulture，查询不读取默认项目 DTO。
 

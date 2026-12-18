@@ -6,23 +6,23 @@
 - 开发项目加载、项目检查和安装内容加载校验映射文化、资源存在性和 `audio` 类型。默认语言变化后旧基础语言会得到明确诊断。
 - 发行时将 catalog 保存为 `localization.pak` 中的 `audio-assets.json`。映射引用的音频自动纳入打包根资源。缺少该文档的旧包继续按空映射加载。
 - Editor 增加音频本地化表格、资源/路径/语言搜索、单元格资源选择与清除、失效引用显示，以及按文化文件名后缀优先、目录文化其次的扫描预览。扫描应用只添加映射或填补空单元格，并拒绝应用默认语言已改变的旧预览。
-- Avalonia 剧情音频 host 在每次新文件获取时按当前文化、父文化、项目默认文化和基础资源解析。视频材料化和正在播放的文件不受文化切换影响。
+- Avalonia 剧情播放和音乐鉴赏预览按当前文化、父文化、项目默认文化和基础资源解析。Gallery 预载目录内声明的音频变体，通过语言切换后的路径解析选择版本；正在播放的文件不受切换影响。
 - 同步 `docs/spec/content/localization.md` 和 `docs/manual/editor/resources.md`。
 
 ## 验证
 
 - `GalNet.Core.Tests`：160 项通过。
 - `GalNet.Editor.Shared.Tests`：705 项通过。
-- `GalNet.Editor.Tests`：411 项通过。
+- `GalNet.Editor.Tests`：413 项通过。
 - `GalNet.Storage.FileSystem.Tests`：50 项通过。
-- `GalNet.Presentation.Tests`：278 项通过。
+- `GalNet.Presentation.Tests`：279 项通过。
 - Integration 定向测试 `GameLocalizationLoadingTests` 与 `PackedDocumentTests`：25 项通过，包含非空音频映射的发行、安装和读取往返。
 - `GalNet.Editor` 构建通过，0 错误。
 - `git diff --check` 通过。
 
-Editor 的音频表格单元格编辑与扫描补空目前复用已测试的 LocalizationAuthoringService/Content history 文件操作路径，但本 feature 尚未增加专门验证这两种交互撤销/重做与重扫保留手工值的服务级用例。
+新增 Editor 服务级用例验证单元格编辑撤销/重做，扫描只补空单元格且保留手动映射，并覆盖扫描写入的撤销/重做。Gallery 变体解析增加了双语言路径选择测试。
 
-Integration 全量测试程序集可编译，但完整运行期间测试宿主因 `Error in GnuTLS initialization: Failed to acquire random data` 崩溃，中止前显示 296 项通过、3 项失败。此次新增的定向 Integration 测试稳定通过。未将全量运行结果标记为通过。
+Integration 全量测试中，两个 Ursa 菜单用例最初因测试把菜单 Separator 当成 MenuItem 而失败，已改为按本地化标题定位菜单项，两个定向用例通过。修复后全量运行不再显示用例失败，但测试宿主在 `Error in GnuTLS initialization: Failed to acquire random data` 时崩溃，中止前 293 项通过。相邻的截图、调试和游戏手柄测试分别单独运行通过，尚未定位导致宿主崩溃的测试或原生资源组合。日志保存在 `output/integration-full-rerun.log`。
 
 ## 保留事项
 
