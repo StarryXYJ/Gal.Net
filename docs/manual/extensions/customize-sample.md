@@ -70,7 +70,7 @@ dotnet build src/Samples/GalNet.Sample.CrossPlatform/GalNet.Sample.CrossPlatform
 
 ## 推荐改造顺序
 
-从源码建立独立产品时，在仓库根执行 `python scripts/samples/export-template.py --output C:/work/MyGame`，选择尚不存在的输出目录。脚本复制作为共享应用源码的 `Templates/GameApp` 和必要构建附件，并记录文件来源与哈希；Sample 保留自定义契约演示，GameApp 使用默认契约。
+从源码建立独立产品时，在仓库根执行 `python scripts/samples/export-template.py --output C:/work/MyGame`，选择尚不存在的输出目录。脚本复制作为共享应用源码的 `Templates/GameApp`、引擎的 miniaudio 原生源码和必要构建附件，并记录文件来源与哈希；Sample 保留自定义契约演示，GameApp 使用默认契约。
 
 进入输出目录，配置可取得所选 GalNet 版本的 NuGet 源，再按根 README 在 restore/build/publish 时传入 `-p:GalNetPackageVersion=<version>`。模板使用同版本的引擎包及 `GalNet.DefaultProjectContracts`。保留交付目录层级以复用 Import、资源和 native 相对路径。模板不附游戏内容，也不负责自动升级合并；也可使用 `dotnet new galnet-game -n MyGame` 生成并重命名项目。
 

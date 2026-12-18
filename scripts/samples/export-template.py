@@ -1,4 +1,4 @@
-"""Copy the independently maintained GameApp template."""
+"""Export GameApp and its shared native audio sources."""
 import argparse
 import hashlib
 import json
@@ -26,6 +26,16 @@ def main():
             raise ValueError('Template must not contain symlinks: ' + str(path))
         if path.is_file() and not path.name.startswith('packages.lock') and path.suffix != '.user':
             planned[path.relative_to(source_root).as_posix()] = path
+    native_relative = Path('src/Infrastructure/GalNet.Media.Miniaudio/native')
+    native_source = repository / native_relative
+    for name in ('CMakeLists.txt', 'README.md', 'build.ps1', 'galnet_miniaudio.c', 'miniaudio.h', 'stb_vorbis.c'):
+        source = native_source / name
+        relative = (native_relative / name).as_posix()
+        if not source.is_file() or source.is_symlink():
+            raise ValueError('Missing or invalid native audio source: ' + str(source))
+        if relative in planned:
+            raise ValueError('Duplicate native audio source in template: ' + relative)
+        planned[relative] = source
     # Validate every input before creating anything; inherit the destination parent's ACL.
     output.mkdir(parents=True)
     files = []

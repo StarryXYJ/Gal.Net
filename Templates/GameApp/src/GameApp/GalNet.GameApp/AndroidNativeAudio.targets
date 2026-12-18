@@ -2,7 +2,8 @@
   <PropertyGroup>
     <GalNetCMakePath Condition="'$(GalNetCMakePath)' == ''">cmake</GalNetCMakePath>
     <GalNetNinjaPath Condition="'$(GalNetNinjaPath)' == ''">ninja</GalNetNinjaPath>
-    <GalNetAudioSource>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../Infrastructure/GalNet.Media.Miniaudio/native'))</GalNetAudioSource>
+    <GalNetAudioSource Condition="'$(GalNetAudioSource)' == '' And Exists('$(MSBuildThisFileDirectory)../../Infrastructure/GalNet.Media.Miniaudio/native/galnet_miniaudio.c')">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../Infrastructure/GalNet.Media.Miniaudio/native'))</GalNetAudioSource>
+    <GalNetAudioSource Condition="'$(GalNetAudioSource)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../src/Infrastructure/GalNet.Media.Miniaudio/native'))</GalNetAudioSource>
   </PropertyGroup>
   <Target Name="BuildAndroidPlayerAudio" BeforeTargets="CoreCompile" DependsOnTargets="AndroidPrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true'">
     <PropertyGroup>

@@ -1,7 +1,8 @@
 <Project>
   <PropertyGroup>
     <GalNetCMakePath Condition="'$(GalNetCMakePath)' == ''">cmake</GalNetCMakePath>
-    <GalNetAudioSource>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../Infrastructure/GalNet.Media.Miniaudio/native'))</GalNetAudioSource>
+    <GalNetAudioSource Condition="'$(GalNetAudioSource)' == '' And Exists('$(MSBuildThisFileDirectory)../../Infrastructure/GalNet.Media.Miniaudio/native/galnet_miniaudio.c')">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../Infrastructure/GalNet.Media.Miniaudio/native'))</GalNetAudioSource>
+    <GalNetAudioSource Condition="'$(GalNetAudioSource)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../../../../../src/Infrastructure/GalNet.Media.Miniaudio/native'))</GalNetAudioSource>
   </PropertyGroup>
   <Target Name="BuildIosPlayerAudio" BeforeTargets="_SanitizeNativeReferences" DependsOnTargets="_DetectSdkLocations;_ComputeTargetArchitectures" Condition="'$(DesignTimeBuild)' != 'true'">
     <PropertyGroup>
