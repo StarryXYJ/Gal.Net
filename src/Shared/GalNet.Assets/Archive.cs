@@ -201,16 +201,16 @@ public sealed class Archive : IPakArchive
             offset += stored.Length;
         }
         writer.Flush();
-        return new PreparedArchive(stream.ToArray(), entries.Select(item => item.Data).ToArray(), offset);
+        return new PreparedArchive(stream.GetBuffer(), checked((int)stream.Length), entries.Select(item => item.Data).ToArray(), offset);
     }
 
     // Payload preparation finishes before the caller opens its destination. This keeps
     // validation/read failures from truncating an existing file and shares one wire writer.
-    internal sealed class PreparedArchive(byte[] header, byte[][] blocks, long payloadLength)
+    internal sealed class PreparedArchive(byte[] header, int headerLength, byte[][] blocks, long payloadLength)
     {
         public byte[] ToArray()
         {
-            var bytes = new byte[checked((int)(header.LongLength + payloadLength))];
+            var bytes = new byte[checked(headerLength + (int)payloadLength)];
             using var output = new MemoryStream(bytes, writable: true);
             WriteTo(output);
             return bytes;
@@ -218,7 +218,7 @@ public sealed class Archive : IPakArchive
 
         public void WriteTo(Stream destination)
         {
-            destination.Write(header);
+            destination.Write(header.AsSpan(0, headerLength));
             foreach (var block in blocks) destination.Write(block);
         }
     }
