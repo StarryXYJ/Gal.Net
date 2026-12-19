@@ -42,7 +42,7 @@ public sealed class InstalledGameContentProvider : IGameContentProvider
         var localization = GameLocalizationLoader.LoadPacked(_directory, graph, documents, packages.Localization, culture, cancellationToken);
         var resourceMetadata = (await assets.GetFilesAsync(ct: cancellationToken)).Select(file => file.Metadata).ToArray();
         GameLocalizationLoader.ValidateResourceNames(localization, resourceMetadata);
-        GameLocalizationLoader.ValidateAudioResources(localization, resourceMetadata);
+        GameLocalizationLoader.ValidateResourceAssets(localization, resourceMetadata);
         return new GameContent { Graph = graph, Gallery = gallery, Configuration = settings, Localization = localization };
     }, cancellationToken);
 }

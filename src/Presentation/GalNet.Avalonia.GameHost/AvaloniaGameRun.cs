@@ -1,6 +1,7 @@
 using GalNet.Avalonia.GameView.Presentation;
 using GalNet.Avalonia.GameHost.Settings;
 using GalNet.Avalonia.GameView.Page;
+using GalNet.Core.Assets;
 using GalNet.Core.Runtime;
 using GalNet.Core.Services;
 using GalNet.GameHost;
@@ -65,7 +66,7 @@ internal sealed class AvaloniaGameRun : IGameRun, IParameterizedGameRun
     }
 
     public static async Task<AvaloniaGameRun> CreateAsync(
-        GamePresentationState gameplay, GamePage page, GameResourceScope resources, AvaloniaGameResources visuals,
+        GamePresentationState gameplay, GamePage page, GameResourceScope resources, IAssetManager localizedAssets, AvaloniaGameResources visuals,
         PlayerSession saveSession, IAvaloniaPlayerSettings playerSettings, ITextResolver textResolver, AvaloniaGameHostOptions options,
         GalNet.Contracts.Builtins.Audio.AudioConfiguration audioConfiguration, LibVlcRuntime mediaRuntime, Func<bool, string?, Task> updateStateAsync,
         Func<Task> runCompletedAsync, Func<Task> resetPresentationAsync,
@@ -76,13 +77,13 @@ internal sealed class AvaloniaGameRun : IGameRun, IParameterizedGameRun
         var graph = replayGraph ?? resources.Content.Graph;
         var variables = replayVariables ?? saveSession.Variables;
         var progress = replayGraph is null ? saveSession.Progress : replayProgress;
-        var presentation = await AvaloniaGamePresentation.CreateAsync(gameplay, page, resources.Assets,
+        var presentation = await AvaloniaGamePresentation.CreateAsync(gameplay, page, localizedAssets,
             visuals.PreloadedTextures, visuals.EffectPrograms, resources.MediaFiles,
             (registration, presentation) => options.ConfigureExecution(registration, presentation, page, resources.Content),
             graph.Nodes.OfType<GalNet.Core.Graph.Group>()
                 .SelectMany(group => group.Entries).Select(entry => entry.Type), options.Presentation, mediaRuntime.Instance,
             audioConfiguration: audioConfiguration, cancellationToken: cancellationToken, mediaFactory: mediaRuntime.Factory,
-            audioAssets: resources.Content.Localization.AudioAssets,
+            resourceAssets: resources.Content.Localization.ResourceAssets,
             currentCulture: () => textResolver is IPlayerLocalization playerLocalization
                 ? playerLocalization.CultureService.CurrentCulture.Name
                 : resources.Content.Localization.DefaultCulture,

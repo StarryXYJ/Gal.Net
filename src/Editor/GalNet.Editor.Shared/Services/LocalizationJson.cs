@@ -9,14 +9,14 @@ namespace GalNet.Editor.Shared.Services;
 public static class LocalizationJson
 {
     public const string CatalogPath = "I18n/catalog/characters.json";
-    public const string AudioCatalogPath = "I18n/catalog/audio-assets.json";
+    public const string ResourceCatalogPath = "I18n/catalog/resource-assets.json";
     public const string MetadataPath = "Graph/localization-authoring.json";
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     public static string Path(string path)
     {
         path = ProjectFilePaths.Normalize(path);
-        if (path is CatalogPath or AudioCatalogPath or MetadataPath) return path;
+        if (path is CatalogPath or ResourceCatalogPath or MetadataPath) return path;
         var parts = path.Split('/');
         if (parts.Length < 3 || parts[0] != "I18n" || !path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ||
             parts[1].Equals("External", StringComparison.OrdinalIgnoreCase) || parts[1].Equals("catalog", StringComparison.OrdinalIgnoreCase))
@@ -28,7 +28,7 @@ public static class LocalizationJson
     public static byte[] Initial(string path) => Encoding.UTF8.GetBytes(Path(path) switch
     {
         CatalogPath => "[]",
-        AudioCatalogPath => "{\"version\":1,\"entries\":[]}",
+        ResourceCatalogPath => "{\"version\":1,\"entries\":[]}",
         MetadataPath => "{\"version\":1,\"characterHighWater\":0}",
         _ => "{}"
     });
@@ -69,8 +69,8 @@ public static class LocalizationJson
                 if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(name) || !ids.Add(id)) throw new InvalidDataException("Invalid or duplicate character identity.");
             }
         }
-        else if (path == AudioCatalogPath)
-            _ = GalNet.Core.I18n.AudioAssetLocalizationCatalog.Parse(Decode(bytes));
+        else if (path == ResourceCatalogPath)
+            _ = GalNet.Core.I18n.ResourceAssetLocalizationCatalog.Parse(Decode(bytes));
         else if (path == MetadataPath)
         {
             var root = json.RootElement;

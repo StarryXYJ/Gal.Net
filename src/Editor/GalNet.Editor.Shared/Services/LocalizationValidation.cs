@@ -43,7 +43,7 @@ public static class LocalizationValidation
             if (options.AvailableLocales.Select(locale => locale.Code).Distinct(StringComparer.OrdinalIgnoreCase).Count() != options.AvailableLocales.Count ||
                 !options.AvailableLocales.Any(locale => locale.Code == options.TargetLocale.Code))
                 diagnostics.Add(new("localization.languages", "error", "Project languages must be unique and include the development language.", "settings.json"));
-            ValidateAudioAssets(reader, diagnostics);
+            ValidateResourceAssets(reader, diagnostics);
             var metadata = reader.Resolve(LocalizationJson.MetadataPath);
             if (File.Exists(metadata)) LocalizationJson.Validate(LocalizationJson.MetadataPath, File.ReadAllBytes(metadata));
         }
@@ -52,18 +52,18 @@ public static class LocalizationValidation
         return diagnostics;
     }
 
-    private static void ValidateAudioAssets(ProjectRawReader reader, IList<ToolDiagnostic> diagnostics)
+    private static void ValidateResourceAssets(ProjectRawReader reader, IList<ToolDiagnostic> diagnostics)
     {
-        var path = LocalizationJson.AudioCatalogPath;
+        var path = LocalizationJson.ResourceCatalogPath;
         var fullPath = reader.Resolve(path);
         if (!File.Exists(fullPath)) return;
         try
         {
-            var catalog = GalNet.Core.I18n.AudioAssetLocalizationCatalog.Parse(File.ReadAllText(fullPath));
+            var catalog = GalNet.Core.I18n.ResourceAssetLocalizationCatalog.Parse(File.ReadAllText(fullPath));
             var defaultCulture = DirectProjectPersistence.LoadSettings(reader.Root).ReadDefaultOptions().TargetLocale.Code;
             foreach (var entry in catalog.Entries)
                 if (!entry.BaseCulture.Equals(defaultCulture, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException($"Audio localization resource '{entry.AssetId}' uses base culture '{entry.BaseCulture}', expected project default '{defaultCulture}'.");
+                    throw new InvalidDataException($"Resource localization resource '{entry.AssetId}' uses base culture '{entry.BaseCulture}', expected project default '{defaultCulture}'.");
             var resources = new List<(string Id, string TypeId)>();
             foreach (var metadataPath in reader.Files(null, diagnostics).Where(file => file.EndsWith(".meta", StringComparison.OrdinalIgnoreCase)))
             {
@@ -77,7 +77,7 @@ public static class LocalizationValidation
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or ArgumentException)
         {
-            diagnostics.Add(new("localization.audioAssets", "error", error.Message, path));
+            diagnostics.Add(new("localization.resourceAssets", "error", error.Message, path));
         }
     }
 }

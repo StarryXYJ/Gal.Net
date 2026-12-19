@@ -101,21 +101,21 @@ public sealed class GameLocalizationLoadingTests
     }
 
     [Test]
-    public void AudioAssetCatalogLoadsAndValidatesResourceIdentityAndType()
+    public void ResourceAssetCatalogLoadsAndValidatesResourceIdentityAndType()
     {
-        File.WriteAllText(Path.Combine(_root, "I18n", "catalog", "audio-assets.json"), """
+        File.WriteAllText(Path.Combine(_root, "I18n", "catalog", "resource-assets.json"), """
             {"version":1,"entries":[{"assetId":"base-voice","baseCulture":"zh-CN","variants":{"en-US":"english-voice"}}]}
             """);
 
         var localization = GameLocalizationLoader.Load(_root, new(), "zh-CN");
 
-        Assert.That(localization.AudioAssets.ResolveAssetId("base-voice", "en-US", "zh-CN"), Is.EqualTo("english-voice"));
-        Assert.That(() => GameLocalizationLoader.ValidateAudioResources(localization,
+        Assert.That(localization.ResourceAssets.ResolveAssetId("base-voice", "en-US", "zh-CN"), Is.EqualTo("english-voice"));
+        Assert.That(() => GameLocalizationLoader.ValidateResourceAssets(localization,
             [new() { Id = "base-voice", TypeId = "audio" }, new() { Id = "english-voice", TypeId = "image" }]), Throws.TypeOf<InvalidDataException>());
-        Assert.That(() => GameLocalizationLoader.ValidateAudioResources(localization,
+        Assert.That(() => GameLocalizationLoader.ValidateResourceAssets(localization,
             [new() { Id = "base-voice", TypeId = "audio" }]), Throws.TypeOf<InvalidDataException>());
-        var wrongBaseCulture = new GameLocalizationContent { DefaultCulture = "en-US", AudioAssets = localization.AudioAssets };
-        Assert.That(() => GameLocalizationLoader.ValidateAudioResources(wrongBaseCulture,
+        var wrongBaseCulture = new GameLocalizationContent { DefaultCulture = "en-US", ResourceAssets = localization.ResourceAssets };
+        Assert.That(() => GameLocalizationLoader.ValidateResourceAssets(wrongBaseCulture,
             [new() { Id = "base-voice", TypeId = "audio" }, new() { Id = "english-voice", TypeId = "audio" }]), Throws.TypeOf<InvalidDataException>());
         Assert.That(() => GameLocalizationLoader.Load(_root, new(), "zh-CN"), Throws.Nothing);
     }

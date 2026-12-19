@@ -5,17 +5,17 @@ using GalNet.Core.I18n;
 namespace GalNet.Presentation.Tests;
 
 [TestFixture]
-public sealed class LocalizedAudioFileMaterializerTests
+public sealed class LocalizedAssetFileMaterializerTests
 {
     [Test]
     public async Task ResolvesEachNewLeaseUsingTheCurrentCulture()
     {
         var source = new RecordingMaterializer();
-        var catalog = new AudioAssetLocalizationCatalog([
+        var catalog = new ResourceAssetLocalizationCatalog([
             new("base", "zh-CN", new Dictionary<string, string> { ["en-US"] = "english" })
         ]);
         var culture = "en-US";
-        var materializer = new LocalizedAudioFileMaterializer(source, catalog, () => culture, "zh-CN");
+        var materializer = new LocalizedAssetFileMaterializer(source, catalog, () => culture, "zh-CN");
 
         using var english = await materializer.AcquireAsync("base");
         culture = "fr-FR";

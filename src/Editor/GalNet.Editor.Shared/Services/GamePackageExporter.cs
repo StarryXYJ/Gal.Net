@@ -167,12 +167,12 @@ public static class GamePackageExporter
             var available = assets.Concat(story).ToArray();
             var configuration = GalNet.Editor.Shared.Commands.DirectProjectPersistence.LoadSettings(privateStage);
             var options = configuration.Read(ContentPackagingOptions.Section);
-            var audioCatalogPath = Safe(privateStage, LocalizationJson.AudioCatalogPath);
-            var audioCatalogRoots = File.Exists(audioCatalogPath)
-                ? GalNet.Core.I18n.AudioAssetLocalizationCatalog.Parse(File.ReadAllText(audioCatalogPath)).Entries
+            var resourceCatalogPath = Safe(privateStage, LocalizationJson.ResourceCatalogPath);
+            var resourceCatalogRoots = File.Exists(resourceCatalogPath)
+                ? GalNet.Core.I18n.ResourceAssetLocalizationCatalog.Parse(File.ReadAllText(resourceCatalogPath)).Entries
                     .SelectMany(entry => new[] { entry.AssetId }.Concat(entry.Variants.Values))
                 : [];
-            var roots = options.IncludeResources.Concat(audioCatalogRoots).Concat(gallery.Items.Select(item => item.ResourceId)).Concat(gallery.Items.Where(item => item.PreviewResourceId is not null).Select(item => item.PreviewResourceId!))
+            var roots = options.IncludeResources.Concat(resourceCatalogRoots).Concat(gallery.Items.Select(item => item.ResourceId)).Concat(gallery.Items.Where(item => item.PreviewResourceId is not null).Select(item => item.PreviewResourceId!))
                 .Concat(configuration.Read(ResourceOverrideOptions.Section).AdditionalOriginals).ToArray();
             var complete = options.DeclaredCompleteResources.Select(id => available.Any(file => StringComparer.OrdinalIgnoreCase.Equals(file.Id, id)) ? id : StoryResourceIds.Group(id)).ToArray();
             var plan = ContentPackagePlanner.Plan(available, roots, types, options.MaxPakBytes, complete, token);
@@ -250,8 +250,8 @@ public static class GamePackageExporter
                 PackedGameDocuments.Build(projectId, buildId, languageDocuments.Select(pair => new KeyValuePair<string, byte[]>(
                     "texts/" + pair.Key + ".json", JsonSerializer.SerializeToUtf8Bytes(pair.Value.OrderBy(text => text.Key, StringComparer.Ordinal)
                         .ToDictionary(text => text.Key, text => text.Value, StringComparer.Ordinal))))
-                    .Append(new KeyValuePair<string, byte[]>("audio-assets.json",
-                        content.FirstOrDefault(file => file.Path == "I18n/catalog/audio-assets.json").Data ??
+                    .Append(new KeyValuePair<string, byte[]>("resource-assets.json",
+                        content.FirstOrDefault(file => file.Path == LocalizationJson.ResourceCatalogPath).Data ??
                         System.Text.Encoding.UTF8.GetBytes("{\"version\":1,\"entries\":[]}")))));
             var descriptor = new GameContentManifest
             {

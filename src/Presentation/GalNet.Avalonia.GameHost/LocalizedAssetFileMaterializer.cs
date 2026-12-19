@@ -3,10 +3,10 @@ using GalNet.Core.I18n;
 
 namespace GalNet.Avalonia.GameHost;
 
-/// <summary>Resolves logical audio IDs at each new materialization while leaving lease ownership to the shared source.</summary>
-public sealed class LocalizedAudioFileMaterializer(
+/// <summary>Resolves logical resource IDs at each new materialization while leaving lease ownership to the shared source.</summary>
+public sealed class LocalizedAssetFileMaterializer(
     IAssetFileMaterializer source,
-    AudioAssetLocalizationCatalog catalog,
+    ResourceAssetLocalizationCatalog catalog,
     Func<string> currentCulture,
     string defaultCulture) : IAssetFileMaterializer
 {

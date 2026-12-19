@@ -165,10 +165,15 @@ public sealed class LocalizationReferenceIndex
         var parts = path.Split('/');
         if (parts.Length < 3) { Issue("source.layout", path, "", "Localization files must be below a culture directory."); return; }
         if (parts[1].Equals("External", StringComparison.OrdinalIgnoreCase)) return;
-        if (parts[1].Equals("catalog", StringComparison.OrdinalIgnoreCase) && path != "I18n/catalog/characters.json") return;
+        if (parts[1].Equals("catalog", StringComparison.OrdinalIgnoreCase) && path is not ("I18n/catalog/characters.json" or LocalizationJson.ResourceCatalogPath)) return;
         try
         {
             using var json = JsonDocument.Parse(source.Json);
+            if (path == LocalizationJson.ResourceCatalogPath)
+            {
+                _ = GalNet.Core.I18n.ResourceAssetLocalizationCatalog.Parse(source.Json);
+                return;
+            }
             if (path == "I18n/catalog/characters.json")
             {
                 if (json.RootElement.ValueKind != JsonValueKind.Array) { Issue("catalog.invalid", path, "", "Expected character array."); return; }
