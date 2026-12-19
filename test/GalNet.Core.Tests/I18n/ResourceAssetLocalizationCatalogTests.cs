@@ -3,12 +3,12 @@ using GalNet.Core.I18n;
 namespace GalNet.Core.Tests.I18n;
 
 [TestFixture]
-public sealed class AudioAssetLocalizationCatalogTests
+public sealed class ResourceAssetLocalizationCatalogTests
 {
     [Test]
     public void ResolveUsesRequestedCultureParentsThenProjectDefaultAndBaseAsset()
     {
-        var catalog = new AudioAssetLocalizationCatalog([
+        var catalog = new ResourceAssetLocalizationCatalog([
             new("base", "zh-CN", new Dictionary<string, string>
             {
                 ["en-US"] = "english",
@@ -29,7 +29,7 @@ public sealed class AudioAssetLocalizationCatalogTests
     [Test]
     public void ResolveUsesParentCultureBeforeProjectDefault()
     {
-        var catalog = new AudioAssetLocalizationCatalog([
+        var catalog = new ResourceAssetLocalizationCatalog([
             new("base", "zh-CN", new Dictionary<string, string>
             {
                 ["en"] = "english-parent",
@@ -43,13 +43,15 @@ public sealed class AudioAssetLocalizationCatalogTests
     [Test]
     public void CatalogRoundTripsAndRejectsInvalidResourceReferences()
     {
-        var catalog = new AudioAssetLocalizationCatalog([
+        var catalog = new ResourceAssetLocalizationCatalog([
             new("base", "zh-CN", new Dictionary<string, string> { ["en-US"] = "english" })
         ]);
 
-        Assert.That(AudioAssetLocalizationCatalog.Parse(catalog.ToJson()).ResolveAssetId("base", "en-US", "zh-CN"), Is.EqualTo("english"));
-        Assert.That(() => catalog.ValidateResources([("base", "audio"), ("english", "image")]), Throws.TypeOf<InvalidDataException>());
-        Assert.That(() => AudioAssetLocalizationCatalog.Parse("""{"version":1,"entries":[{"assetId":"a","baseCulture":"en-US","variants":{"EN-us":"b"}}]}"""),
+        Assert.That(ResourceAssetLocalizationCatalog.Parse(catalog.ToJson()).ResolveAssetId("base", "en-US", "zh-CN"), Is.EqualTo("english"));
+        Assert.That(() => catalog.ValidateResources([("base", "image"), ("english", "image")]), Throws.Nothing);
+        Assert.That(() => catalog.ValidateResources([("base", "image"), ("english", "audio")]), Throws.TypeOf<InvalidDataException>());
+        Assert.That(() => catalog.ValidateResources([("base", "image")]), Throws.TypeOf<InvalidDataException>());
+        Assert.That(() => ResourceAssetLocalizationCatalog.Parse("""{"version":1,"entries":[{"assetId":"a","baseCulture":"en-US","variants":{"EN-us":"b"}}]}"""),
             Throws.TypeOf<InvalidDataException>());
     }
 }

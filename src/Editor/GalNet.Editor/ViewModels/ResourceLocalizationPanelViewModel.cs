@@ -7,15 +7,15 @@ using GalNet.Editor.Services;
 
 namespace GalNet.Editor.ViewModels;
 
-public sealed partial class AudioLocalizationCellViewModel : ObservableObject
+public sealed partial class ResourceLocalizationCellViewModel : ObservableObject
 {
-    private readonly Action<AudioLocalizationCellViewModel, string?> _changed;
+    private readonly Action<ResourceLocalizationCellViewModel, string?> _changed;
     private string? _assetId;
     private bool _refreshing;
 
     public string Culture { get; }
     public bool IsEditable { get; }
-    public IReadOnlyList<AudioLocalizationAsset> Assets { get; }
+    public IReadOnlyList<ResourceLocalizationAsset> Assets { get; }
     public string? AssetId
     {
         get => _assetId;
@@ -26,7 +26,7 @@ public sealed partial class AudioLocalizationCellViewModel : ObservableObject
         }
     }
 
-    public AudioLocalizationCellViewModel(AudioLocalizationCell cell, Action<AudioLocalizationCellViewModel, string?> changed)
+    public ResourceLocalizationCellViewModel(ResourceLocalizationCell cell, Action<ResourceLocalizationCellViewModel, string?> changed)
     {
         Culture = cell.Culture;
         IsEditable = cell.IsEditable;
@@ -35,7 +35,7 @@ public sealed partial class AudioLocalizationCellViewModel : ObservableObject
         Refresh(cell);
     }
 
-    public void Refresh(AudioLocalizationCell cell)
+    public void Refresh(ResourceLocalizationCell cell)
     {
         _refreshing = true;
         AssetId = cell.AssetId;
@@ -43,62 +43,65 @@ public sealed partial class AudioLocalizationCellViewModel : ObservableObject
     }
 }
 
-public sealed class AudioLocalizationRowViewModel : ObservableObject
+public sealed class ResourceLocalizationRowViewModel : ObservableObject
 {
-    private readonly Action<AudioLocalizationCellViewModel, string?> _changed;
-    private IReadOnlyList<AudioLocalizationCellViewModel> _cells = [];
+    private readonly Action<ResourceLocalizationCellViewModel, string?> _changed;
+    private IReadOnlyList<ResourceLocalizationCellViewModel> _cells = [];
     public string AssetId { get; private set; }
     public string Path { get; private set; }
-    public IReadOnlyList<AudioLocalizationCellViewModel> Cells => _cells;
+    public string TypeId { get; private set; }
+    public IReadOnlyList<ResourceLocalizationCellViewModel> Cells => _cells;
 
-    public AudioLocalizationRowViewModel(AudioLocalizationRow row, Action<AudioLocalizationCellViewModel, string?> changed)
+    public ResourceLocalizationRowViewModel(ResourceLocalizationRow row, Action<ResourceLocalizationCellViewModel, string?> changed)
     {
         AssetId = row.AssetId;
         Path = row.Path;
+        TypeId = row.TypeId;
         _changed = changed;
         Update(row);
     }
 
-    public void Update(AudioLocalizationRow row)
+    public void Update(ResourceLocalizationRow row)
     {
         var oldCells = _cells.ToDictionary(cell => cell.Culture, StringComparer.OrdinalIgnoreCase);
         _cells = row.Cells.Select(cell =>
         {
-            if (!oldCells.TryGetValue(cell.Culture, out var existing)) return new AudioLocalizationCellViewModel(cell, _changed);
+            if (!oldCells.TryGetValue(cell.Culture, out var existing)) return new ResourceLocalizationCellViewModel(cell, _changed);
             existing.Refresh(cell);
             return existing;
         }).ToArray();
         if (Path != row.Path) { Path = row.Path; OnPropertyChanged(nameof(Path)); }
+        if (TypeId != row.TypeId) { TypeId = row.TypeId; OnPropertyChanged(nameof(TypeId)); }
         if (AssetId != row.AssetId) { AssetId = row.AssetId; OnPropertyChanged(nameof(AssetId)); }
         OnPropertyChanged(nameof(Cells));
     }
 }
 
-public sealed class AudioLocalizationPreviewItemViewModel(AudioLocalizationScanItem item)
+public sealed class ResourceLocalizationPreviewItemViewModel(ResourceLocalizationScanItem item)
 {
     public string LogicalPath { get; } = item.LogicalPath;
     public string Status { get; } = item.Status;
     public string Details { get; } = item.Details;
 }
 
-public sealed partial class AudioLocalizationPanelViewModel : ObservableObject, IUndoRedoTarget, IDisposable
+public sealed partial class ResourceLocalizationPanelViewModel : ObservableObject, IUndoRedoTarget, IDisposable
 {
-    private readonly AudioLocalizationAuthoringService _service;
+    private readonly ResourceLocalizationAuthoringService _service;
     private readonly IDisposable _contentSubscription;
     private bool _disposed;
-    private IReadOnlyList<AudioLocalizationRowViewModel> _allRows = [];
-    private AudioLocalizationScanPreview? _scan;
+    private IReadOnlyList<ResourceLocalizationRowViewModel> _allRows = [];
+    private ResourceLocalizationScanPreview? _scan;
 
     public IUndoRedoHistory UndoRedoHistory { get; }
     public ObservableCollection<string> Languages { get; } = [];
-    public ObservableCollection<AudioLocalizationRowViewModel> Rows { get; } = [];
-    public ObservableCollection<AudioLocalizationPreviewItemViewModel> ScanItems { get; } = [];
+    public ObservableCollection<ResourceLocalizationRowViewModel> Rows { get; } = [];
+    public ObservableCollection<ResourceLocalizationPreviewItemViewModel> ScanItems { get; } = [];
     [ObservableProperty] private string _search = "";
     [ObservableProperty] private string _message = "";
     [ObservableProperty] private bool _busy;
     [ObservableProperty] private bool _hasScan;
 
-    public AudioLocalizationPanelViewModel(AudioLocalizationAuthoringService service, EditorHistories histories)
+    public ResourceLocalizationPanelViewModel(ResourceLocalizationAuthoringService service, EditorHistories histories)
     {
         _service = service;
         UndoRedoHistory = histories.Content;
@@ -129,7 +132,7 @@ public sealed partial class AudioLocalizationPanelViewModel : ObservableObject, 
             foreach (var language in snapshot.Languages) Languages.Add(language);
             _allRows = snapshot.Rows.Select(row =>
             {
-                if (!old.TryGetValue(row.AssetId, out var existing)) return new AudioLocalizationRowViewModel(row, SaveCellAsync);
+                if (!old.TryGetValue(row.AssetId, out var existing)) return new ResourceLocalizationRowViewModel(row, SaveCellAsync);
                 existing.Update(row);
                 return existing;
             }).ToArray();
@@ -151,7 +154,7 @@ public sealed partial class AudioLocalizationPanelViewModel : ObservableObject, 
             ScanItems.Clear();
             foreach (var item in _scan.Items) ScanItems.Add(new(item));
             foreach (var suggestion in _scan.Suggestions)
-                ScanItems.Add(new(new AudioLocalizationScanItem(suggestion.LogicalPath, "candidate",
+                ScanItems.Add(new(new ResourceLocalizationScanItem(suggestion.LogicalPath, "candidate",
                     $"{suggestion.Variants.Count} empty language cell(s) can be filled.")));
             HasScan = true;
             Message = _scan.Suggestions.Count == 0 ? "No mappings can be added from the current files." : "";
@@ -187,7 +190,7 @@ public sealed partial class AudioLocalizationPanelViewModel : ObservableObject, 
         OnPropertyChanged(nameof(CanApplyScan));
     }
 
-    private async void SaveCellAsync(AudioLocalizationCellViewModel cell, string? assetId)
+    private async void SaveCellAsync(ResourceLocalizationCellViewModel cell, string? assetId)
     {
         if (_disposed) return;
         Busy = true;
@@ -218,6 +221,7 @@ public sealed partial class AudioLocalizationPanelViewModel : ObservableObject, 
         var visible = _allRows.Where(row => string.IsNullOrWhiteSpace(Search)
             || row.Path.Contains(Search, StringComparison.OrdinalIgnoreCase)
             || row.AssetId.Contains(Search, StringComparison.OrdinalIgnoreCase)
+            || row.TypeId.Contains(Search, StringComparison.OrdinalIgnoreCase)
             || row.Cells.Any(cell => cell.Culture.Contains(Search, StringComparison.OrdinalIgnoreCase)
                 || cell.AssetId?.Contains(Search, StringComparison.OrdinalIgnoreCase) == true)).ToArray();
         Rows.Clear();

@@ -20,12 +20,12 @@ public static class GameLocalizationLoader
             if (!string.IsNullOrWhiteSpace(meta.DisplayNameKey) && !keys.Contains(meta.DisplayNameKey))
                 throw new InvalidDataException($"Resource '{meta.Path}' has no '{localization.DefaultCulture}' name for '{meta.DisplayNameKey}'.");
     }
-    public static void ValidateAudioResources(GameLocalizationContent localization, IEnumerable<GalNet.Core.Assets.AssetMeta> metadata)
+    public static void ValidateResourceAssets(GameLocalizationContent localization, IEnumerable<GalNet.Core.Assets.AssetMeta> metadata)
     {
-        foreach (var entry in localization.AudioAssets.Entries)
+        foreach (var entry in localization.ResourceAssets.Entries)
             if (!entry.BaseCulture.Equals(localization.DefaultCulture, StringComparison.OrdinalIgnoreCase))
-                throw new InvalidDataException($"Audio localization resource '{entry.AssetId}' uses base culture '{entry.BaseCulture}', expected project default '{localization.DefaultCulture}'.");
-        localization.AudioAssets.ValidateResources(metadata.Select(meta => (meta.Id, meta.TypeId)));
+                throw new InvalidDataException($"Resource localization entry '{entry.AssetId}' uses base culture '{entry.BaseCulture}', expected project default '{localization.DefaultCulture}'.");
+        localization.ResourceAssets.ValidateResources(metadata.Select(meta => (meta.Id, meta.TypeId)));
     }
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -34,17 +34,17 @@ public static class GameLocalizationLoader
     {
         var root = Path.Combine(Path.GetFullPath(gameDirectory), "I18n");
         var charactersPath = Path.Combine(root, "catalog", "characters.json");
-        var audioAssetsPath = Path.Combine(root, "catalog", "audio-assets.json");
+        var resourceAssetsPath = Path.Combine(root, "catalog", "resource-assets.json");
         var characters = CharacterCatalog.Empty;
-        var audioAssets = AudioAssetLocalizationCatalog.Empty;
-        if (File.Exists(audioAssetsPath))
+        var resourceAssets = ResourceAssetLocalizationCatalog.Empty;
+        if (File.Exists(resourceAssetsPath))
         {
             RejectLink(root);
-            RejectLink(Path.GetDirectoryName(audioAssetsPath)!);
-            RejectLink(audioAssetsPath);
-            try { audioAssets = AudioAssetLocalizationCatalog.Parse(File.ReadAllText(audioAssetsPath)); }
+            RejectLink(Path.GetDirectoryName(resourceAssetsPath)!);
+            RejectLink(resourceAssetsPath);
+            try { resourceAssets = ResourceAssetLocalizationCatalog.Parse(File.ReadAllText(resourceAssetsPath)); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or ArgumentException)
-            { throw new InvalidDataException($"Invalid audio localization catalog '{audioAssetsPath}'.", error); }
+            { throw new InvalidDataException($"Invalid resource localization catalog '{resourceAssetsPath}'.", error); }
         }
         if (File.Exists(charactersPath))
         {
@@ -101,7 +101,7 @@ public static class GameLocalizationLoader
         {
             DefaultCulture = defaultCulture ?? "en-US",
             Characters = characters,
-            AudioAssets = audioAssets,
+            ResourceAssets = resourceAssets,
             Sources = sources.AsReadOnly(),
             ExternalSources = externalSources,
             Diagnostics = diagnostics.AsReadOnly()
@@ -114,16 +114,14 @@ public static class GameLocalizationLoader
         var definitions = JsonCodec.Deserialize<List<CharacterDefinition>>(documents.GetText("characters.json"), JsonOptions)
             ?? throw new InvalidDataException("Packed character catalog must be an array.");
         var characters = new CharacterCatalog(definitions);
-        var audioAssets = languages.Documents.TryGetValue("audio-assets.json", out _)
-            ? AudioAssetLocalizationCatalog.Parse(languages.GetText("audio-assets.json"))
-            : AudioAssetLocalizationCatalog.Empty;
+        var resourceAssets = ResourceAssetLocalizationCatalog.Parse(languages.GetText("resource-assets.json"));
         var sources = new List<GameLocalizationSource>();
         var cultures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var defaultKeys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var path in languages.Documents.Keys.Order(StringComparer.Ordinal))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (path == "audio-assets.json") continue;
+            if (path == "resource-assets.json") continue;
             if (!path.StartsWith("texts/", StringComparison.Ordinal) || !path.EndsWith(".json", StringComparison.Ordinal)
                 || path.Split('/').Length != 2) throw new InvalidDataException("Invalid packed language entry.");
             var culture = CultureInfo.GetCultureInfo(path[6..^5]);
@@ -140,7 +138,7 @@ public static class GameLocalizationLoader
         {
             DefaultCulture = defaultCulture ?? "en-US",
             Characters = characters,
-            AudioAssets = audioAssets,
+            ResourceAssets = resourceAssets,
             Sources = sources.AsReadOnly(),
             ExternalSources = external,
             Diagnostics = diagnostics.AsReadOnly()

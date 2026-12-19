@@ -56,7 +56,7 @@ public sealed class AssetGalleryResourceResolverTests
                 Types = [new GalleryTypeRegistration { TypeId = "music", ResourceTypeId = "audio" }],
                 Items = [new GalleryItem { Id = 1, TypeId = "music", ResourceId = "voice-base" }]
             });
-            var catalog = new AudioAssetLocalizationCatalog([
+            var catalog = new ResourceAssetLocalizationCatalog([
                 new("voice-base", "en-US", new Dictionary<string, string> { ["ja-JP"] = "voice-ja" })
             ]);
             var culture = "en-US";

@@ -10,7 +10,7 @@ public sealed class GameLocalizationContent
 {
     public string DefaultCulture { get; init; } = "en-US";
     public CharacterCatalog Characters { get; init; } = CharacterCatalog.Empty;
-    public AudioAssetLocalizationCatalog AudioAssets { get; init; } = AudioAssetLocalizationCatalog.Empty;
+    public ResourceAssetLocalizationCatalog ResourceAssets { get; init; } = ResourceAssetLocalizationCatalog.Empty;
     public IReadOnlyList<GameLocalizationSource> Sources { get; init; } = [];
     public IReadOnlyList<GameLocalizationSource> ExternalSources { get; init; } = [];
     public IReadOnlyList<GameLocalizationDiagnostic> Diagnostics { get; init; } = [];

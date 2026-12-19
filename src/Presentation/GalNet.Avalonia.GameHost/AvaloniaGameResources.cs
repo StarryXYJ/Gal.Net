@@ -28,7 +28,7 @@ public sealed class AvaloniaGameResources : IDisposable
                 cancellationToken.ThrowIfCancellationRequested();
                 var handle = await assets.AcquireAsync<SceneTexture>(file.Id, cancellationToken).ConfigureAwait(false);
                 if (handle is null) continue;
-                if (!result._textures.TryAdd(handle.AssetId, handle)) handle.Dispose();
+                if (!result._textures.TryAdd(file.Id, handle)) handle.Dispose();
             }
             result.EffectPrograms = await selectEffects(assets, cancellationToken).ConfigureAwait(false);
             return result;

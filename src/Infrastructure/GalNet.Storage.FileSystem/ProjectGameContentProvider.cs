@@ -38,7 +38,7 @@ public sealed class ProjectGameContentProvider : IGameContentProvider
         var resourceMetadata = archive.AssetIds.Select(id => archive.GetAsset(id)!.Metadata)
             .Concat(storyArchive.AssetIds.Select(id => storyArchive.GetAsset(id)!.Metadata)).ToArray();
         GameLocalizationLoader.ValidateResourceNames(localization, resourceMetadata);
-        GameLocalizationLoader.ValidateAudioResources(localization, resourceMetadata);
+        GameLocalizationLoader.ValidateResourceAssets(localization, resourceMetadata);
         return new GameContent { Graph = graph, Gallery = gallery, Configuration = settings, Localization = localization };
     }, cancellationToken);
 }

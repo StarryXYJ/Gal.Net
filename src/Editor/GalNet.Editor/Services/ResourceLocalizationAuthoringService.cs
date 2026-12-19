@@ -8,63 +8,68 @@ using GalNet.Editor.Shared.Services;
 
 namespace GalNet.Editor.Services;
 
-public sealed record AudioLocalizationAsset(string Id, string Path)
+public sealed record ResourceLocalizationAsset(string Id, string Path, string TypeId = "")
 {
     public string DisplayName => Path;
 }
 
-public sealed record AudioLocalizationCell(string Culture, string? AssetId, bool IsEditable,
-    IReadOnlyList<AudioLocalizationAsset> Assets);
+public sealed record ResourceLocalizationCell(string Culture, string? AssetId, bool IsEditable,
+    IReadOnlyList<ResourceLocalizationAsset> Assets);
 
-public sealed record AudioLocalizationRow(string AssetId, string Path, IReadOnlyList<AudioLocalizationCell> Cells);
-public sealed record AudioLocalizationScanItem(string LogicalPath, string Status, string Details);
-public sealed record AudioLocalizationScanSuggestion(string LogicalPath, string BaseAssetId,
+public sealed record ResourceLocalizationRow(string AssetId, string Path, string TypeId, IReadOnlyList<ResourceLocalizationCell> Cells);
+public sealed record ResourceLocalizationScanItem(string LogicalPath, string Status, string Details);
+public sealed record ResourceLocalizationScanSuggestion(string LogicalPath, string BaseAssetId,
     string BaseCulture, IReadOnlyDictionary<string, string> Variants);
-public sealed record AudioLocalizationScanPreview(IReadOnlyList<AudioLocalizationScanSuggestion> Suggestions,
-    IReadOnlyList<AudioLocalizationScanItem> Items)
+public sealed record ResourceLocalizationScanPreview(IReadOnlyList<ResourceLocalizationScanSuggestion> Suggestions,
+    IReadOnlyList<ResourceLocalizationScanItem> Items)
 {
     public bool HasChanges => Suggestions.Any(suggestion => suggestion.Variants.Count > 0);
 }
-public sealed record AudioLocalizationSnapshot(IReadOnlyList<string> Languages,
-    IReadOnlyList<AudioLocalizationRow> Rows, IReadOnlyList<AudioLocalizationAsset> Assets);
+public sealed record ResourceLocalizationSnapshot(IReadOnlyList<string> Languages,
+    IReadOnlyList<ResourceLocalizationRow> Rows, IReadOnlyList<ResourceLocalizationAsset> Assets);
 
-/// <summary>Edits the project audio catalog through the normal localization file/history path.</summary>
-public sealed class AudioLocalizationAuthoringService(IProjectContentSession content, LocalizationDocumentStore store,
+/// <summary>Edits the project resource catalog through the normal localization file/history path.</summary>
+public sealed class ResourceLocalizationAuthoringService(IProjectContentSession content, LocalizationDocumentStore store,
     LocalizationAuthoringService authoring, IAssetManager assets, IProjectService projects)
 {
-    private const string CatalogPath = LocalizationJson.AudioCatalogPath;
+    private const string CatalogPath = LocalizationJson.ResourceCatalogPath;
     private readonly SemaphoreSlim _writes = new(1, 1);
     public IProjectContentSession Content => content;
 
-    public async Task<AudioLocalizationSnapshot> ReadAsync(CancellationToken cancellationToken = default)
+    public async Task<ResourceLocalizationSnapshot> ReadAsync(CancellationToken cancellationToken = default)
     {
         Active();
         var configuration = projects.Current!.Configuration.ReadDefaultOptions();
         var cultures = new List<string> { configuration.TargetLocale.Code };
         cultures.AddRange(configuration.AvailableLocales.Select(locale => locale.Code));
         var file = store.CaptureFile(CatalogPath);
-        var catalog = AudioAssetLocalizationCatalog.Parse(LocalizationJson.Decode(file.Data));
+        var catalog = ResourceAssetLocalizationCatalog.Parse(LocalizationJson.Decode(file.Data));
         cultures.AddRange(catalog.Entries.Select(entry => entry.BaseCulture));
         cultures.AddRange(catalog.Entries.SelectMany(entry => entry.Variants.Keys));
         var languages = cultures.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        var gameFiles = await assets.GetFilesAsync("audio", cancellationToken);
-        var options = gameFiles.Select(file => new AudioLocalizationAsset(file.Id, file.Path.Replace('\\', '/')))
+        var gameFiles = await assets.GetFilesAsync(ct: cancellationToken);
+        var options = gameFiles.Select(file => new ResourceLocalizationAsset(file.Id, file.Path.Replace('\\', '/'), file.TypeId))
             .OrderBy(asset => asset.Path, StringComparer.OrdinalIgnoreCase).ToArray();
-        var selectableAssets = new[] { new AudioLocalizationAsset("", "—") }.Concat(options).ToArray();
+        var emptyAsset = new ResourceLocalizationAsset("", "—");
         var optionById = options.ToDictionary(option => option.Id, StringComparer.OrdinalIgnoreCase);
-        var rows = catalog.Entries.Select(entry => new AudioLocalizationRow(entry.AssetId,
+        var rows = catalog.Entries.Select(entry => new ResourceLocalizationRow(entry.AssetId,
             optionById.GetValueOrDefault(entry.AssetId)?.Path ?? entry.AssetId,
+            optionById.GetValueOrDefault(entry.AssetId)?.TypeId ?? "unknown",
             languages.Select(culture =>
             {
+                var baseAsset = optionById.GetValueOrDefault(entry.AssetId);
+                var sameTypeAssets = baseAsset is null ? [] : options.Where(option => option.TypeId.Equals(baseAsset.TypeId, StringComparison.OrdinalIgnoreCase)).ToArray();
+                var selectableAssets = new[] { emptyAsset }.Concat(sameTypeAssets).ToArray();
                 var assetId = culture.Equals(entry.BaseCulture, StringComparison.OrdinalIgnoreCase)
                     ? entry.AssetId : entry.Variants.GetValueOrDefault(culture);
-                var cellAssets = assetId is not null && !optionById.ContainsKey(assetId)
-                    ? selectableAssets.Append(new AudioLocalizationAsset(assetId, $"[missing] {assetId}")).ToArray()
+                var cellAssets = assetId is not null && !sameTypeAssets.Any(option => option.Id.Equals(assetId, StringComparison.OrdinalIgnoreCase))
+                    ? selectableAssets.Append(new ResourceLocalizationAsset(assetId, $"[missing] {assetId}", baseAsset?.TypeId ?? "unknown")).ToArray()
                     : selectableAssets;
-                return new AudioLocalizationCell(culture, assetId,
+                return new ResourceLocalizationCell(culture, assetId,
                     !culture.Equals(entry.BaseCulture, StringComparison.OrdinalIgnoreCase), cellAssets);
             }).ToArray()))
-            .OrderBy(row => row.Path, StringComparer.OrdinalIgnoreCase).ToArray();
+            .OrderBy(row => row.TypeId, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(row => row.Path, StringComparer.OrdinalIgnoreCase).ToArray();
         return new(languages, rows, options);
     }
 
@@ -80,52 +85,62 @@ public sealed class AudioLocalizationAuthoringService(IProjectContentSession con
             var snapshot = await ReadAsync(cancellationToken);
             var row = snapshot.Rows.Single(item => item.AssetId.Equals(baseAssetId, StringComparison.OrdinalIgnoreCase));
             var cell = row.Cells.Single(item => item.Culture.Equals(culture, StringComparison.OrdinalIgnoreCase));
-            if (!cell.IsEditable) throw new InvalidOperationException("The base audio resource cannot be replaced in its own culture column.");
+            if (!cell.IsEditable) throw new InvalidOperationException("The base resource cannot be replaced in its own culture column.");
             if (assetId is not null && !snapshot.Assets.Any(asset => asset.Id.Equals(assetId, StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidDataException($"Audio resource '{assetId}' is not available in the project.");
+                throw new InvalidDataException($"Resource '{assetId}' is not available in the project.");
+            if (assetId is not null)
+            {
+                var baseType = snapshot.Assets.Single(asset => asset.Id.Equals(baseAssetId, StringComparison.OrdinalIgnoreCase)).TypeId;
+                var variantType = snapshot.Assets.Single(asset => asset.Id.Equals(assetId, StringComparison.OrdinalIgnoreCase)).TypeId;
+                if (!baseType.Equals(variantType, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException($"Resource localization requires matching resource types. '{baseAssetId}' is '{baseType}' and '{assetId}' is '{variantType}'.");
+            }
             await content.CommitDraftsAsync();
             var file = store.CaptureFile(CatalogPath);
-            var catalog = AudioAssetLocalizationCatalog.Parse(LocalizationJson.Decode(file.Data));
+            var catalog = ResourceAssetLocalizationCatalog.Parse(LocalizationJson.Decode(file.Data));
             var entries = catalog.Entries.ToDictionary(entry => entry.AssetId, StringComparer.OrdinalIgnoreCase);
-            if (!entries.TryGetValue(baseAssetId, out var current)) throw new InvalidOperationException("The audio localization row no longer exists.");
+            if (!entries.TryGetValue(baseAssetId, out var current)) throw new InvalidOperationException("The resource localization row no longer exists.");
             var variants = new Dictionary<string, string>(current.Variants, StringComparer.OrdinalIgnoreCase);
             if (assetId is null) variants.Remove(culture);
             else variants[culture] = assetId;
             entries[baseAssetId] = new(current.AssetId, current.BaseCulture, variants);
-            var after = new AudioAssetLocalizationCatalog(entries.Values).ToJson();
+            var after = new ResourceAssetLocalizationCatalog(entries.Values).ToJson();
             await authoring.ApplyAsync(store.Prepare(new LocalizationFilePatch(file, Encoding.UTF8.GetBytes(after))),
                 $"{row.Path} · {culture}", "History.GameText");
         }
         finally { _writes.Release(); }
     }
 
-    public async Task<AudioLocalizationScanPreview> ScanAsync(CancellationToken cancellationToken = default)
+    public async Task<ResourceLocalizationScanPreview> ScanAsync(CancellationToken cancellationToken = default)
     {
         Active();
         var baseCulture = projects.Current!.Configuration.ReadDefaultOptions().TargetLocale.Code;
         var snapshot = await ReadAsync(cancellationToken);
-        var fileGroups = new Dictionary<string, Dictionary<string, List<AudioLocalizationAsset>>>(StringComparer.OrdinalIgnoreCase);
+        var fileGroups = new Dictionary<(string TypeId, string LogicalPath), Dictionary<string, List<ResourceLocalizationAsset>>>();
         foreach (var asset in snapshot.Assets)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var tagged = AudioLocalizationFileNameScanner.Identify(asset.Path);
+            var tagged = ResourceLocalizationFileNameScanner.Identify(asset.Path);
             var culture = tagged.Culture ?? baseCulture;
-            if (!fileGroups.TryGetValue(tagged.LogicalPath, out var byCulture)) fileGroups.Add(tagged.LogicalPath, byCulture = new(StringComparer.OrdinalIgnoreCase));
+            var group = (asset.TypeId, tagged.LogicalPath);
+            if (!fileGroups.TryGetValue(group, out var byCulture)) fileGroups.Add(group, byCulture = new(StringComparer.OrdinalIgnoreCase));
             if (!byCulture.TryGetValue(culture, out var candidates)) byCulture.Add(culture, candidates = []);
             candidates.Add(asset);
         }
 
-        var catalog = AudioAssetLocalizationCatalog.Parse(LocalizationJson.Decode(store.CaptureFile(CatalogPath).Data));
+        var catalog = ResourceAssetLocalizationCatalog.Parse(LocalizationJson.Decode(store.CaptureFile(CatalogPath).Data));
         var entries = catalog.Entries.ToDictionary(entry => entry.AssetId, StringComparer.OrdinalIgnoreCase);
-        var suggestions = new List<AudioLocalizationScanSuggestion>();
-        var items = new List<AudioLocalizationScanItem>();
-        foreach (var (logicalPath, byCulture) in fileGroups.OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase))
+        var suggestions = new List<ResourceLocalizationScanSuggestion>();
+        var items = new List<ResourceLocalizationScanItem>();
+        foreach (var (group, byCulture) in fileGroups.OrderBy(group => group.Key.TypeId, StringComparer.OrdinalIgnoreCase)
+                     .ThenBy(group => group.Key.LogicalPath, StringComparer.OrdinalIgnoreCase))
         {
+            var logicalPath = $"{group.TypeId}: {group.LogicalPath}";
             var baseCandidates = byCulture.GetValueOrDefault(baseCulture) ?? [];
             if (baseCandidates.Count != 1)
             {
                 items.Add(new(logicalPath, baseCandidates.Count == 0 ? "missing-base" : "ambiguous-base",
-                    baseCandidates.Count == 0 ? $"No '{baseCulture}' base audio was found." : $"Multiple '{baseCulture}' base audio files match this name."));
+                    baseCandidates.Count == 0 ? $"No '{baseCulture}' base resource was found." : $"Multiple '{baseCulture}' base resources match this name."));
                 continue;
             }
 
@@ -148,7 +163,7 @@ public sealed class AudioLocalizationAuthoringService(IProjectContentSession con
         return new(suggestions, items);
     }
 
-    public async Task ApplyScanAsync(AudioLocalizationScanPreview preview, CancellationToken cancellationToken = default)
+    public async Task ApplyScanAsync(ResourceLocalizationScanPreview preview, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(preview);
         await _writes.WaitAsync(cancellationToken);
@@ -161,41 +176,41 @@ public sealed class AudioLocalizationAuthoringService(IProjectContentSession con
                 throw new InvalidOperationException("The project default language changed after the scan. Scan again before applying suggestions.");
             await content.CommitDraftsAsync();
             var file = store.CaptureFile(CatalogPath);
-            var catalog = AudioAssetLocalizationCatalog.Parse(LocalizationJson.Decode(file.Data));
-            var available = (await assets.GetFilesAsync("audio", cancellationToken)).ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase);
+            var catalog = ResourceAssetLocalizationCatalog.Parse(LocalizationJson.Decode(file.Data));
+            var available = (await assets.GetFilesAsync(ct: cancellationToken)).ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase);
             var entries = catalog.Entries.ToDictionary(entry => entry.AssetId, StringComparer.OrdinalIgnoreCase);
             foreach (var suggestion in preview.Suggestions)
             {
-                if (!available.ContainsKey(suggestion.BaseAssetId)) continue;
+                if (!available.TryGetValue(suggestion.BaseAssetId, out var baseFile)) continue;
                 if (!entries.TryGetValue(suggestion.BaseAssetId, out var entry))
                     entry = new(suggestion.BaseAssetId, suggestion.BaseCulture, new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
                 var variants = new Dictionary<string, string>(entry.Variants, StringComparer.OrdinalIgnoreCase);
                 foreach (var (culture, id) in suggestion.Variants)
                 {
                     if (culture.Equals(entry.BaseCulture, StringComparison.OrdinalIgnoreCase) || variants.ContainsKey(culture)) continue;
-                    if (available.ContainsKey(id)) variants.Add(culture, id);
+                    if (available.TryGetValue(id, out var variantFile) && variantFile.TypeId.Equals(baseFile.TypeId, StringComparison.OrdinalIgnoreCase)) variants.Add(culture, id);
                 }
                 entries[suggestion.BaseAssetId] = entry with { Variants = variants };
             }
-            var after = new AudioAssetLocalizationCatalog(entries.Values).ToJson();
+            var after = new ResourceAssetLocalizationCatalog(entries.Values).ToJson();
             if (after == LocalizationJson.Decode(file.Data)) return;
             await authoring.ApplyAsync(store.Prepare(new LocalizationFilePatch(file, Encoding.UTF8.GetBytes(after))),
-                "Audio resource scan", "History.GameText");
+                "Resource scan", "History.GameText");
         }
         finally { _writes.Release(); }
     }
 
     private void Active()
     {
-        if (projects.Current is null || content.RepairRequired) throw new InvalidOperationException("Audio localization is unavailable without an editable project.");
+        if (projects.Current is null || content.RepairRequired) throw new InvalidOperationException("Resource localization is unavailable without an editable project.");
     }
 }
 
-public sealed record AudioLocalizationFileIdentity(string LogicalPath, string? Culture);
+public sealed record ResourceLocalizationFileIdentity(string LogicalPath, string? Culture);
 
-public static class AudioLocalizationFileNameScanner
+public static class ResourceLocalizationFileNameScanner
 {
-    public static AudioLocalizationFileIdentity Identify(string path)
+    public static ResourceLocalizationFileIdentity Identify(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var parts = path.Replace('\\', '/').Split('/');
