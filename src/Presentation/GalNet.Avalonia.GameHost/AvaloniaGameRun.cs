@@ -81,7 +81,12 @@ internal sealed class AvaloniaGameRun : IGameRun, IParameterizedGameRun
             (registration, presentation) => options.ConfigureExecution(registration, presentation, page, resources.Content),
             graph.Nodes.OfType<GalNet.Core.Graph.Group>()
                 .SelectMany(group => group.Entries).Select(entry => entry.Type), options.Presentation, mediaRuntime.Instance,
-            audioConfiguration: audioConfiguration, cancellationToken: cancellationToken, mediaFactory: mediaRuntime.Factory);
+            audioConfiguration: audioConfiguration, cancellationToken: cancellationToken, mediaFactory: mediaRuntime.Factory,
+            audioAssets: resources.Content.Localization.AudioAssets,
+            currentCulture: () => textResolver is IPlayerLocalization playerLocalization
+                ? playerLocalization.CultureService.CurrentCulture.Name
+                : resources.Content.Localization.DefaultCulture,
+            defaultCulture: resources.Content.Localization.DefaultCulture);
         GameRun? run = null;
         AvaloniaGameRun? adapter = null;
         try

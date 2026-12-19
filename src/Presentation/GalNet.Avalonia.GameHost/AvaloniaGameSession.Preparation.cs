@@ -38,8 +38,15 @@ public partial class AvaloniaGameSession
                     _options.ConfirmReadProgressRecoveryAsync, cancellationToken).ConfigureAwait(false)
                 : await FilePlayerSession.OpenUsingProfileAsync(profile, resources.Content.Gallery, options.SaveSlotCount,
                     _options.ConfirmReadProgressRecoveryAsync, cancellationToken).ConfigureAwait(false);
+            var audioAssets = resources.Content.Localization.AudioAssets;
+            var defaultCulture = resources.Content.Localization.DefaultCulture;
+            var galleryAudioIds = resources.Content.Gallery.Items.Select(item => item.ResourceId)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             gallery = await AssetGalleryResourceResolver.CreateAsync(resources.Assets,
-                resources.Content.Gallery, cancellationToken, resources.MediaFiles).ConfigureAwait(false);
+                resources.Content.Gallery, cancellationToken, resources.MediaFiles,
+                resourceId => audioAssets.ResolveAssetId(resourceId, _localization.CultureService.CurrentCulture.Name, defaultCulture),
+                audioAssets.Entries.Where(entry => galleryAudioIds.Contains(entry.AssetId))
+                    .SelectMany(entry => entry.Variants.Values)).ConfigureAwait(false);
             cancellationToken.ThrowIfCancellationRequested();
             return (resources, options, visuals, player, gallery, profileDirectory);
         }

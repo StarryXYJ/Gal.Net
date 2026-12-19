@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GalNet.Editor.ViewModels" xmlns:services="using:GalNet.Editor.Services"
+             xmlns:loc="clr-namespace:GalNet.Editor.MarkupExtensions"
+             x:Class="GalNet.Editor.Views.AudioLocalizationPanelView" x:DataType="vm:AudioLocalizationPanelViewModel">
+  <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="8" RowSpacing="8">
+    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+      <TextBox Text="{Binding Search}" PlaceholderText="{loc:Localize AudioLocalization.Search}"/>
+      <Button Grid.Column="1" Content="{loc:Localize AudioLocalization.Scan}" Command="{Binding ScanCommand}" IsEnabled="{Binding !Busy}"/>
+      <Button Grid.Column="2" Content="{loc:Localize AudioLocalization.Refresh}" Command="{Binding RefreshCommand}" IsEnabled="{Binding !Busy}"/>
+      <Button Grid.Column="3" Content="{loc:Localize AudioLocalization.Apply}" Command="{Binding ApplyScanCommand}" IsVisible="{Binding HasScan}" IsEnabled="{Binding CanApplyScan}"/>
+    </Grid>
+    <StackPanel Grid.Row="1" IsVisible="{Binding HasScan}" Spacing="4">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="{loc:Localize AudioLocalization.Preview}" FontWeight="SemiBold"/>
+        <Button Grid.Column="1" Content="{loc:Localize AudioLocalization.Cancel}" Command="{Binding CancelScanCommand}"/>
+      </Grid>
+      <ListBox ItemsSource="{Binding ScanItems}" MaxHeight="150">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:AudioLocalizationPreviewItemViewModel">
+            <Grid ColumnDefinitions="*,120,*" ColumnSpacing="8">
+              <TextBlock Text="{Binding LogicalPath}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding LogicalPath}"/>
+              <TextBlock Grid.Column="1" Text="{Binding Status}" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Grid.Column="2" Text="{Binding Details}" TextWrapping="Wrap"/>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </StackPanel>
+    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+      <StackPanel MinWidth="600">
+        <Grid ColumnDefinitions="300,*" Background="{DynamicResource SemiColorBackground0}" MinHeight="38">
+          <TextBlock Text="{loc:Localize AudioLocalization.Resource}" Margin="8,4" VerticalAlignment="Center"/>
+          <ItemsControl Grid.Column="1" ItemsSource="{Binding Languages}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Width="260" Margin="6,4" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/></DataTemplate></ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Grid>
+        <ListBox ItemsSource="{Binding Rows}" Padding="0">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:AudioLocalizationRowViewModel">
+              <Grid ColumnDefinitions="300,*" MinHeight="52">
+                <StackPanel Margin="8,4" VerticalAlignment="Center" Spacing="2">
+                  <TextBlock Text="{Binding Path}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding AssetId}"/>
+                  <TextBlock Text="{Binding AssetId}" FontSize="{DynamicResource Editor.Font.Caption}" Foreground="{DynamicResource SemiColorText2}" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <ItemsControl Grid.Column="1" ItemsSource="{Binding Cells}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AudioLocalizationCellViewModel">
+                      <ComboBox Width="248" Margin="6,4" ItemsSource="{Binding Assets}"
+                                SelectedValue="{Binding AssetId, Mode=TwoWay}" SelectedValueBinding="{Binding Id}"
+                                IsEnabled="{Binding IsEditable}" MinWidth="120">
+                        <ComboBox.ItemTemplate><DataTemplate x:DataType="services:AudioLocalizationAsset"><TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Id}"/></DataTemplate></ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </StackPanel>
+    </ScrollViewer>
+    <TextBlock Grid.Row="3" Text="{Binding Message}" TextWrapping="Wrap" Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"/>
+  </Grid>
+</UserControl>

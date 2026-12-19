@@ -10,7 +10,7 @@ using Avalonia.Threading;
 namespace GalNet.Avalonia.GameView.Services;
 
 /// <summary>Scoped media session used by the default Gallery pages.</summary>
-public sealed class GalleryMediaService(IGameSessionService session, LibVlcFactory? mediaFactory = null, GalNet.Core.Services.ITextResolver? text = null, IGalleryAudioBackend? audioBackend = null) : IDisposable
+public sealed class GalleryMediaService(IGameSessionService session, LibVlcFactory? mediaFactory = null, GalNet.Core.Services.ITextResolver? text = null, IGalleryAudioBackend? audioBackend = null) : IDisposable, IAsyncDisposable
 {
     private LibVLC? _libVlc;
     private IGalleryAudioBackend? _audioPlayer;
@@ -22,6 +22,7 @@ public sealed class GalleryMediaService(IGameSessionService session, LibVlcFacto
     private DispatcherTimer? _audioTimer;
     private int _audioGeneration;
     private bool _disposed;
+    private Task? _disposeTask;
     private sealed class AudioPreviewState(string resourceId)
     {
         public string ResourceId { get; } = resourceId;
@@ -289,16 +290,19 @@ public sealed class GalleryMediaService(IGameSessionService session, LibVlcFacto
     public string? ResolvePath(string resourceId) =>
         (session as IGameGallerySession)?.GalleryResources?.ResolvePath(resourceId);
 
-    public void Dispose()
+    public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
+
+    public ValueTask DisposeAsync() => new(_disposeTask ??= DisposeCoreAsync());
+
+    private async Task DisposeCoreAsync()
     {
-        if (_disposed) return;
         _disposed = true;
         _audioLifetime.Cancel();
         _audioTimer?.Stop();
         _audioPlayer?.Stop();
         StopVideo();
         _audioLifetime.Dispose();
-        _thumbnails.Dispose();
+        await _thumbnails.DisposeAsync().ConfigureAwait(false);
         _libVlc?.Dispose();
     }
 
