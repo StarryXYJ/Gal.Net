@@ -6,7 +6,7 @@ using SkiaSharp;
 namespace GalNet.Avalonia.GameView.Services;
 
 /// <summary>Owns thumbnail extraction and its temporary cache independently of Gallery playback.</summary>
-internal sealed class GalleryThumbnailService(LibVlcFactory mediaFactory) : IDisposable
+internal sealed class GalleryThumbnailService(LibVlcFactory mediaFactory) : IDisposable, IAsyncDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _lifetime = new();
@@ -14,6 +14,7 @@ internal sealed class GalleryThumbnailService(LibVlcFactory mediaFactory) : IDis
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "GalNet", "GalleryThumbnails", Guid.NewGuid().ToString("N"));
     private LibVLC? _vlc;
     private bool _disposed;
+    private Task? _disposeTask;
 
     public async Task<string?> CreateAsync(string sourcePath, CancellationToken cancellationToken)
     {
@@ -53,12 +54,15 @@ internal sealed class GalleryThumbnailService(LibVlcFactory mediaFactory) : IDis
         finally { _gate.Release(); }
     }
 
-    public void Dispose()
+    public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
+
+    public ValueTask DisposeAsync() => new(_disposeTask ??= DisposeCoreAsync());
+
+    private async Task DisposeCoreAsync()
     {
-        if (_disposed) return;
         _disposed = true;
         _lifetime.Cancel();
-        _gate.Wait();
+        await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
             _vlc?.Dispose();
