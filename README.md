@@ -2,6 +2,36 @@
 
 GalNet 是一个基于 .NET 的视觉小说（Galgame）引擎与编辑器项目。它将剧情运行时、资源与内容存储、呈现抽象以及 Avalonia 编辑器分层，以支持可扩展的叙事游戏制作与发布。
 
+GalNet 由三个可独立迭代的部分组成。内容项目保存剧情 Graph、Group、资源、文本、本地化和项目契约。Editor 与 Headless CLI 负责创作、检查、编译和导出。应用项目提供玩家界面、媒体后端、输入、存档和平台入口，`Templates/GameApp` 可以作为独立游戏应用的起点。
+
+## 功能概览
+
+### 可视化剧情创作
+
+Editor 提供节点图、Group 编辑器、Entry 参数面板、资源管理、变量和角色编辑、本地化表格、演出预设、外部调试与内容分包。Graph 适合表达线性剧情、选择分支和条件路由，Group 负责组织可复用的剧情片段。
+
+![GalNet Editor 的节点图与问题面板](docs/_assets/editor-node-graph.jpg)
+
+### 内容与演出系统
+
+运行时支持对白、文本卡、角色立绘和差分图、音频、视频、场景目标、转场、遮罩、天气粒子、Shader 效果、变量、存档、对白历史和 Gallery。`GameTestCase` 是可直接运行的演示工程，也用于展示默认视觉资源和回归场景。
+
+### 本地化与调试闭环
+
+项目文本、资源名和角色内容可以在 Editor 中维护多语言表格。Headless CLI 提供无 GUI 的检查、查询、编辑、编译和导出入口。宿主调试支持保存/构建、运行映射、日志转发、变量查看和内容热重载。
+
+![GalNet Editor 的本地化表格与运行预览](docs/_assets/editor-localization-and-preview.jpg)
+
+### 跨平台玩家应用
+
+CrossPlatform Sample 共享同一套游戏页面和玩家状态，由桌面、Android、iOS 与 Browser 工程提供平台入口。当前工程覆盖 Windows x64、Linux x64、Android、iOS、macOS 和 Browser 的构建接入路径。Windows 和 Linux 有独立运行证据，Android 有双 ABI、NativeAOT、内容载荷和 16 KB ELF 对齐验证。macOS、iOS、Browser 仍需要各自的实机、签名或浏览器能力验收，详见[平台支持与验证范围](docs/manual/sample/platform-support.md)。
+
+![GalNet Sample 的运行画面](docs/_assets/player-showcase.jpg)
+
+### 内容与应用分离
+
+内容包可以独立检查和导出，再与目标应用组合。应用提供实际的 Entry 执行实现和平台能力，内容包不携带契约 DLL 身份清单。这样可以分别维护剧情内容、玩家 UI、媒体后端和发布矩阵，也便于使用自定义宿主接入项目逻辑。
+
 项目正处于快速迭代阶段：公开 API、项目格式和编辑器工作流都可能调整。从[快速开始](docs/quick-start/README.md)运行示例或创建项目；[文档首页](docs/README.md)按 Editor 使用、Sample 使用、项目扩展、发布和技术规范分类。文档以对应源码版本为准。
 
 ## 环境要求
