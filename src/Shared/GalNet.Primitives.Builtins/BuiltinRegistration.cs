@@ -34,12 +34,12 @@ public static class BuiltinRegistration
         BuiltinAudioModule? audioModule = null,
         ImageVariantsCatalog? imageVariants = null,
         BuiltinCustomActionModule? customActions = null,
-        AudioConfiguration? audioConfiguration = null)
+        AudioConfiguration? audioConfiguration = null, ILive2DPresenter? live2DPresenter = null)
     {
         registration.AddBuiltinSchemas();
         return registration.AddBuiltinImplementations(registration.BuildCatalog(),
             dialoguePresenter, layerPresenter, animationPresenter, effectPresenter, gallery,
-            particlePresenter, nvlPresenter, audioHost, videoPresenter, characters, audioModule, imageVariants, customActions, audioConfiguration);
+            particlePresenter, nvlPresenter, audioHost, videoPresenter, characters, audioModule, imageVariants, customActions, audioConfiguration, live2DPresenter);
     }
 
     /// <summary>Registers logical implementations. Optional presenters select state-only/headless operation.</summary>
@@ -59,14 +59,14 @@ public static class BuiltinRegistration
         BuiltinAudioModule? audioModule = null,
         ImageVariantsCatalog? imageVariants = null,
         BuiltinCustomActionModule? customActions = null,
-        AudioConfiguration? audioConfiguration = null)
+        AudioConfiguration? audioConfiguration = null, ILive2DPresenter? live2DPresenter = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         var audio = audioModule ?? new BuiltinAudioModule(audioHost, configuration: audioConfiguration);
         IPrimitiveModule[] modules =
         [
             new BuiltinDialogueModule(dialoguePresenter, characters), new BuiltinNvlModule(nvlPresenter),
-            new BuiltinLayerModule(layerPresenter, imageVariants), new BuiltinAnimationModule(animationPresenter, layerPresenter, effectPresenter, particlePresenter, audio),
+            new BuiltinLayerModule(layerPresenter, imageVariants, live2DPresenter), new BuiltinLive2DModule(layerPresenter, live2DPresenter), new BuiltinAnimationModule(animationPresenter, layerPresenter, effectPresenter, particlePresenter, audio),
             audio, new BuiltinVideoModule(videoPresenter),
             new BuiltinEffectModule(effectPresenter), new BuiltinParticleModule(particlePresenter),
             new BuiltinFlowModule(), new BuiltinVariableModule(), new BuiltinGalleryModule(gallery),

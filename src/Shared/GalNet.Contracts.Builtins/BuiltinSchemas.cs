@@ -13,6 +13,7 @@ public static class BuiltinSchemas
         CreateDialogueModule(),
         CreateNvlModule(),
         CreateLayersModule(),
+        CreateLive2DModule(),
         CreateAnimationsModule(),
         CreateAudioModule(),
         CreateVideoModule(),
@@ -51,6 +52,14 @@ public static class BuiltinSchemas
         DefaultPrimitiveEntryBase.ForDto<LayerReplaceOptions>(BuiltinEntryIds.ReplaceLayer),
         DefaultPrimitiveEntryBase.ForDto<VariantsShowOptions>(BuiltinEntryIds.ShowVariants, VariantsArgumentValidation.Show, validatePartialArguments: static _ => { }),
         DefaultPrimitiveEntryBase.ForDto<VariantsSelectOptions>(BuiltinEntryIds.SelectVariants, VariantsArgumentValidation.Select, validatePartialArguments: static _ => { })
+    ]);
+
+    public static IEntryModule CreateLive2DModule() => new DefaultEntryModule("live2d",
+    [
+        DefaultPrimitiveEntryBase.ForDto<Live2DShowOptions>(BuiltinEntryIds.ShowLive2D, BuiltinArgumentValidation.ValidateLayerObjects),
+        DefaultPrimitiveEntryBase.ForDto<LayerHandleOptions>(BuiltinEntryIds.HideLive2D),
+        DefaultPrimitiveEntryBase.ForDto<Live2DExpressionOptions>(BuiltinEntryIds.Live2DExpression),
+        DefaultPrimitiveEntryBase.ForDto<Live2DMotionOptions>(BuiltinEntryIds.Live2DMotion)
     ]);
 
     public static IEntryModule CreateAnimationsModule() => new DefaultEntryModule("animations",

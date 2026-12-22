@@ -10,6 +10,8 @@ internal static class LayerVariantsRuntime
 {
     public static void ValidateShape(Layer layer)
     {
+        if (layer.Live2D is not null && (layer.IsVideo || layer.Color is not null || layer.Flipbook is not null || layer.Variants is not null || string.IsNullOrWhiteSpace(layer.AssetId)))
+            throw new InvalidDataException($"Layer '{layer.Id}' has invalid or conflicting Live2D state.");
         if (layer.Variants is not { } state) return;
         if (layer.IsVideo || layer.Color is not null || layer.Flipbook is not null
             || string.IsNullOrWhiteSpace(state.AssetId) || string.IsNullOrEmpty(state.VariantKey) || string.IsNullOrWhiteSpace(layer.AssetId)

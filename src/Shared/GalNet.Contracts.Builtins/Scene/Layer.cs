@@ -27,6 +27,9 @@ public sealed class Layer : AnimatableSceneInstance
     /// <summary>Video sources restart from zero when a stable scene is restored.</summary>
     public bool IsVideo { get; set; }
 
+    /// <summary>Live2D source and persistent expression; motions restart from idle on restore.</summary>
+    public Live2DLayerState? Live2D { get; set; }
+
     /// <summary>Optional sprite-sheet source. When absent, <see cref="AssetId"/> represents one static image.</summary>
     public FlipbookDefinition? Flipbook { get; set; }
 
@@ -107,4 +110,9 @@ public sealed class Layer : AnimatableSceneInstance
     /// <summary>Checks the portable hexadecimal color syntax supported by color layers.</summary>
     public static bool IsValidColor(string? value) => value is { Length: 7 or 9 } && value[0] == '#' && value[1..].All(Uri.IsHexDigit);
 
+}
+
+public sealed class Live2DLayerState
+{
+    public string? Expression { get; set; }
 }

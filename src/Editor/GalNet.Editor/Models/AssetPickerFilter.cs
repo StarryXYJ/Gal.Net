@@ -8,7 +8,8 @@ public enum AssetPickerFilter
     Video,
     EffectProgram,
     Text,
-    ImageVariants
+    ImageVariants,
+    Live2D
 }
 
 public static class AssetPickerTextFileExtensions

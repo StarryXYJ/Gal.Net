@@ -7,7 +7,7 @@ using GalNet.Presentation.Abstractions.View;
 
 namespace GalNet.Primitives.Builtins;
 
-public sealed class BuiltinLayerModule(ILayerPresenter? presenter = null, ImageVariantsCatalog? imageVariants = null) : PrimitiveModule(
+public sealed class BuiltinLayerModule(ILayerPresenter? presenter = null, ImageVariantsCatalog? imageVariants = null, ILive2DPresenter? live2D = null) : PrimitiveModule(
     registry =>
     {
         var variants = imageVariants ?? ImageVariantsCatalog.Empty;
@@ -15,16 +15,23 @@ public sealed class BuiltinLayerModule(ILayerPresenter? presenter = null, ImageV
         {
             foreach (var layer in state.Table<Layer>().Values) LayerVariantsRuntime.ValidateContent(layer, variants);
         });
-        registry.State<Layer>(BuiltinJson.StateTypeInfo<Layer>(), "builtin.layers", value => value.Id, context =>
+        registry.State<Layer>(BuiltinJson.StateTypeInfo<Layer>(), "builtin.layers", value => value.Id, async context =>
         {
             foreach (var layer in context.Runtime.State.Table<Layer>().Values) LayerVariantsRuntime.ValidateContent(layer, variants);
-            if (presenter is null) return Task.CompletedTask;
             foreach (var layer in context.Runtime.State.Table<Layer>().Values.Where(value => !value.IsVideo && value.Visible))
             {
-                context.Own(() => { presenter.HideLayer(layer.Id); return Task.CompletedTask; });
-                presenter.ShowLayer(Request(layer));
+                if (layer.Live2D is not null)
+                {
+                    if (live2D is null) continue;
+                    context.Own(() => { presenter?.HideLayer(layer.Id); return Task.CompletedTask; });
+                    await live2D.ShowAsync(Request(layer), layer.Live2D.Expression, context.CancellationToken).ConfigureAwait(false);
+                }
+                else if (presenter is not null)
+                {
+                    context.Own(() => { presenter.HideLayer(layer.Id); return Task.CompletedTask; });
+                    presenter.ShowLayer(Request(layer));
+                }
             }
-            return Task.CompletedTask;
         }, validate: LayerVariantsRuntime.ValidateShape, version: 2, keySpace: BuiltinScene.KeySpace);
         registry.Register<VariantsShowOptions>(BuiltinEntryIds.ShowVariants, (context, options) => Immediate(context, presenter,
             target => LayerVariantsRuntime.Show(context, options, variants, target)));

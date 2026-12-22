@@ -20,6 +20,32 @@ public partial class LayerShowOptions
 }
 
 [GenerateFieldSchema]
+public partial class Live2DShowOptions
+{
+    [Common, Field(0, Required = true, AllowNull = false, EditorId = ValueEditorIds.Text)] public string HandleId { get; set; } = "";
+    [Common, Field(1, Required = true, AllowNull = false, EditorId = "entry.live2dasset", ResourceTypeId = "live2d")] public string AssetId { get; set; } = "";
+    [Field(2, DefaultJson = "{}", EditorId = ValueEditorIds.Json, StructureType = typeof(LayerTransform), StructureIgnoresCase = true)] public JsonElement Transform { get; set; }
+    [Field(3, EditorId = ValueEditorIds.Numeric)] public float Z { get; set; }
+    [Field(4, Minimum = 0, Maximum = 1, EditorId = ValueEditorIds.Numeric)] public float Opacity { get; set; } = 1;
+    [Field(5, AllowNull = true, EditorId = ValueEditorIds.Choice), JsonConverter(typeof(StringEnumValueConverter<LayerDisplayMode>))] public LayerDisplayMode? DisplayMode { get; set; } = LayerDisplayMode.Native;
+}
+
+[GenerateFieldSchema]
+public partial class Live2DExpressionOptions
+{
+    [Common, Field(0, Required = true, AllowNull = false, EditorId = ValueEditorIds.Text)] public string HandleId { get; set; } = "";
+    [Common, Field(1, Required = true, AllowNull = false, EditorId = ValueEditorIds.Text)] public string Expression { get; set; } = "";
+}
+
+[GenerateFieldSchema]
+public partial class Live2DMotionOptions
+{
+    [Common, Field(0, Required = true, AllowNull = false, EditorId = ValueEditorIds.Text)] public string HandleId { get; set; } = "";
+    [Common, Field(1, Required = true, AllowNull = false, EditorId = ValueEditorIds.Text)] public string Group { get; set; } = "";
+    [Field(2, Minimum = 0, EditorId = ValueEditorIds.Numeric)] public int Index { get; set; }
+}
+
+[GenerateFieldSchema]
 public partial class LayerColorOptions
 {
     [Field(5)] public bool Overlay { get; set; }
