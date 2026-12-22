@@ -28,6 +28,26 @@ public sealed partial class ProjectWorkspaceLifecycleTests
     }
 
     [Test]
+    public async Task ProjectValidationReportsLive2DChecksAndInvalidModels()
+    {
+        var output = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "../../../../../output", "live2d-validation-tests", Guid.NewGuid().ToString("N")));
+        try
+        {
+            using var services = Services();
+            var projects = services.GetRequiredService<IProjectService>();
+            var project = await projects.CreateAsync(output, "Live2D", new(), Contracts());
+            var path = Path.Combine(project.RootPath, "Assets", "bad.model3.json");
+            File.WriteAllText(path, "{}");
+            var validation = new ProjectValidationService(project.RootPath).Validate(structureOnly: true);
+            var report = (GalNet.Editor.Abstraction.Commands.ProjectValidationReport)validation.Data!;
+            Assert.That(report.Checks, Does.Contain("live2d"));
+            Assert.That(validation.Diagnostics.Any(item => item.Code == "live2d.invalid"), Is.True);
+            await projects.CloseAsync();
+        }
+        finally { if (Directory.Exists(output)) Directory.Delete(output, true); }
+    }
+
+    [Test]
     public async Task ImportingOneLive2DModelCopiesDependenciesAndUndoRedoKeepsTheCollection()
     {
         var output = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "../../../../../output", "live2d-import-tests", Guid.NewGuid().ToString("N")));

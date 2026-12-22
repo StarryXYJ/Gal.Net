@@ -109,7 +109,7 @@ public sealed class ProjectValidationService(string projectDirectory, string gra
         var checks = new List<string> { "raw-json", "duplicate-properties", "current-format", "stable-ids" };
         if (scope != "group") checks.AddRange(["graph-topology", "variable-definitions"]);
         if (scope != "group" && !structureOnly) checks.Add("graph-source-references");
-        if (scope == "project") checks.AddRange(["settings-json", "metadata-guid-and-adjacent-file", "image-variants"]);
+        if (scope == "project") checks.AddRange(["settings-json", "metadata-guid-and-adjacent-file", "image-variants", "live2d"]);
         if (!structureOnly) checks.Add("condition-syntax");
         if (!structureOnly && scope != "graph" && catalog is not null) checks.AddRange(["entry-parameters-and-contract-validator", "composite-compilation"]);
         var skipped = new List<string> { "runtime-expression-evaluation", "custom-code-references", "asset-payloads" };
