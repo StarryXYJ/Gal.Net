@@ -1,5 +1,13 @@
 # 跨平台后端接入
 
+## 可选 Live2D 后端
+
+需要 Live2D 的 Avalonia 宿主可以引用 `GalNet.Live2D.CSharp`，通过 `AvaloniaGamePresentationOptions.CreateLive2DBackend` 注册 `CSharpLive2DBackend(coreLibraryPath)`。工厂在 UI 线程运行，创建的后端由 presentation 拥有，可通过 `AvaloniaGamePresentation.Live2D` 获取。宿主需自行提供兼容 Cubism 5 R1 的 `Live2DCubismCore.dll`；该项目没有打包 Core。调用方也可以注册自己的 `ILive2DBackend`。未设置工厂时 `Live2D` 为 null；不引用该可选项目的应用不会获得 C# Live2D、OpenTK 或 Cubism Core 依赖。
+
+将 `Live2DFrameSource.Publish` 传给 `LoadAsync`，并将 `Live2DFrameSource.Frames` 设置到 `SceneLayerItem.FrameSource`，即可使用现有场景合成。帧通知从后端线程发出，宿主应合并通知并投递到 UI 线程，再调用该图层的 `NotifyFrameChanged()`。模型应先于后端释放，后端释放完成后再释放帧源；初始化失败、取消和关闭路径同样要等待清理。`Failed` 事件用于观察渲染线程的不可恢复错误。
+
+该后端已在 Windows x64 以本地 Haru 模型验证两个实例、表情、动作、取消、图层合成与释放。它目前要求本地完整模型目录；资源导入、PAK、剧情指令和读档恢复还需要宿主另行接入。其他平台及长期运行尚未验证。
+
 ## 配置、构建与边界
 
 默认 `galnet.project` section 版本为 2，使用 `audioBuses` / `audioTracks[].busId`。旧 section v1 被明确拒绝，需更新字段和版本；SEffect 旧 `trackId` 改为 `targetId`，旧 EQ 参数 `attenuationDb` 删除。音频轨道/效果状态表版本为 2，并新增 `builtin.audio.channels`，旧档不能混用。

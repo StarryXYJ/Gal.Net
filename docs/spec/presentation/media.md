@@ -1,5 +1,13 @@
 # 媒体后端契约
 
+## Live2D 后端
+
+`ILive2DBackend` 和 `ILive2DModel` 位于 Presentation.Abstractions。宿主自行选择实现并管理其生命周期，`LoadAsync` 接收本地 model3.json 路径，模型支持表情与动作控制。帧回调由后端线程调用，像素为从上到下的预乘 RGBA；接收方可以保留帧数组。后端用 `Failed` 报告不可恢复的渲染失败，宿主负责线程切换。完成模型释放后不再回调该模型；后端释放等待所有模型与渲染线程结束。
+
+Avalonia 的 `Live2DFrameSource` 将这些帧复制到 `SceneFrameSource`，宿主按现有动态帧方式通知 `SceneLayerItem`。`GalNet.Live2D.CSharp` 是单独引用的 Windows 后端，使用社区 C# Cubism 渲染器和外部提供的 Cubism 5 R1 兼容 Core。该实现要求在 Avalonia UI 线程创建，一个进程同时使用一个实例，模型和 OpenGL 资源由其渲染线程串行持有。Core 动态库在进程内保持加载，后续实例使用同一个库路径。
+
+当前契约面向宿主显式组合与本地模型文件。剧情指令、存档恢复、模型资源导入及 PAK 内模型依赖的加载尚未接入。
+
 ## 对象职责
 
 - 播放实例：资源、内容 gain、`fadeIn` / `fadeOut`、`loopCount`（0 为持续重复）和 `completion`（丢弃或重新入队）。替换时默认采用旧实例自己的淡出；显式 `audio.stop.fadeOut` 可覆盖。自然结尾淡出需要解码器提供时长。
