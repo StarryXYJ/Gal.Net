@@ -6,6 +6,8 @@
 
 Avalonia 的 `Live2DFrameSource` 将这些帧复制到 `SceneFrameSource`，宿主按现有动态帧方式通知 `SceneLayerItem`。`GalNet.Live2D.CSharp` 是单独引用的 Windows 后端，使用社区 C# Cubism 渲染器和外部提供的 Cubism 5 R1 兼容 Core。该实现要求在 Avalonia UI 线程创建，一个进程同时使用一个实例，模型和 OpenGL 资源由其渲染线程串行持有。Core 动态库在进程内保持加载，后续实例使用同一个库路径。
 
+`AvaloniaLive2DPresenter` 将模型和文件集合租约绑定到场景帧源：隐藏、替换和重置会触发清理，异步加载结束后仅能移除自己的图层。Live2D 状态作为可选字段保存在普通 Layer 中，恢复时先建立模型和表情，再恢复图层动画；动作进度不持久化。首版不提供 Live2D effect。
+
 当前契约面向宿主显式组合与本地模型文件。剧情指令、存档恢复、模型资源导入及 PAK 内模型依赖的加载尚未接入。
 
 ## 对象职责

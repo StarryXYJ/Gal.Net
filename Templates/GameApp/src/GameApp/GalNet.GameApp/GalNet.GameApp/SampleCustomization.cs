@@ -266,20 +266,20 @@ public static partial class SampleCustomization
             },
             ConfigureExecution = (registration, presentation, page, content) => ConfigureExecution(registration,
                 presentation.Presenters, page, content, presentation.Effects, presentation.Audio,
-                presentation.Video, presentation.AudioModule, presentation.ImageVariants, screenshotDirectory)
+                presentation.Video, presentation.AudioModule, presentation.ImageVariants, screenshotDirectory, presentation.Live2DPresenter)
         };
 
     public static void ConfigureExecution(
         GameRegistration registration, AvaloniaGamePresenters presenters, GamePage page,
         GameContent content, AvaloniaEffectRuntime? effects, IAudioPlaybackHost? audio,
         IVideoPresenter? video, BuiltinAudioModule? audioModule, GalNet.Contracts.Builtins.Variants.ImageVariantsCatalog? imageVariants = null,
-        Func<string, string>? screenshotDirectory = null)
+        Func<string, string>? screenshotDirectory = null, ILive2DPresenter? live2DPresenter = null)
     {
         registration.UseCatalog(new TargetProfileEntryCatalog(ProjectSchemas.Modules));
         registration.AddBuiltinImplementations(registration.BuildCatalog(),
             presenters.DialoguePresenter, presenters.LayerPresenter, presenters.AnimationPresenter,
             effects, content.Gallery, presenters.ParticlePresenter,
-            presenters.NvlPresenter, audio, video, content.Localization.Characters, audioModule, imageVariants);
+            presenters.NvlPresenter, audio, video, content.Localization.Characters, audioModule, imageVariants, live2DPresenter: live2DPresenter);
         ConfigureProjectExecution(registration, page, content, screenshotDirectory);
     }
 

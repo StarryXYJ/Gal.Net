@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using GalNet.Assets.Variants;
+using GalNet.Core.Assets;
 using GalNet.Editor.Abstraction.Documents;
 
 namespace GalNet.Editor.Shared.Services;
