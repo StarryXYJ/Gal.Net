@@ -12,6 +12,14 @@ namespace GeneralTest.Runtime;
 
 public sealed class Live2DRuntimeTests
 {
+    [Test]
+    public void ExistingRegistrationAndLayerConstructorSignaturesRemainAvailable()
+    {
+        Assert.That(typeof(BuiltinRegistration).GetMethods().Count(method => method.Name == "AddBuiltins" && method.GetParameters().Length == 15), Is.EqualTo(1));
+        Assert.That(typeof(BuiltinRegistration).GetMethods().Count(method => method.Name == "AddBuiltinImplementations" && method.GetParameters().Length == 16), Is.EqualTo(1));
+        Assert.That(typeof(BuiltinLayerModule).GetConstructor([typeof(ILayerPresenter), typeof(GalNet.Contracts.Builtins.Variants.ImageVariantsCatalog)]), Is.Not.Null);
+    }
+
     private static async Task Execute(CompositeGameView view, GameRuntime runtime, string type, object options, PrimitiveInvocationMode mode = PrimitiveInvocationMode.Normal)
     {
         var instance = view.Dispatch(new PrimitiveEntry(type, JsonSerializer.SerializeToElement(options)), runtime, default, mode);
@@ -23,7 +31,7 @@ public sealed class Live2DRuntimeTests
     public async Task Model_expression_and_layer_state_survive_restore(PrimitiveInvocationMode mode)
     {
         var presenter = new Presenter();
-        using var view = new GameRegistration().AddBuiltins(layerPresenter: presenter, live2DPresenter: presenter).BuildView();
+        using var view = new GameRegistration().AddBuiltinsWithLive2D(layerPresenter: presenter, live2DPresenter: presenter).BuildView();
         var runtime = new GameRuntime(null, "root", stateCatalog: view.StateCatalog);
         await Execute(view, runtime, BuiltinEntryIds.ShowLive2D, new { handleId = "hero", assetId = "model", transform = new { x = 42 }, opacity = .5 }, mode);
         await Execute(view, runtime, BuiltinEntryIds.Live2DExpression, new { handleId = "hero", expression = "smile" }, mode);
@@ -47,7 +55,7 @@ public sealed class Live2DRuntimeTests
     public async Task Failed_load_removes_its_layer()
     {
         var presenter = new Presenter { Fail = true };
-        using var view = new GameRegistration().AddBuiltins(layerPresenter: presenter, live2DPresenter: presenter).BuildView();
+        using var view = new GameRegistration().AddBuiltinsWithLive2D(layerPresenter: presenter, live2DPresenter: presenter).BuildView();
         var runtime = new GameRuntime(null, stateCatalog: view.StateCatalog);
         Assert.ThrowsAsync<InvalidOperationException>(() => Execute(view, runtime, BuiltinEntryIds.ShowLive2D, new { handleId = "hero", assetId = "model" }));
         Assert.That(runtime.State.Table<Layer>().Values, Is.Empty);

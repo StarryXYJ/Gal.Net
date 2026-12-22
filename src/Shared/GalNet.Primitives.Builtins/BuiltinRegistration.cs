@@ -34,16 +34,55 @@ public static class BuiltinRegistration
         BuiltinAudioModule? audioModule = null,
         ImageVariantsCatalog? imageVariants = null,
         BuiltinCustomActionModule? customActions = null,
+        AudioConfiguration? audioConfiguration = null) =>
+        AddBuiltinsWithLive2D(registration, dialoguePresenter, layerPresenter, animationPresenter, effectPresenter, gallery,
+            particlePresenter, nvlPresenter, audioHost, videoPresenter, characters, audioModule, imageVariants, customActions, audioConfiguration, null);
+
+    public static GameRegistration AddBuiltinsWithLive2D(
+        this GameRegistration registration,
+        IDialoguePresenter? dialoguePresenter = null,
+        ILayerPresenter? layerPresenter = null,
+        IAnimationPresenter? animationPresenter = null,
+        IEffectPresenter? effectPresenter = null,
+        GalleryCatalog? gallery = null,
+        IParticlePresenter? particlePresenter = null,
+        INvlPresenter? nvlPresenter = null,
+        IAudioPlaybackHost? audioHost = null,
+        IVideoPresenter? videoPresenter = null,
+        CharacterCatalog? characters = null,
+        BuiltinAudioModule? audioModule = null,
+        ImageVariantsCatalog? imageVariants = null,
+        BuiltinCustomActionModule? customActions = null,
         AudioConfiguration? audioConfiguration = null, ILive2DPresenter? live2DPresenter = null)
     {
         registration.AddBuiltinSchemas();
-        return registration.AddBuiltinImplementations(registration.BuildCatalog(),
+        return registration.AddBuiltinImplementationsWithLive2D(registration.BuildCatalog(),
             dialoguePresenter, layerPresenter, animationPresenter, effectPresenter, gallery,
             particlePresenter, nvlPresenter, audioHost, videoPresenter, characters, audioModule, imageVariants, customActions, audioConfiguration, live2DPresenter);
     }
 
     /// <summary>Registers logical implementations. Optional presenters select state-only/headless operation.</summary>
     public static GameRegistration AddBuiltinImplementations(
+        this GameRegistration registration,
+        IEntryCatalog catalog,
+        IDialoguePresenter? dialoguePresenter = null,
+        ILayerPresenter? layerPresenter = null,
+        IAnimationPresenter? animationPresenter = null,
+        IEffectPresenter? effectPresenter = null,
+        GalleryCatalog? gallery = null,
+        IParticlePresenter? particlePresenter = null,
+        INvlPresenter? nvlPresenter = null,
+        IAudioPlaybackHost? audioHost = null,
+        IVideoPresenter? videoPresenter = null,
+        CharacterCatalog? characters = null,
+        BuiltinAudioModule? audioModule = null,
+        ImageVariantsCatalog? imageVariants = null,
+        BuiltinCustomActionModule? customActions = null,
+        AudioConfiguration? audioConfiguration = null) =>
+        AddBuiltinImplementationsWithLive2D(registration, catalog, dialoguePresenter, layerPresenter, animationPresenter, effectPresenter, gallery,
+            particlePresenter, nvlPresenter, audioHost, videoPresenter, characters, audioModule, imageVariants, customActions, audioConfiguration, null);
+
+    public static GameRegistration AddBuiltinImplementationsWithLive2D(
         this GameRegistration registration,
         IEntryCatalog catalog,
         IDialoguePresenter? dialoguePresenter = null,

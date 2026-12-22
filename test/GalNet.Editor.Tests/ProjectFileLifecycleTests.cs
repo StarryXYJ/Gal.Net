@@ -15,6 +15,19 @@ namespace GeneralTest.Editor;
 public sealed partial class ProjectWorkspaceLifecycleTests
 {
     [Test]
+    public void Live2DStoryEntryDeclaresItsModelForPackaging()
+    {
+        var group = new GalNet.Core.Serialization.CompiledGroupDocument
+        {
+            Entries = [new() { Id = "show", TypeId = "live2d.show", Arguments = JsonSerializer.SerializeToElement(new { handleId = "hero", assetId = "model" }) }]
+        };
+        var catalog = new GalNet.Core.Entry.TargetProfileEntryCatalog(GalNet.Contracts.Builtins.BuiltinSchemas.CreateAllModules());
+        var dependencies = StoryResourceCompiler.Dependencies(group, catalog);
+        Assert.That(dependencies.Complete, Is.True);
+        Assert.That(dependencies.Direct.Any(item => item.AssetId == "model" && item.ExpectedTypeId == "live2d"), Is.True);
+    }
+
+    [Test]
     public async Task ImportingOneLive2DModelCopiesDependenciesAndUndoRedoKeepsTheCollection()
     {
         var output = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "../../../../../output", "live2d-import-tests", Guid.NewGuid().ToString("N")));

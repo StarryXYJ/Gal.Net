@@ -264,7 +264,7 @@ public static partial class SampleCustomization
                     DefaultOrientation = options.DefaultOrientation
                 };
             },
-            ConfigureExecution = (registration, presentation, page, content) => ConfigureExecution(registration,
+            ConfigureExecution = (registration, presentation, page, content) => ConfigureExecutionWithLive2D(registration,
                 presentation.Presenters, page, content, presentation.Effects, presentation.Audio,
                 presentation.Video, presentation.AudioModule, presentation.ImageVariants, screenshotDirectory, presentation.Live2DPresenter)
         };
@@ -273,10 +273,17 @@ public static partial class SampleCustomization
         GameRegistration registration, AvaloniaGamePresenters presenters, GamePage page,
         GameContent content, AvaloniaEffectRuntime? effects, IAudioPlaybackHost? audio,
         IVideoPresenter? video, BuiltinAudioModule? audioModule, GalNet.Contracts.Builtins.Variants.ImageVariantsCatalog? imageVariants = null,
+        Func<string, string>? screenshotDirectory = null) =>
+        ConfigureExecutionWithLive2D(registration, presenters, page, content, effects, audio, video, audioModule, imageVariants, screenshotDirectory);
+
+    public static void ConfigureExecutionWithLive2D(
+        GameRegistration registration, AvaloniaGamePresenters presenters, GamePage page,
+        GameContent content, AvaloniaEffectRuntime? effects, IAudioPlaybackHost? audio,
+        IVideoPresenter? video, BuiltinAudioModule? audioModule, GalNet.Contracts.Builtins.Variants.ImageVariantsCatalog? imageVariants = null,
         Func<string, string>? screenshotDirectory = null, ILive2DPresenter? live2DPresenter = null)
     {
         registration.UseCatalog(new TargetProfileEntryCatalog(ProjectSchemas.Modules));
-        registration.AddBuiltinImplementations(registration.BuildCatalog(),
+        registration.AddBuiltinImplementationsWithLive2D(registration.BuildCatalog(),
             presenters.DialoguePresenter, presenters.LayerPresenter, presenters.AnimationPresenter,
             effects, content.Gallery, presenters.ParticlePresenter,
             presenters.NvlPresenter, audio, video, content.Localization.Characters, audioModule, imageVariants, live2DPresenter: live2DPresenter);

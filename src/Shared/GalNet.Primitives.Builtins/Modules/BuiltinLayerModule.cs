@@ -7,7 +7,7 @@ using GalNet.Presentation.Abstractions.View;
 
 namespace GalNet.Primitives.Builtins;
 
-public sealed class BuiltinLayerModule(ILayerPresenter? presenter = null, ImageVariantsCatalog? imageVariants = null, ILive2DPresenter? live2D = null) : PrimitiveModule(
+public sealed class BuiltinLayerModule(ILayerPresenter? presenter, ImageVariantsCatalog? imageVariants, ILive2DPresenter? live2D) : PrimitiveModule(
     registry =>
     {
         var variants = imageVariants ?? ImageVariantsCatalog.Empty;
@@ -64,6 +64,8 @@ public sealed class BuiltinLayerModule(ILayerPresenter? presenter = null, ImageV
                 options.AssetId ?? "")));
     })
 {
+    public BuiltinLayerModule(ILayerPresenter? presenter = null, ImageVariantsCatalog? imageVariants = null) : this(presenter, imageVariants, null) { }
+
     internal static LayerRenderRequest Request(Layer layer) => new(layer.Id, layer.AssetId, layer.Transform.Clone(), layer.Z,
         layer.DisplayMode, layer.Opacity, layer.Color, layer.Flipbook?.Clone()) { Overlay = layer.Overlay };
 
