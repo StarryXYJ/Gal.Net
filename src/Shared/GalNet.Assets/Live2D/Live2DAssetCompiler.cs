@@ -6,14 +6,14 @@ namespace GalNet.Assets.Live2D;
 public sealed class Live2DResourceException(string message, Exception? inner = null) : IOException(message, inner);
 
 /// <summary>Compiles model file references into resource identities without changing the model JSON.</summary>
-internal static class Live2DAssetCompiler
+public static class Live2DAssetCompiler
 {
     private static readonly HashSet<string> ReferenceFields = new(StringComparer.Ordinal)
     {
         "Moc", "Textures", "Physics", "Pose", "DisplayInfo", "UserData", "Expressions", "Motions"
     };
 
-    public static async Task CompileAsync(Dictionary<string, IGameFile> assets, AssetMetaCodec codec, CancellationToken ct)
+    internal static async Task CompileAsync(Dictionary<string, IGameFile> assets, AssetMetaCodec codec, CancellationToken ct)
     {
         foreach (var original in assets.Values.Where(file => file.TypeId == "live2d").ToArray())
         {
@@ -51,7 +51,7 @@ internal static class Live2DAssetCompiler
         }
     }
 
-    internal static IReadOnlyList<string> ReadReferences(string entryPath, ReadOnlyMemory<byte> bytes)
+    public static IReadOnlyList<string> ReadReferences(string entryPath, ReadOnlyMemory<byte> bytes)
     {
         using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false });
         if (document.RootElement.ValueKind != JsonValueKind.Object ||
