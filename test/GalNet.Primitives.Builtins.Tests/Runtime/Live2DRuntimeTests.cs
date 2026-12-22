@@ -61,6 +61,23 @@ public sealed class Live2DRuntimeTests
         Assert.That(runtime.State.Table<Layer>().Values, Is.Empty);
     }
 
+    [Test]
+    public async Task SuspendingRestoredModelDoesNotHideItsReplacement()
+    {
+        var presenter = new Presenter();
+        using var view = new GameRegistration().AddBuiltinsWithLive2D(layerPresenter: presenter, live2DPresenter: presenter).BuildView();
+        var runtime = new GameRuntime(null, stateCatalog: view.StateCatalog);
+        await Execute(view, runtime, BuiltinEntryIds.ShowLive2D, new { handleId = "hero", assetId = "model" });
+        runtime.RestoreFrom(runtime.CreateSnapshot());
+        await using var restorer = new StateRestoreSession(view);
+        await restorer.RestoreAsync(runtime);
+        await Execute(view, runtime, BuiltinEntryIds.ShowLayer, new { handleId = "hero", assetId = "sprite" });
+        presenter.Hidden.Clear();
+        await restorer.SuspendAsync();
+        Assert.That(presenter.Hidden, Is.Empty);
+        Assert.That(runtime.State.Table<Layer>().Get("hero").AssetId, Is.EqualTo("sprite"));
+    }
+
     private sealed class Presenter : ILayerPresenter, ILive2DPresenter
     {
         public bool Fail { get; init; }

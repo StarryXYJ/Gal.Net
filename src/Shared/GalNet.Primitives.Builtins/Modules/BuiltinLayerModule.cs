@@ -23,7 +23,12 @@ public sealed class BuiltinLayerModule(ILayerPresenter? presenter, ImageVariants
                 if (layer.Live2D is not null)
                 {
                     if (live2D is null) continue;
-                    context.Own(() => { presenter?.HideLayer(layer.Id); return Task.CompletedTask; });
+                    context.Own(() =>
+                    {
+                        if (context.Runtime.State.Table<Layer>().TryGet(layer.Id, out var current) && ReferenceEquals(current, layer))
+                            presenter?.HideLayer(layer.Id);
+                        return Task.CompletedTask;
+                    });
                     await live2D.ShowAsync(Request(layer), layer.Live2D.Expression, context.CancellationToken).ConfigureAwait(false);
                 }
                 else if (presenter is not null)
