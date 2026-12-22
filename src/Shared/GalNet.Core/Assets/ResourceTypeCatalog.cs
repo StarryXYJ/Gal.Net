@@ -105,5 +105,25 @@ public sealed class ResourceTypeCatalog : IResourceTypeCatalog
     internal static string NormalizeTypeIdCore(string? value) => TryNormalizeTypeId(value, out var normalized) ? normalized : throw new ArgumentException("Type IDs must contain only letters, digits, '_', '-' or '.'.", nameof(value));
     internal static string NormalizeExtension(string? value) => TryNormalizeExtension(value, out var normalized) ? normalized : throw new ArgumentException("Extensions must have a leading dot and a non-empty alphanumeric suffix.", nameof(value));
     private static bool TryNormalizeTypeId(string? value, out string normalized) { normalized = (value ?? "").Trim().ToLowerInvariant(); return normalized.Length > 0 && normalized.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_' or '-' or '.'); }
-    private static bool TryNormalizeExtension(string? value, out string normalized) { normalized = (value ?? "").Trim().ToLowerInvariant(); return normalized.Length > 1 && normalized[0] == '.' && normalized[1..].All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9'); }
+    private static bool TryNormalizeExtension(string? value, out string normalized)
+    {
+        normalized = (value ?? "").Trim().ToLowerInvariant();
+        return normalized.Length > 1 && normalized[0] == '.' && normalized[1..].Split('.').All(segment =>
+            segment.Length > 0 && segment.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9'));
+    }
+}
+
+public static class ResourceTypeCatalogExtensions
+{
+    /// <summary>Resolves the longest registered suffix, including compound extensions.</summary>
+    public static bool TryGetByPath(this IResourceTypeCatalog catalog, string? path, out ResourceTypeRegistration registration)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        registration = null!;
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        var fileName = path.Replace('\\', '/').Split('/')[^1];
+        for (var index = fileName.IndexOf('.'); index >= 0; index = fileName.IndexOf('.', index + 1))
+            if (catalog.TryGetByExtension(fileName[index..], out registration)) return true;
+        return false;
+    }
 }

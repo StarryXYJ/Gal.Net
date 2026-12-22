@@ -83,6 +83,14 @@ public sealed partial class ProjectFileOperation
             && _codec.Deserialize(File.ReadAllText(sidecar), ProjectFilePaths.ResourceRelative(path)).TypeId == ImageVariantsCodec.ResourceType;
     }
 
+    private bool IsLive2D(string path, IReadOnlyDictionary<string, string> files)
+    {
+        if (path.EndsWith(".meta", StringComparison.OrdinalIgnoreCase)) return false;
+        if (_types.TryGetByPath(path, out var type) && type.TypeId == "live2d") return true;
+        return files.TryGetValue(path + ".meta", out var sidecar)
+            && _codec.Deserialize(File.ReadAllText(sidecar), ProjectFilePaths.ResourceRelative(path)).TypeId == "live2d";
+    }
+
     private void ValidateVariants(IReadOnlyDictionary<string, Snapshot> current, IReadOnlyDictionary<string, Snapshot> desired,
         IReadOnlyCollection<string> currentDirectories, IReadOnlyCollection<string> desiredDirectories, EditorProjectDocument document)
     {
@@ -90,14 +98,14 @@ public sealed partial class ProjectFileOperation
         var snapshot = AssetSnapshot();
         foreach (var path in current.Keys) snapshot.Files.Remove(path);
         foreach (var pair in desired.Where(pair => ProjectFilePaths.IsResource(pair.Key))) snapshot.Files[pair.Key] = pair.Value.Backup;
-        if (!snapshot.Files.Keys.Any(path => IsVariants(path, snapshot.Files))) return;
+        if (!snapshot.Files.Keys.Any(path => IsVariants(path, snapshot.Files) || IsLive2D(path, snapshot.Files))) return;
         snapshot.Directories.ExceptWith(currentDirectories);
         snapshot.Directories.UnionWith(desiredDirectories.Where(path => path is "Assets" or "Buildin" || ProjectFilePaths.IsResource(path)));
         var temporary = new List<string>();
         try
         {
             foreach (var file in document.Files.Values.Where(file => file.ManagedContent && file.Exists
-                && ProjectFilePaths.IsResource(file.Path) && IsVariants(file.Path, snapshot.Files)))
+                && ProjectFilePaths.IsResource(file.Path) && (IsVariants(file.Path, snapshot.Files) || IsLive2D(file.Path, snapshot.Files))))
             {
                 var path = Path.Combine(_retained, "validate-" + Guid.NewGuid().ToString("N"));
                 temporary.Add(path);

@@ -373,7 +373,7 @@ public sealed partial class ProjectFileOperation : IDisposable
         }
         else
         {
-            var type = _types.TryGetByExtension(Path.GetExtension(destination), out var registration) ? registration : _types.Get(_types.DefaultTypeId ?? throw new InvalidDataException("No default resource type was selected."));
+            var type = _types.TryGetByPath(destination, out var registration) ? registration : _types.Get(_types.DefaultTypeId ?? throw new InvalidDataException("No default resource type was selected."));
             meta = (AssetMeta)Activator.CreateInstance(type.MetaDtoType)!; meta.TypeId = type.TypeId; meta.Id = Guid.NewGuid().ToString("N");
         }
         if (newId) meta.Id = Guid.NewGuid().ToString("N");

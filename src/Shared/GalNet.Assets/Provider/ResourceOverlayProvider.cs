@@ -37,6 +37,10 @@ public sealed class ResourceOverlayProvider : IAssetProvider
         {
             var original = originals[source].Index;
             var metadata = codec.Deserialize(codec.Serialize(selection.Target.Index.Metadata), selection.Target.Index.Path);
+            if (metadata is AssetFileSetMeta fileSet)
+                fileSet.Files = fileSet.Files.Select(file =>
+                    file.AssetId.Equals(selection.Target.Index.Id, StringComparison.OrdinalIgnoreCase)
+                        ? file with { AssetId = original.Id } : file).ToList();
             metadata.Id = original.Id;
             metadata.Path = original.Path;
             _files[source] = new SourceFile(selection.Target, original.Id, original.Path, metadata);

@@ -52,8 +52,7 @@ public sealed class AssetMetaCodec(IResourceTypeCatalog resourceTypes, JsonSeria
     {
         var declared = ReadOptionalString(root, "type");
         if (!string.IsNullOrWhiteSpace(declared)) return resourceTypes.NormalizeTypeId(declared);
-        var extension = Path.GetExtension(pathHint ?? "");
-        if (resourceTypes.TryGetByExtension(extension, out var inferred)) return inferred.TypeId;
+        if (resourceTypes.TryGetByPath(pathHint, out var inferred)) return inferred.TypeId;
         return resourceTypes.DefaultTypeId ?? throw new InvalidDataException("Asset metadata requires a type or a catalog-defined default for this extension.");
     }
 

@@ -1,4 +1,5 @@
 using GalNet.Contracts.Builtins.Variants;
+using GalNet.Assets.Live2D;
 using GalNet.Core.Assets;
 
 namespace GalNet.Assets.Variants;
@@ -31,8 +32,11 @@ public static class LocalAssetCompiler
         }
         // Indexing never repairs missing sidecars. A descriptor without identity must not disappear silently.
         foreach (var path in files.Keys.Where(path => !path.EndsWith(".meta", StringComparison.OrdinalIgnoreCase)))
-            if (resourceTypes.TryGetByExtension(Path.GetExtension(path), out var type) && type.TypeId == ImageVariantsCodec.ResourceType && !assets.ContainsKey(path))
-                throw new InvalidDataException($"Image variants resource '{path}' has no metadata.");
+        {
+            if (!resourceTypes.TryGetByPath(path, out var type) || assets.ContainsKey(path)) continue;
+            if (type.TypeId == ImageVariantsCodec.ResourceType) throw new InvalidDataException($"Image variants resource '{path}' has no metadata.");
+            if (type.TypeId == "live2d") throw new Live2DResourceException($"Live2D resource '{path}' has no metadata.");
+        }
 
         var directorySet = directories.ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var original in assets.Values.Where(file => file.TypeId == ImageVariantsCodec.ResourceType).ToArray())
@@ -47,7 +51,7 @@ public static class LocalAssetCompiler
                 foreach (var path in files.Keys.Where(path => Parent(path).Equals(folder, StringComparison.OrdinalIgnoreCase)
                     && !path.EndsWith(".meta", StringComparison.OrdinalIgnoreCase)).Order(StringComparer.Ordinal))
                 {
-                    var isSpriteExtension = resourceTypes.TryGetByExtension(Path.GetExtension(path), out var registration) && registration.TypeId == "sprite";
+                    var isSpriteExtension = resourceTypes.TryGetByPath(path, out var registration) && registration.TypeId == "sprite";
                     assets.TryGetValue(path, out var asset);
                     if (!isSpriteExtension && asset?.TypeId != "sprite") continue;
                     if (asset is null) throw new InvalidDataException($"Image '{path}' has no metadata.");
@@ -68,6 +72,7 @@ public static class LocalAssetCompiler
                 throw new InvalidDataException($"Invalid image variants '{original.Path}': {exception.Message}", exception);
             }
         }
+        await Live2DAssetCompiler.CompileAsync(assets, codec, ct).ConfigureAwait(false);
         ct.ThrowIfCancellationRequested();
         return assets.Values.OrderBy(file => file.Path, StringComparer.Ordinal).ToArray();
     }

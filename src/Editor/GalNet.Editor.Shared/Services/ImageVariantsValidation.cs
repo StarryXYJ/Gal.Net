@@ -1,5 +1,6 @@
 using GalNet.Assets.Provider;
 using GalNet.Assets.Variants;
+using GalNet.Assets.Live2D;
 using GalNet.Core.Assets;
 using GalNet.Editor.Abstraction.Commands;
 
@@ -17,7 +18,7 @@ internal static class ImageVariantsValidation
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException or System.Text.Json.JsonException)
         {
-            diagnostics.Add(new("variants.invalid", "error", exception.Message, "Assets/Buildin"));
+            diagnostics.Add(new(exception is Live2DResourceException ? "live2d.invalid" : "variants.invalid", "error", exception.Message, "Assets/Buildin"));
         }
         return diagnostics;
     }

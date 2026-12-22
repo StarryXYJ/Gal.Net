@@ -60,6 +60,7 @@ namespace GalNet.Core.Serialization;
 [JsonSerializable(typeof(List<GalNet.Core.I18n.CharacterDefinition>))]
 [JsonSerializable(typeof(AssetMeta))]
 [JsonSerializable(typeof(DependentAssetMeta))]
+[JsonSerializable(typeof(AssetFileSetMeta))]
 [JsonSerializable(typeof(PakDescriptor))]
 [JsonSerializable(typeof(GameContentManifest))]
 [JsonSerializable(typeof(ContentPackagingOptions))]
