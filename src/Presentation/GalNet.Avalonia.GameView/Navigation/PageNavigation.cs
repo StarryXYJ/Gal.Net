@@ -11,8 +11,11 @@ namespace GalNet.Avalonia.GameView.Navigation;
 /// <summary>Framework-neutral identity for a navigable page within an Avalonia game scope.</summary>
 public abstract class PageViewModelBase : ObservableObject;
 
-/// <summary>Requests the current scene preview before leaving its gameplay surface.</summary>
-public interface IGameSavePreviewPage;
+/// <summary>Indicates whether navigation to this page needs a preview of the gameplay surface.</summary>
+public interface IGameSavePreviewPage
+{
+    bool RequiresSavePreview => true;
+}
 
 /// <summary>Optional activation contract for per-navigation data that must not enter DI.</summary>
 public interface IActivatablePageViewModel<in TArgs>

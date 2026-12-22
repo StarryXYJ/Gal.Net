@@ -209,8 +209,8 @@ public partial class GameShell : UserControl, IDisposable
                 return;
             }
 
-            if (PageHost.Content is GamePage page && _viewModel.CurrentViewModel is IGameSavePreviewPage)
-                _savePreview = TryCaptureScene(page);
+            if (PageHost.Content is GamePage page && _viewModel.CurrentViewModel is IGameSavePreviewPage destination)
+                _savePreview = destination.RequiresSavePreview ? TryCaptureScene(page) : null;
             targetContent = contentFactory();
             if (ReferenceEquals(PageHost.Content, targetContent))
             {

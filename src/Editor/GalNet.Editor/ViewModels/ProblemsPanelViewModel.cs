@@ -355,7 +355,13 @@ public sealed partial class ProblemsPanelViewModel : ObservableObject, IDisposab
     }
     public void Dispose()
     {
-        _disposed = true; ++_checkGeneration; _checkCancellation?.Cancel(); _checkCancellation?.Dispose();
+        if (_disposed) return;
+        _disposed = true;
+        ++_checkGeneration;
+        var cancellation = _checkCancellation;
+        _checkCancellation = null;
+        cancellation?.Cancel();
+        cancellation?.Dispose();
         lock (_analysisGate) { } // Finish any contract callback before the project unloads its schema assembly.
         _edits.Changed -= Refresh; _histories.Changed -= ContentChanged; _content.ExternalReloaded -= ExternalReloaded;
         _content.Changed -= FilesChanged; _text.PropertyChanged -= LocaleChanged; if (_scenes is not null) _scenes.Changed -= SceneChanged;

@@ -236,9 +236,25 @@ public partial class EditorPageViewModel : PageViewModelBase, IMenuProvider, IDi
         var items = new EditorMenuBuilder(_shortcutService, _dockFactory, _layouts, _projectService,
             new(UndoCommand, RedoCommand, TogglePanelCommand, SaveLayoutCommand, LoadLayoutCommand,
                 ShowExportCommand, ShowProjectSettingsCommand, ShowEditorSettingsCommand)).Build();
-        MenuItems.Clear();
+        ClearMenuItems();
         foreach (var item in items) MenuItems.Add(item);
         OnHistoryChanged();
+    }
+
+    private void ClearMenuItems()
+    {
+        ClearCommands(MenuItems);
+        MenuItems.Clear();
+
+        // Release command subscriptions while the old menu items are still bound.
+        static void ClearCommands(IEnumerable<MenuData> items)
+        {
+            foreach (var item in items)
+            {
+                item.Command = null;
+                if (item.Children is { } children) ClearCommands(children);
+            }
+        }
     }
 
     public void Dispose()
@@ -255,6 +271,7 @@ public partial class EditorPageViewModel : PageViewModelBase, IMenuProvider, IDi
         _content.Changed -= OnContentChanged;
         if (_externalChanges is not null) _externalChanges.Changed -= OnExternalChanged;
         L.PropertyChanged -= _localizationChangedHandler;
+        ClearMenuItems();
         GC.SuppressFinalize(this);
     }
 

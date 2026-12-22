@@ -324,10 +324,12 @@ public sealed class SampleTemplatePagesTests
             await services.GetRequiredService<SampleGame>().OpenSaveSlotsCommand.ExecuteAsync(null);
             var saves = (SaveSlotsPageViewModel)navigation.CurrentViewModel!;
             Assert.That(saves.IsSaveMode, Is.True);
+            Assert.That(session.CaptureSavePreview?.Invoke(), Is.Not.Null.And.Not.Empty);
             await saves.Slots[0].SaveCommand.ExecuteAsync(null);
             Assert.That(session.Saves, Is.EqualTo(1));
             Assert.That(navigation.CurrentViewModel, Is.TypeOf<SampleGame>());
             await services.GetRequiredService<SampleGame>().OpenLoadSlotsCommand.ExecuteAsync(null);
+            Assert.That(session.CaptureSavePreview?.Invoke(), Is.Null);
             var row = saves.Slots[0];
             await row.RenameCommand.ExecuteAsync("A project memory");
             Assert.That(saves.Slots[0], Is.SameAs(row));
@@ -432,7 +434,7 @@ public sealed class SampleTemplatePagesTests
         public NotebookView() => Content = new TextBlock { Text = "Notebook" };
     }
 
-    private sealed class Session : IGameSessionService, IPreparedGameSessionService, ISaveSlotNamingSession
+    private sealed class Session : IGameSessionService, IPreparedGameSessionService, ISaveSlotNamingSession, ISavePreviewSource
     {
         public string GameTitle => "Project template";
         public string StatusMessage => "";
@@ -440,6 +442,7 @@ public sealed class SampleTemplatePagesTests
         public bool IsPlaying => Begins > 0;
         public bool CanContinue => true;
         public int Begins { get; private set; }
+        public Func<byte[]?>? CaptureSavePreview { get; set; }
         public Action? BeginCheck { get; set; }
         public Func<CancellationToken, Task>? Prepare { get; init; }
         private readonly ObservableCollection<GameSaveSlot> _slots = [new(0, default, "", true, false)];

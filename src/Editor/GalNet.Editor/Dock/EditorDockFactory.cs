@@ -592,9 +592,7 @@ public sealed class EditorDockFactory : Factory, IDisposable
         owner.ActiveDockable = owner.VisibleDockables.FirstOrDefault();
         _inspector.RemoveInspectorAndRecover(document, () => FindActiveInspectableDockable(FactoryExtensions.GetActiveRoot(this)));
         _panelByDockable.Remove(document);
-        // Localization drafts belong to the project scope and survive dock closure.
-        if (document.Context is not (GameLocalizationPanelViewModel or ResourceOverridesPanelViewModel or AssetPanelViewModel or ProblemsPanelViewModel or EditorWorkspaceViewModel))
-            (document.Context as IDisposable)?.Dispose();
+        DisposeDocumentContext(document);
         LayoutChanged?.Invoke();
     }
 
@@ -603,9 +601,19 @@ public sealed class EditorDockFactory : Factory, IDisposable
         _localization.PropertyChanged -= _localizationChanged;
         if (_workspace is not null) _workspace.PropertyChanged -= OnWorkspacePropertyChanged;
         foreach (var dockable in _panelByDockable.Keys)
-            if (!ReferenceEquals(dockable.Context, _workspace)) (dockable.Context as IDisposable)?.Dispose();
+            DisposeDocumentContext(dockable);
         _panelByDockable.Clear();
         _inspector.Clear();
+    }
+
+    private static void DisposeDocumentContext(IDockable document)
+    {
+        // The project scope owns shared panel models. The inspector coordinator owns its hosts.
+        var context = document.Context;
+        if (context is IDisposable disposable && context is not (GameLocalizationPanelViewModel
+            or ResourceOverridesPanelViewModel or AssetPanelViewModel or ProblemsPanelViewModel
+            or EditorWorkspaceViewModel or InspectorHostViewModel))
+            disposable.Dispose();
     }
 
     private void DisposeGroupPages()
