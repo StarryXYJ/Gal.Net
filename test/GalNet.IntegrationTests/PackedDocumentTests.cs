@@ -61,6 +61,27 @@ public sealed class PackedDocumentTests
     }
 
     [Test]
+    public async Task SteamAchievementExportChecksDeclaredIdAndPacksConfiguration()
+    {
+        Put(Source, "Graph/groups/main.rawgalgroup", """{"version":2,"kind":"Raw","entries":[{"id":"achievement","type":"achievement.unlock","parameters":{"id":"FIRST"}}]}""");
+        var configuration = new DefaultProjectOptions { TargetLocale = I18nLocale.EnUs, AvailableLocales = [I18nLocale.EnUs] }.ToConfiguration();
+        configuration.Set(SteamProjectOptions.Section, new() { Enabled = true, AppId = 12345, Achievements = ["OTHER"] });
+        Put(Source, "settings.json", JsonSerializer.Serialize(configuration));
+        var types = BuiltinResourceTypes.CreateCatalog();
+        var entries = new TargetProfileEntryCatalog(BuiltinSchemas.CreateAllModules());
+        var failed = await GamePackageExporter.ExportDirectoryAsync("packed-project", "Packed", Source, Installed, types,
+            BuiltinGalleryTypes.CreateCatalog(types), entries, DefaultProjectConfiguration.Schema);
+        Assert.That(failed.Success, Is.False);
+        Assert.That(failed.Error, Does.Contain("FIRST"));
+        Assert.That(Directory.Exists(Installed), Is.False);
+        configuration.Set(SteamProjectOptions.Section, new() { Enabled = true, AppId = 12345, Achievements = ["FIRST"] });
+        Put(Source, "settings.json", JsonSerializer.Serialize(configuration));
+        await Export();
+        var loaded = await Load();
+        Assert.That(loaded.Configuration.Read(SteamProjectOptions.Section).Achievements, Is.EqualTo(new[] { "FIRST" }));
+    }
+
+    [Test]
     public void LegacyInstalledDirectoriesAreRejected()
     {
         Directory.CreateDirectory(Installed);
