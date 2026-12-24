@@ -55,7 +55,7 @@ $configuration.Save((Join-Path $consumerRoot 'NuGet.Config'))
 $previousPackages = $env:NUGET_PACKAGES
 $env:NUGET_PACKAGES = Join-Path $consumerRoot 'packages'
 try {
-    foreach ($packageId in @('GalNet.Contracts', 'GalNet.DefaultProjectContracts', 'GalNet.Engine', 'GalNet.Desktop', 'GalNet.Avalonia', 'GalNet.Avalonia.Debugging')) {
+    foreach ($packageId in @('GalNet.Contracts', 'GalNet.DefaultProjectContracts', 'GalNet.Engine', 'GalNet.Desktop', 'GalNet.Avalonia', 'GalNet.Avalonia.Debugging', 'GalNet.Live2D.CSharp')) {
         $consumer = Join-Path $consumerRoot $packageId
         New-Item -ItemType Directory -Path $consumer | Out-Null
         $playerModeProperty = if ($packageId -in @('GalNet.Desktop', 'GalNet.Avalonia', 'GalNet.Avalonia.Debugging')) { '<GalNetPlayerMode>Player</GalNetPlayerMode>' } else { '' }

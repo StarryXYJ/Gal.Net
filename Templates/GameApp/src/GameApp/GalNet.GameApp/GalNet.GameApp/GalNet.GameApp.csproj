@@ -5,6 +5,8 @@
     <LangVersion>latest</LangVersion>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <GalNetPlayerAssembly>true</GalNetPlayerAssembly>
+    <EnableLive2D Condition="'$(EnableLive2D)' == ''">false</EnableLive2D>
+    <DefineConstants Condition="'$(EnableLive2D)' == 'true'">$(DefineConstants);GALNET_LIVE2D</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -25,7 +27,20 @@
   <ItemGroup Condition="'$(GalNetUsePackages)' == 'true'">
     <PackageReference Include="GalNet.Avalonia" />
     <PackageReference Include="GalNet.Avalonia.Debugging" Condition="'$(EnableGameDebugging)' == 'true'" />
+    <PackageReference Include="GalNet.Live2D.CSharp" Condition="'$(EnableLive2D)' == 'true'" />
   </ItemGroup>
+
+  <ItemGroup Condition="'$(EnableLive2D)' == 'true' And '$(GalNetUsePackages)' != 'true'">
+    <ProjectReference Include="../../../Infrastructure/GalNet.Live2D.CSharp/GalNet.Live2D.CSharp.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(EnableLive2D)' == 'true'">
+    <Content Include="$(Live2DCorePath)" Link="live2d/Live2DCubismCore.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="ValidateLive2DCore" BeforeTargets="PrepareForBuild" Condition="'$(EnableLive2D)' == 'true'">
+    <Error Condition="'$(Live2DCorePath)' == '' Or !Exists('$(Live2DCorePath)')" Text="Set Live2DCorePath to a compatible Windows x64 Live2DCubismCore.dll." />
+    <Error Condition="'$(RuntimeIdentifier)' != '' And '$(RuntimeIdentifier)' != 'win-x64'" Text="The current Live2D backend supports win-x64 only." />
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" />

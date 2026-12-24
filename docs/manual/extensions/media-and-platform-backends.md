@@ -2,7 +2,7 @@
 
 ## 可选 Live2D 后端
 
-需要 Live2D 的 Avalonia 宿主可以引用 `GalNet.Live2D.CSharp`，通过 `AvaloniaGamePresentationOptions.CreateLive2DBackend` 注册 `CSharpLive2DBackend(coreLibraryPath)`。工厂在 UI 线程运行，创建的后端由 presentation 拥有，可通过 `AvaloniaGamePresentation.Live2D` 获取。宿主需自行提供兼容 Cubism 5 R1 的 `Live2DCubismCore.dll`；该项目没有打包 Core。调用方也可以注册自己的 `ILive2DBackend`。未设置工厂时 `Live2D` 为 null；不引用该可选项目的应用不会获得 C# Live2D、OpenTK 或 Cubism Core 依赖。
+需要 Live2D 的 Avalonia 宿主可以引用 `GalNet.Live2D.CSharp`，通过 `AvaloniaGamePresentationOptions.CreateLive2DBackend` 注册 `CSharpLive2DBackend(coreLibraryPath)`。工厂在 UI 线程运行，创建的后端由 presentation 拥有，可通过 `AvaloniaGamePresentation.Live2D` 获取。宿主需自行提供兼容 Cubism 5 R1 的 `Live2DCubismCore.dll`；该项目没有打包 Core。调用方也可以注册自己的 `ILive2DBackend`。未设置工厂时 `Live2D` 为 null；不引用该可选项目的应用不会获得 C# Live2D、OpenTK 或 Cubism Core 依赖。GameApp 模板可通过 `EnableLive2D=true` 和 `Live2DCorePath` 在 Windows x64 构建时注册默认后端并将 Core 复制到应用输出；两个属性须同时传给还原与发布。
 
 例如，在游戏的 `AvaloniaGameHostOptions` 配置中引用该后端项目并设置：
 

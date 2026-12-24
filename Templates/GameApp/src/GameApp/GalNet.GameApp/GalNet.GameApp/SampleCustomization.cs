@@ -240,6 +240,7 @@ public static partial class SampleCustomization
         Func<GalNet.Storage.FileSystem.CorruptReadProgressException, CancellationToken, Task<bool>>? confirmReadProgressRecovery = null) => new()
         {
             GameTitle = "GalNet CrossPlatform Sample",
+            Presentation = CreatePresentationOptions(),
             LaunchPolicy = GalNet.Storage.FileSystem.GameLaunchPolicy.FromAssembly(typeof(SampleCustomization).Assembly),
             NoGameMessage = $"Usage: {typeof(SampleCustomization).Assembly.GetName().Name}.Desktop <game-data-directory> [--profile <directory>]",
             CreateContentCatalogs = CreateContentCatalogs,
@@ -268,6 +269,14 @@ public static partial class SampleCustomization
                 presentation.Presenters, page, content, presentation.Effects, presentation.Audio,
                 presentation.Video, presentation.AudioModule, presentation.ImageVariants, screenshotDirectory, presentation.Live2DPresenter)
         };
+
+    private static AvaloniaGamePresentationOptions CreatePresentationOptions() => new()
+    {
+#if GALNET_LIVE2D
+        CreateLive2DBackend = _ => new GalNet.Live2D.CSharp.CSharpLive2DBackend(
+            Path.Combine(AppContext.BaseDirectory, "live2d", "Live2DCubismCore.dll"))
+#endif
+    };
 
     public static void ConfigureExecution(
         GameRegistration registration, AvaloniaGamePresenters presenters, GamePage page,

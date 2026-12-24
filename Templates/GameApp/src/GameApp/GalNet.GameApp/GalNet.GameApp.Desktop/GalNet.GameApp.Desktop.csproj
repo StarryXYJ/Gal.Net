@@ -11,6 +11,9 @@
   <PropertyGroup>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
+  <Target Name="ValidateLive2DPlatform" BeforeTargets="PrepareForBuild" Condition="'$(EnableLive2D)' == 'true'">
+    <Error Condition="'$(RuntimeIdentifier)' != '' And '$(RuntimeIdentifier)' != 'win-x64'" Text="The current Live2D backend supports win-x64 only." />
+  </Target>
 
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" />
