@@ -21,12 +21,6 @@ public sealed partial class GameEngine
                 throw new ArgumentOutOfRangeException(nameof(replacement));
 
             var navigation = new GameGraphNavigator(replacement.Graph);
-            var missing = navigation.Nodes.OfType<Group>().SelectMany(group => group.Entries)
-                .Where(entry => !_engine._view.CanExecute(entry.Type))
-                .Select(entry => entry.Type).Distinct(StringComparer.Ordinal).ToArray();
-            if (missing.Length > 0)
-                throw new InvalidOperationException($"Game instructions have no implementation: {string.Join(", ", missing)}.");
-
             CancelSeek();
             await PendingSeek.WaitAsync(cancellationToken).ConfigureAwait(false);
             await _engine.CancelCatchUpAndWaitAsync(cancellationToken).ConfigureAwait(false);

@@ -105,13 +105,14 @@ public static class BuiltinRegistration
         IPrimitiveModule[] modules =
         [
             new BuiltinDialogueModule(dialoguePresenter, characters), new BuiltinNvlModule(nvlPresenter),
-            new BuiltinLayerModule(layerPresenter, imageVariants, live2DPresenter), new BuiltinLive2DModule(layerPresenter, live2DPresenter), new BuiltinAnimationModule(animationPresenter, layerPresenter, effectPresenter, particlePresenter, audio),
+            new BuiltinLayerModule(layerPresenter, imageVariants, live2DPresenter), new BuiltinAnimationModule(animationPresenter, layerPresenter, effectPresenter, particlePresenter, audio),
             audio, new BuiltinVideoModule(videoPresenter),
             new BuiltinEffectModule(effectPresenter), new BuiltinParticleModule(particlePresenter),
             new BuiltinFlowModule(), new BuiltinVariableModule(), new BuiltinGalleryModule(gallery),
             customActions ?? new BuiltinCustomActionModule()
         ];
         foreach (var module in modules) registration.RegisterImplementation(new SelectedBuiltinModule(module, catalog));
+        if (live2DPresenter is not null) registration.RegisterImplementation(new SelectedBuiltinModule(new BuiltinLive2DModule(layerPresenter, live2DPresenter), catalog));
         return registration;
     }
 

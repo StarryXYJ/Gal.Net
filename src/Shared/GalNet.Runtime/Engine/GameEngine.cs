@@ -80,11 +80,6 @@ public sealed partial class GameEngine : IDisposable, IAsyncDisposable, IPlayerP
         _view = view ?? throw new ArgumentNullException(nameof(view));
         _runtime.State.Configure(_view.StateCatalog);
         _dispatchRuntime = new RunScopedRuntime(_runtime, _scopeCancellation.Token);
-        var entries = _navigation.Nodes.OfType<Group>().SelectMany(group => group.Entries).ToArray();
-        var missing = entries.OfType<PrimitiveEntry>()
-            .Where(entry => !_view.CanExecute(entry.Type)).Select(entry => entry.Type).Distinct().ToArray();
-        if (missing.Length > 0)
-            throw new InvalidOperationException($"Game instructions have no implementation: {string.Join(", ", missing)}.");
         _progress = progress;
         _choicePresenter = choicePresenter;
         _catchUpPresentation = catchUpPresentation;
@@ -440,11 +435,19 @@ public sealed partial class GameEngine : IDisposable, IAsyncDisposable, IPlayerP
             PrimitiveInstance? instance = null;
             if (((_catchUpActive && _catchUpIgnoreConditions) || _debugger?.ForceTargetCondition(group.Id, _runtime.EntryIndex) == true || _runtime.EvaluateCondition(entry.Condition)) && entry is PrimitiveEntry primitive)
             {
-                CheckReadingBoundary(group, primitive);
-                if (_catchUpStopAtBoundary) return;
-                var wasRead = _progress?.IsRead(group.Id, primitive.StableId) == true;
-                instance = Dispatch(group, primitive);
-                Track(instance, group.Id, primitive, wasRead);
+                if (!_view.CanExecute(primitive.Type))
+                {
+                    GameLog.Logger.Warning("Skipping unregistered instruction {InstructionType} in group {GroupId} at entry {EntryId}", primitive.Type, group.Id, primitive.StableId);
+                    _view.OnInstructionSkipped(primitive, _dispatchRuntime);
+                }
+                else
+                {
+                    CheckReadingBoundary(group, primitive);
+                    if (_catchUpStopAtBoundary) return;
+                    var wasRead = _progress?.IsRead(group.Id, primitive.StableId) == true;
+                    instance = Dispatch(group, primitive);
+                    Track(instance, group.Id, primitive, wasRead);
+                }
             }
             else if (entry is PrimitiveEntry skipped)
                 _view.OnInstructionSkipped(skipped, _dispatchRuntime);

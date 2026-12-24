@@ -78,6 +78,24 @@ public sealed class Live2DRuntimeTests
         Assert.That(runtime.State.Table<Layer>().Get("hero").AssetId, Is.EqualTo("sprite"));
     }
 
+    [Test]
+    public async Task SaveWithLive2DCanRestoreWithoutRegisteredBackend()
+    {
+        var presenter = new Presenter();
+        using var source = new GameRegistration().AddBuiltinsWithLive2D(layerPresenter: presenter, live2DPresenter: presenter).BuildView();
+        var original = new GameRuntime(null, "root", stateCatalog: source.StateCatalog);
+        await Execute(source, original, BuiltinEntryIds.ShowLive2D, new { handleId = "hero", assetId = "model" });
+        var snapshot = original.CreateSnapshot();
+        using var target = new GameRegistration().AddBuiltins(layerPresenter: presenter).BuildView();
+        Assert.That(target.CanExecute(BuiltinEntryIds.ShowLive2D), Is.False);
+        var runtime = new GameRuntime(null, "root", stateCatalog: target.StateCatalog);
+        runtime.RestoreFrom(snapshot);
+        await using var restorer = new StateRestoreSession(target);
+        await restorer.RestoreAsync(runtime);
+        Assert.That(runtime.State.Table<Layer>().Get("hero").Live2D, Is.Not.Null);
+        Assert.That(presenter.Shown, Has.Count.EqualTo(1));
+    }
+
     private sealed class Presenter : ILayerPresenter, ILive2DPresenter
     {
         public bool Fail { get; init; }

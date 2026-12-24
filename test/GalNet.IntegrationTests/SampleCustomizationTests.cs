@@ -101,7 +101,7 @@ public sealed class SampleCustomizationTests
             SampleCustomization.ConfigureExecution(secondRegistration, presenters, page, content, null, null, null, null);
             await using var first = firstRegistration.BuildView();
             await using var second = secondRegistration.BuildView();
-            first.RequireExecutionCoverage();
+            first.RequireInstructions([compiled.TypeId]);
             second.RequireInstructions([compiled.TypeId]);
             await first.DisposeAsync();
             var instance = second.Dispatch(new PrimitiveEntry(compiled.TypeId, compiled.Arguments, compiled.BatchId),

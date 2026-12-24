@@ -79,12 +79,10 @@ public sealed class AvaloniaGamePresentation : IAsyncDisposable, ICatchUpPresent
                     createLive2D(assets) ?? throw new InvalidOperationException("The Live2D backend factory returned null.")));
                 presentation.Live2DPresenter = new AvaloniaLive2DPresenter(assets, gameplay, presentation.Live2D);
             }
-            else presentation.Live2DPresenter = UnavailableLive2DPresenter.Instance;
             using var registration = new GameRegistration();
             configure(registration, presentation);
             registration.RegisterImplementation(GalNet.GameHost.DialogueHistoryJournal.CreateModule());
             presentation.View = registration.BuildView();
-            presentation.View.RequireInstructions(requiredInstructions);
             presentation.Restorer = new StateRestoreSession(presentation.View);
             return presentation;
         }
@@ -145,12 +143,4 @@ public sealed class AvaloniaGamePresentation : IAsyncDisposable, ICatchUpPresent
         cleanup.ThrowIfFailed();
     }
 
-    private sealed class UnavailableLive2DPresenter : ILive2DPresenter
-    {
-        public static UnavailableLive2DPresenter Instance { get; } = new();
-        private static Task Unavailable() => Task.FromException(new InvalidOperationException("Live2D is not configured for this game."));
-        public Task ShowAsync(LayerRenderRequest layer, string? expression, CancellationToken cancellationToken = default) => Unavailable();
-        public Task SetExpressionAsync(string handleId, string expression, CancellationToken cancellationToken = default) => Unavailable();
-        public Task PlayMotionAsync(string handleId, string group, int index, CancellationToken cancellationToken = default) => Unavailable();
-    }
 }

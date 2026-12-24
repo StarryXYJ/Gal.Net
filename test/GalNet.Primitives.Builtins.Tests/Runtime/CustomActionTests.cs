@@ -92,7 +92,7 @@ public sealed class CustomActionTests
         {
             using var view = new GameRegistration().AddBuiltins(customActions: new BuiltinCustomActionModule()
                 .RegisterImmediate("project.Action", _ => Assert.Fail("The key must match exactly."))).BuildView();
-            view.RequireExecutionCoverage();
+            view.RequireInstructions([BuiltinEntryIds.InvokeCustom]);
             foreach (var mode in Enum.GetValues<PrimitiveInvocationMode>())
             {
                 var instance = view.Dispatch(Invoke(argument: "private-payload"), new GameRuntime(null, "group"), default, mode);

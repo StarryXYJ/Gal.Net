@@ -22,7 +22,11 @@ public sealed class BuiltinLayerModule(ILayerPresenter? presenter, ImageVariants
             {
                 if (layer.Live2D is not null)
                 {
-                    if (live2D is null) continue;
+                    if (live2D is null)
+                    {
+                        GalNet.Runtime.Logging.GameLog.Logger.Warning("Skipping restored Live2D layer {LayerId}: no Live2D presenter is registered", layer.Id);
+                        continue;
+                    }
                     context.Own(() =>
                     {
                         if (context.Runtime.State.Table<Layer>().TryGet(layer.Id, out var current) && ReferenceEquals(current, layer))
