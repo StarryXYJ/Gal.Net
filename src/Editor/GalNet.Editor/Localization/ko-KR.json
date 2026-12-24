@@ -833,6 +833,7 @@
   "Entry.Type.dialogue.text": "텍스트",
   "Entry.Type.flow.wait": "대기",
   "Entry.Type.gallery.unlock": "갤러리 잠금 해제",
+  "Entry.Type.achievement.unlock": "도전 과제 잠금 해제",
   "Entry.Type.animation.animate": "속성 애니메이션",
   "Entry.Type.timeline.play": "타임라인 재생",
   "Entry.Type.animation.stop": "애니메이션 정지",

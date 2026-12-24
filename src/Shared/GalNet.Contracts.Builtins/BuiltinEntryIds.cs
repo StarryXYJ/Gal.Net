@@ -30,6 +30,7 @@ public const string GlitchTransition = "transition.glitch";
     public const string InvokeCustom = "custom.invoke";
     public const string SetVariable = "variable.set";
     public const string UnlockGallery = "gallery.unlock";
+    public const string UnlockAchievement = "achievement.unlock";
     public const string ShowLayer = "layer.show";
     public const string ShowColorLayer = "layer.showColor";
     public const string HideLayer = "layer.hide";

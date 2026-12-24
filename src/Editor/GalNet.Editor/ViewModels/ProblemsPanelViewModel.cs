@@ -3,6 +3,7 @@ using System.Text.Json;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GalNet.Contracts.Builtins;
 using GalNet.Core.Entry;
 using GalNet.Core.Parameters;
 using GalNet.Editor.Abstraction.Commands;
@@ -222,7 +223,9 @@ public sealed partial class ProblemsPanelViewModel : ObservableObject, IDisposab
             var path = "Graph/" + (node?.File ?? $"groups/{pair.Key}.rawgalgroup");
             var raw = JsonSerializer.SerializeToElement(new { version = GalNet.Core.Serialization.GroupDocument.CurrentVersion, kind = "Raw", entries = pair.Value.Select(entry => new { id = entry.StableId, type = entry.Type, condition = entry.Condition, parameters = entry.Parameters }) });
             diagnostics.Clear();
-            ProjectValidationService.ValidateGroupDocument(raw, path, diagnostics, _catalog);
+            var groupDocument = ProjectValidationService.ValidateGroupDocument(raw, path, diagnostics, _catalog);
+            if (groupDocument is not null && groupDocument.Entries.Any(entry => entry.Type == BuiltinEntryIds.UnlockAchievement))
+                ProjectValidationService.ValidateSteamReferences(groupDocument, snapshot.Configuration, path, diagnostics);
             var fieldProblems = new HashSet<string>(StringComparer.Ordinal);
             foreach (var entry in pair.Value)
                 if (_catalog.TryGet(entry.Type, out var schema))

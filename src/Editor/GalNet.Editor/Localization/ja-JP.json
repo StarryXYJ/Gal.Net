@@ -833,6 +833,7 @@
   "Entry.Type.dialogue.text": "テキスト",
   "Entry.Type.flow.wait": "待機",
   "Entry.Type.gallery.unlock": "ギャラリー解除",
+  "Entry.Type.achievement.unlock": "実績を解除",
   "Entry.Type.animation.animate": "プロパティアニメーション",
   "Entry.Type.timeline.play": "タイムラインを再生",
   "Entry.Type.animation.stop": "アニメーション停止",

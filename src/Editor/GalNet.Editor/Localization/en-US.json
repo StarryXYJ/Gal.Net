@@ -833,6 +833,7 @@
   "Entry.Type.dialogue.text": "Text",
   "Entry.Type.flow.wait": "Wait",
   "Entry.Type.gallery.unlock": "Unlock gallery",
+  "Entry.Type.achievement.unlock": "Unlock achievement",
   "Entry.Type.animation.animate": "Animate property",
   "Entry.Type.timeline.play": "Play timeline",
   "Entry.Type.animation.stop": "Stop animation",

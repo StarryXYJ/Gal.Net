@@ -46,6 +46,7 @@ public static class EditorFieldEditors
         registry.RegisterMember<SpeedLinesPresetOptions>(value => value.Parameters, context => PresetShaderParametersFieldEditor.Create(context, shaderPrograms));
         registry.RegisterMember<ImpactPresetOptions>(value => value.Parameters, context => PresetShaderParametersFieldEditor.Create(context, shaderPrograms));
         registry.RegisterMember<LayerShowOptions>(value => value.Flipbook, FlipbookFieldEditor.Create);
+        registry.RegisterMember<AchievementUnlockOptions>(value => value.Id, context => SteamAchievementFieldEditor.Create(context, content));
         FieldEditorLease Track(FieldEditorContext context) => AudioTrackFieldEditor.Create(context, content);
         registry.RegisterMember<AudioTrackOptions>(value => value.TrackId, Track);
         registry.RegisterMember<AudioStopOptions>(value => value.TrackId, Track);

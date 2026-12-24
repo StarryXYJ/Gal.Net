@@ -19,6 +19,7 @@
 - `flow.wait`：blocking、skippable 的等待实例。
 - `variable.set`：求值后写入 Runtime 变量；表达式非法或没有值时拒绝本次赋值、保留原值并给出定位诊断，不把失败转换为空字符串。写入/状态错误仍正常传播。
 - `gallery.unlock`：按稳定 item ID 解锁 Gallery，写入对应的系统 Player bool。
+- `achievement.unlock`：作者契约接受非空 Steam 成就 API Name；项目校验会核对 `galnet.steam` 声明。当前只有作者侧 schema 和校验，Steam 运行后端尚未接入，执行时不会解锁 Steam 成就。
 - `custom.invoke`：`BuiltinCustomActionModule` 按 ordinal action ID 查注册的实例工厂，原样传入 argument。注册在 view 组合时冻结，重复/空白 ID 拒绝。`RegisterImmediate` 同步非阻塞；`RegisterAsync` 支持运行 scope/模块生命周期联合取消和可选阻塞，并通过 PrimitiveTaskScope 在异步释放时取消、排空任务和聚合错误。两种便利入口 Normal 调 execute，Quick 调 quick 或回退 execute，CatchUp 调 catchUp 或空操作；运行中模式切换不重启委托。`RegisterFactory` 返回的独立实例自行管理完整模式/跳过/完成和资源清理语义。未匹配时所有模式 warning 后同步完成，可配置严格缺失报错；处理器自身失败正常传播。模块不自动注册持久状态，也不序列化委托或资源。接入见[通用 action](../../manual/extensions/actions-and-contracts.md)。
 
 音频实例保存资源、内容 gain、淡入淡出与完成处理；Track 管理容量、顺序/随机选择和 None/One/All 循环策略。跨平台 PCM 路径为实例 → Track 汇总/效果/音量 → Bus 汇总/效果/音量 → Master 限幅。玩家 mix 与剧情目标 mix 独立相乘，Bus 效果处理一次汇总结果，源结束后继续输出尾音。AudioTrackState/AudioSEffectState 版本为 2，新增 AudioChannelState；随机状态、队列、暂停和效果顺序可恢复。读档活动源从头开始，不保存媒体游标、包络或 DSP 缓冲；暂停源在 Resume 前不启动。配置 `galnet.project` v2 使用 audioBuses / busId。旧配置/状态版本拒绝，详见 [音频混音](../../manual/editor/audio.md)。

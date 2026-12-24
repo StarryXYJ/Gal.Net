@@ -156,6 +156,18 @@ public sealed class ProjectValidationService(string projectDirectory, string gra
         var content = _reader.Read(file, diagnostics);
         var document = content is null ? null : ValidateGroupDocument(content.Value, file, diagnostics, out compilation, catalog, structureOnly);
         if (document is null || structureOnly || catalog is null) return document;
+        if (document.Entries.Any(entry => entry.Type == BuiltinEntryIds.UnlockAchievement))
+        {
+            try
+            {
+                var before = diagnostics.Count;
+                ValidateSteamReferences(document, DirectProjectPersistence.LoadSettings(_reader.Root), file, diagnostics);
+                if (diagnostics.Skip(before).Any(item => item.Severity == "error"))
+                { compilation = null; return null; }
+            }
+            catch (Exception error) when (error is IOException or JsonException or InvalidDataException or ArgumentException)
+            { Error(diagnostics, "configuration.invalid", error.Message, "settings.json", ""); compilation = null; return null; }
+        }
         foreach (var entry in document.Entries)
         {
             try { _visuals.Validate(entry.Type, entry.Parameters); }
@@ -171,6 +183,19 @@ public sealed class ProjectValidationService(string projectDirectory, string gra
 
     public static GroupDocument? ValidateGroupDocument(JsonElement raw, string file, IList<ToolDiagnostic> diagnostics, IEntryCatalog? catalog = null, bool structureOnly = false)
         => ValidateGroupDocument(raw, file, diagnostics, out _, catalog, structureOnly);
+
+    public static void ValidateSteamReferences(GroupDocument document, ProjectConfiguration configuration, string file, IList<ToolDiagnostic> diagnostics)
+    {
+        var ids = configuration.Read(SteamProjectOptions.Section).Achievements.ToHashSet(StringComparer.Ordinal);
+        foreach (var (entry, index) in document.Entries.Select((entry, index) => (entry, index)))
+        {
+            if (entry.Type != BuiltinEntryIds.UnlockAchievement || !entry.Parameters.TryGetValue("id", out var value)
+                || value.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(value.GetString())) continue;
+            var id = value.GetString()!;
+            if (!ids.Contains(id)) Error(diagnostics, "steam.achievementUnknown", $"Steam achievement '{id}' is not declared in project settings.",
+                file, $"/entries/{index}/parameters/id", entry.Id);
+        }
+    }
 
     private static GroupDocument? ValidateGroupDocument(JsonElement raw, string file, IList<ToolDiagnostic> diagnostics,
         out CompiledGroupResult? compilation, IEntryCatalog? catalog, bool structureOnly)

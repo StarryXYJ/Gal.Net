@@ -107,3 +107,11 @@ public partial class GalleryUnlockOptions
     [Field(0, EditorId = ValueEditorIds.Numeric)]
     public int Id { get; set; }
 }
+
+[GenerateFieldSchema]
+public partial class AchievementUnlockOptions
+{
+    [Field(0, Required = true, AllowNull = false, EditorId = ValueEditorIds.Text)]
+    [Common]
+    public string Id { get; set; } = "";
+}

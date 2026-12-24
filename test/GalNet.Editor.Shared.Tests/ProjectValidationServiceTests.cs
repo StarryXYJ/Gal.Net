@@ -1,4 +1,5 @@
 using System.Text.Json;
+using GalNet.Contracts.Builtins;
 using GalNet.Core.Entry;
 using GalNet.Core.Primitives;
 using GalNet.Editor.Abstraction.Commands;
@@ -24,6 +25,20 @@ public sealed class ProjectValidationServiceTests
     }
     [TearDown]
     public void TearDown() => Directory.Delete(_root, recursive: true);
+
+    [Test]
+    public void AchievementReferencesAreCheckedAgainstSavedProjectConfiguration()
+    {
+        Put(Source, """{"version":2,"kind":"Raw","entries":[{"id":"e","type":"achievement.unlock","parameters":{"id":"SECOND"}}]}""");
+        Put("settings.json", """{"version":1,"sections":{"galnet.steam":{"version":1,"data":{"enabled":true,"appId":12345,"achievements":["FIRST"]}}}}""");
+        var catalog = new TargetProfileEntryCatalog([BuiltinSchemas.CreateSteamModule()]);
+        var validator = new ProjectValidationService(_root);
+        var missing = validator.Validate("group", new(File: Source), catalog: catalog);
+        Assert.That(missing.Diagnostics.Any(item => item.Code == "steam.achievementUnknown" && item.ObjectId == "e"
+            && item.JsonPointer == "/entries/0/parameters/id"), Is.True);
+        Put("settings.json", """{"version":1,"sections":{"galnet.steam":{"version":1,"data":{"enabled":true,"appId":12345,"achievements":["SECOND"]}}}}""");
+        Assert.That(validator.Validate("group", new(File: Source), catalog: catalog).Success, Is.True);
+    }
 
     [Test]
     public void LocalizationScopeIsCheckedAndOpaqueContractsAreExplicitlyIncomplete()

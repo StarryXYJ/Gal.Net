@@ -833,6 +833,7 @@
   "Entry.Type.dialogue.text": "文本",
   "Entry.Type.flow.wait": "等待",
   "Entry.Type.gallery.unlock": "解锁画廊",
+  "Entry.Type.achievement.unlock": "解锁成就",
   "Entry.Type.animation.animate": "属性动画",
   "Entry.Type.timeline.play": "播放时间轴",
   "Entry.Type.animation.stop": "停止动画",

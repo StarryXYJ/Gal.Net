@@ -25,6 +25,49 @@ namespace GeneralTest.Editor;
 
 public sealed partial class ProjectWorkspaceLifecycleTests
 {
+    [Test]
+    public async Task SteamAchievementSelectorUsesDeclaredIdsInTheMountedInspector()
+    {
+        await using var ui = HeadlessUnitTestSession.StartNew(typeof(EditorFormTestApplication));
+        await ui.Dispatch<bool>(async () =>
+        {
+            PrepareGroupTheme(); using var services = Services();
+            var projects = services.GetRequiredService<IProjectService>();
+            var configuration = new DefaultProjectOptions().ToConfiguration();
+            configuration.Set(SteamProjectOptions.Section, new() { AppId = 12345, Enabled = true, Achievements = ["FIRST", "SECOND"] });
+            var project = await projects.CreateAsync(Path.Combine(_root, "SteamAchievement"), "Steam", configuration, Path.Combine(AppContext.BaseDirectory, "DefaultContracts"));
+            var workspace = project.Services.GetRequiredService<EditorWorkspaceViewModel>();
+            var group = workspace.Nodes.Single(node => node.NodeKind == GraphNodeKind.LinearGroup);
+            var entry = workspace.InsertEntriesInto(group, 0, 1, BuiltinEntryIds.UnlockAchievement).Single();
+            using var page = ActivatorUtilities.CreateInstance<GroupEditorPanelViewModel>(project.Services, group.Id);
+            var inspector = new DtoEditorHost { Item = entry.DetailForm!.Item, Registry = page.FieldEditors };
+            inspector.Styles.Add(new StyleInclude(new Uri("avares://GalNet.Editor/")) { Source = new Uri("avares://GalNet.Editor/Controls/AuthorFormStyles.axaml") });
+            var window = new Window { Content = inspector, Width = 800, Height = 900 }; window.Show(); TimelinePump(window);
+            try
+            {
+                var input = inspector.GetVisualDescendants().OfType<ComboBox>().Single(control => control.Name == "SteamAchievementInput");
+                Assert.That(input.Items.Cast<object>().Select(item => item.ToString()), Does.Contain("SECOND"));
+                input.SelectedItem = input.Items.Cast<object>().Single(item => item.ToString() == "SECOND");
+                TimelinePump(window);
+                Assert.That(entry.Source.Parameters["id"].GetString(), Is.EqualTo("SECOND"));
+                var settings = project.Services.GetRequiredService<ProjectSettingsPanelViewModel>();
+                var steamSection = settings.Sections.Single(section => section.Id == SteamProjectOptions.Section.Id);
+                var achievements = steamSection.Item.Fields.Single(field => field.Id == "achievements");
+                await steamSection.Binding(achievements).CommitAsync(new(JsonSerializer.SerializeToElement(new[] { "FIRST" })), CancellationToken.None);
+                await settings.CommitDraftAsync();
+                TimelinePump(window);
+                Assert.That(entry.Source.Parameters["id"].GetString(), Is.EqualTo("SECOND"));
+                Assert.That(input.SelectedItem, Is.EqualTo("SECOND"));
+                var problems = project.Services.GetRequiredService<ProblemsPanelViewModel>();
+                problems.ValidateCommand.Execute(null);
+                Assert.That(problems.Problems.Any(problem => problem.Code == "steam.achievementUnknown"
+                    && problem.Target?.EntryId == entry.StableId && problem.Target.FieldId == "id"), Is.True);
+            }
+            finally { window.Close(); page.Dispose(); await projects.CloseAsync(); }
+            return true;
+        }, CancellationToken.None);
+    }
+
     [TestCase(false)]
     [TestCase(true)]
     public async Task AudioTrackComboboxIsMountedInTheActualGroupPageAndInspector(bool common)

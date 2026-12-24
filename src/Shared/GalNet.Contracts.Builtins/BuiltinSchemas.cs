@@ -22,6 +22,7 @@ public static class BuiltinSchemas
         CreateFlowModule(),
         CreateVariablesModule(),
         CreateGalleryModule(),
+        CreateSteamModule(),
         CreateTransitionsModule(),
         CreateVoiceModule(),
         CreateCustomActionsModule()
@@ -147,6 +148,21 @@ public static class BuiltinSchemas
     [
         DefaultPrimitiveEntryBase.ForDto<GalleryUnlockOptions>(BuiltinEntryIds.UnlockGallery)
     ]);
+
+    public static IEntryModule CreateSteamModule() => new DefaultEntryModule("steam",
+    [
+        DefaultPrimitiveEntryBase.ForDto<AchievementUnlockOptions>(BuiltinEntryIds.UnlockAchievement, ValidateAchievement,
+            validatePartialArguments: arguments =>
+            {
+                if (arguments.TryGetProperty("id", out _)) ValidateAchievement(arguments);
+            })
+    ]);
+
+    private static void ValidateAchievement(JsonElement arguments)
+    {
+        if (string.IsNullOrWhiteSpace(arguments.GetProperty("id").GetString()))
+            throw new InvalidDataException("achievement.unlock requires a nonblank 'id'.");
+    }
 
     public static IEntryModule CreateTransitionsModule() =>
         new DefaultEntryModule("transitions", compositeEntries: BuiltinTransitionEntries.Definitions);

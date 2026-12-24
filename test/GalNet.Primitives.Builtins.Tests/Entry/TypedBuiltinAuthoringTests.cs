@@ -16,6 +16,15 @@ namespace GeneralTest.Entry;
 public sealed class TypedBuiltinAuthoringTests
 {
     [Test]
+    public void AchievementUnlockRequiresNonblankIdAndPreservesItsExactValue()
+    {
+        var catalog = new TargetProfileEntryCatalog([BuiltinSchemas.CreateSteamModule()]);
+        var result = Compile(catalog, BuiltinEntryIds.UnlockAchievement, new { id = "Chapter_1" });
+        Assert.That(result.Arguments.GetProperty("id").GetString(), Is.EqualTo("Chapter_1"));
+        Assert.That(() => Compile(catalog, BuiltinEntryIds.UnlockAchievement, new { }), Throws.TypeOf<InvalidDataException>());
+        Assert.That(() => Compile(catalog, BuiltinEntryIds.UnlockAchievement, new { id = "  " }), Throws.TypeOf<InvalidDataException>());
+    }
+    [Test]
     public void LayerTransformRequiresJsonObject()
     {
         var catalog = new TargetProfileEntryCatalog([BuiltinSchemas.CreateLayersModule()]);

@@ -11,6 +11,7 @@ namespace GalNet.Contracts.Builtins;
 
 [JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata, UseStringEnumConverter = true)]
 [JsonSerializable(typeof(global::GalNet.Contracts.Builtins.AnimationOptions))]
+[JsonSerializable(typeof(global::GalNet.Contracts.Builtins.AchievementUnlockOptions))]
 [JsonSerializable(typeof(global::GalNet.Contracts.Builtins.AnimationStopOptions))]
 [JsonSerializable(typeof(global::GalNet.Contracts.Builtins.Assets.SpriteAssetMeta))]
 [JsonSerializable(typeof(global::GalNet.Contracts.Builtins.Audio.AudioChannelState[]))]
