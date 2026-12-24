@@ -20,6 +20,13 @@ public static class GameLocalizationLoader
             if (!string.IsNullOrWhiteSpace(meta.DisplayNameKey) && !keys.Contains(meta.DisplayNameKey))
                 throw new InvalidDataException($"Resource '{meta.Path}' has no '{localization.DefaultCulture}' name for '{meta.DisplayNameKey}'.");
     }
+    public static void ValidateResourceAssets(GameLocalizationContent localization, IEnumerable<GalNet.Core.Assets.AssetMeta> metadata)
+    {
+        foreach (var entry in localization.ResourceAssets.Entries)
+            if (!entry.BaseCulture.Equals(localization.DefaultCulture, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"Resource localization entry '{entry.AssetId}' uses base culture '{entry.BaseCulture}', expected project default '{localization.DefaultCulture}'.");
+        localization.ResourceAssets.ValidateResources(metadata.Select(meta => (meta.Id, meta.TypeId)));
+    }
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public static GameLocalizationContent Load(string gameDirectory, Graph graph, string? defaultCulture = null,
@@ -27,7 +34,18 @@ public static class GameLocalizationLoader
     {
         var root = Path.Combine(Path.GetFullPath(gameDirectory), "I18n");
         var charactersPath = Path.Combine(root, "catalog", "characters.json");
+        var resourceAssetsPath = Path.Combine(root, "catalog", "resource-assets.json");
         var characters = CharacterCatalog.Empty;
+        var resourceAssets = ResourceAssetLocalizationCatalog.Empty;
+        if (File.Exists(resourceAssetsPath))
+        {
+            RejectLink(root);
+            RejectLink(Path.GetDirectoryName(resourceAssetsPath)!);
+            RejectLink(resourceAssetsPath);
+            try { resourceAssets = ResourceAssetLocalizationCatalog.Parse(File.ReadAllText(resourceAssetsPath)); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or ArgumentException)
+            { throw new InvalidDataException($"Invalid resource localization catalog '{resourceAssetsPath}'.", error); }
+        }
         if (File.Exists(charactersPath))
         {
             RejectLink(root);
@@ -83,6 +101,7 @@ public static class GameLocalizationLoader
         {
             DefaultCulture = defaultCulture ?? "en-US",
             Characters = characters,
+            ResourceAssets = resourceAssets,
             Sources = sources.AsReadOnly(),
             ExternalSources = externalSources,
             Diagnostics = diagnostics.AsReadOnly()
@@ -95,12 +114,14 @@ public static class GameLocalizationLoader
         var definitions = JsonCodec.Deserialize<List<CharacterDefinition>>(documents.GetText("characters.json"), JsonOptions)
             ?? throw new InvalidDataException("Packed character catalog must be an array.");
         var characters = new CharacterCatalog(definitions);
+        var resourceAssets = ResourceAssetLocalizationCatalog.Parse(languages.GetText("resource-assets.json"));
         var sources = new List<GameLocalizationSource>();
         var cultures = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var defaultKeys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var path in languages.Documents.Keys.Order(StringComparer.Ordinal))
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (path == "resource-assets.json") continue;
             if (!path.StartsWith("texts/", StringComparison.Ordinal) || !path.EndsWith(".json", StringComparison.Ordinal)
                 || path.Split('/').Length != 2) throw new InvalidDataException("Invalid packed language entry.");
             var culture = CultureInfo.GetCultureInfo(path[6..^5]);
@@ -117,6 +138,7 @@ public static class GameLocalizationLoader
         {
             DefaultCulture = defaultCulture ?? "en-US",
             Characters = characters,
+            ResourceAssets = resourceAssets,
             Sources = sources.AsReadOnly(),
             ExternalSources = external,
             Diagnostics = diagnostics.AsReadOnly()

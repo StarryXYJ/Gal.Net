@@ -26,6 +26,7 @@ public static class EditorDockPanelIds
     public const string Variables = "Variables";
     public const string Characters = "Characters";
     public const string Localization = "Localization";
+    public const string ResourceLocalization = "ResourceLocalization";
     public const string ResourceOverrides = "ResourceOverrides";
     public const string Timeline = "Timeline";
     public const string ExternalDebug = "ExternalDebug";
@@ -47,6 +48,9 @@ public static class BuiltInDockContributions
         registry.RegisterDockPanel(new DelegateDockPanelContribution<GameLocalizationPanelViewModel>(
             EditorDockPanelIds.Localization, "Dock.Panel.Localization", DockPanelPlacement.MainDocument, true, true, true, false, true,
             sp => sp.GetRequiredService<GameLocalizationPanelViewModel>(), typeof(GameLocalizationPanelView), null));
+        registry.RegisterDockPanel(new DelegateDockPanelContribution<ResourceLocalizationPanelViewModel>(
+            EditorDockPanelIds.ResourceLocalization, "Dock.Panel.ResourceLocalization", DockPanelPlacement.MainDocument, true, true, true, false, true,
+            sp => sp.GetRequiredService<ResourceLocalizationPanelViewModel>(), typeof(ResourceLocalizationPanelView), null));
         registry.RegisterDockPanel(new DelegateDockPanelContribution<ResourceOverridesPanelViewModel>(
             EditorDockPanelIds.ResourceOverrides, "Packaging.Panel", DockPanelPlacement.MainDocument, true, true, true, false, true,
             sp => sp.GetRequiredService<ResourceOverridesPanelViewModel>(), typeof(ResourceOverridesPanelView), null));

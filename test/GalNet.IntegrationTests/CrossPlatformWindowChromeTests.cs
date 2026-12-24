@@ -113,8 +113,10 @@ public sealed class CrossPlatformWindowChromeTests
                     Is.EqualTo(((ISolidColorBrush)window.FindResource("GalNet.Brush.Background")!).Color));
                 var header = (MenuItem)menu.Items[0]!;
                 AssertCaptionHighlight(window, header);
-                var clear = (MenuItem)header.Items[0]!;
-                var saves = (MenuItem)header.Items[3]!;
+                var text = host.Services.GetRequiredService<IPlayerLocalization>();
+                var actions = header.Items.OfType<MenuItem>().ToArray();
+                var clear = actions.Single(item => (string?)item.Header == text.GetString("Debug.ClearPlayerState").Value);
+                var saves = actions.Single(item => (string?)item.Header == text.GetString("Debug.Save").Value);
                 Assert.That(clear.IsEnabled || saves.IsEnabled, Is.False);
                 model.ShowLogCommand.Execute(null);
                 var logs = window.OwnedWindows.OfType<DebugLogWindow>().Single();

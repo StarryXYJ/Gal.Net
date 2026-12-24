@@ -35,7 +35,7 @@ public partial class AvaloniaGameSession
         AvaloniaGameRun? run = null;
         try
         {
-            run = await AvaloniaGameRun.CreateAsync(model, surface, _resources, _visualResources!, _saveSession,
+            run = await AvaloniaGameRun.CreateAsync(model, surface, _resources, _localizedAssets!, _visualResources!, _saveSession,
                 _settings, _localization, _options, _projectOptions.Audio, _mediaRuntime,
                 (_, message) => { if (message is not null) model.StatusMessage = message; return Task.CompletedTask; },
                 () => { completed(); return Task.CompletedTask; },

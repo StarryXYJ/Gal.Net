@@ -50,7 +50,8 @@ public sealed class AvaloniaGamePresentation : IAsyncDisposable, ICatchUpPresent
         Action<GameRegistration, AvaloniaGamePresentation> configure,
         IEnumerable<string> requiredInstructions,
         AvaloniaGamePresentationOptions? options = null, LibVLC? sharedLibVlc = null,
-        AudioConfiguration? audioConfiguration = null, CancellationToken cancellationToken = default, LibVlcFactory? mediaFactory = null)
+        AudioConfiguration? audioConfiguration = null, CancellationToken cancellationToken = default, LibVlcFactory? mediaFactory = null,
+        GalNet.Core.I18n.ResourceAssetLocalizationCatalog? resourceAssets = null, Func<string>? currentCulture = null, string? defaultCulture = null)
     {
         options ??= new AvaloniaGamePresentationOptions();
         var presentation = new AvaloniaGamePresentation();
@@ -67,12 +68,14 @@ public sealed class AvaloniaGamePresentation : IAsyncDisposable, ICatchUpPresent
                 "Preloaded {UsableEffectProgramCount}/{EffectProgramCount} effect programs in {ElapsedMilliseconds} ms",
                 preload.UsableProgramCount, preload.RequestedProgramCount, preload.Cache.TotalLoadTime.TotalMilliseconds);
             presentation.Effects = new AvaloniaEffectRuntime(gameplay, presentation._programs, assets);
-            presentation.Audio = options.CreateAudioHost(assets, files);
+            var localizedFiles = resourceAssets is null ? files : new LocalizedAssetFileMaterializer(files,
+                resourceAssets, currentCulture ?? (() => defaultCulture ?? "en-US"), defaultCulture ?? "en-US");
+            presentation.Audio = options.CreateAudioHost(assets, localizedFiles);
             presentation.VoiceReplay = new(presentation.Audio);
             presentation.AudioModule = new BuiltinAudioModule(presentation.Audio, configuration: audioConfiguration);
             presentation.Video = options.CreateVideoPresenter is { } createVideo
-                ? createVideo(assets, gameplay, files) ?? throw new InvalidOperationException("The video presenter factory returned null.")
-                : new AvaloniaVideoPresenter(assets, gameplay, files: files, sharedLibVlc: sharedLibVlc, mediaFactory: mediaFactory);
+                ? createVideo(assets, gameplay, localizedFiles) ?? throw new InvalidOperationException("The video presenter factory returned null.")
+                : new AvaloniaVideoPresenter(assets, gameplay, files: localizedFiles, sharedLibVlc: sharedLibVlc, mediaFactory: mediaFactory);
             if (options.CreateLive2DBackend is { } createLive2D)
             {
                 presentation.Live2D = await AvaloniaUiDispatcher.Instance.InvokeAsync(() => Task.FromResult(

@@ -79,8 +79,10 @@ public static class EditorServiceCollectionExtensions
         services.AddScoped<GameTextAuthoringService>();
         services.AddScoped<ResourceMetadataAuthoringService>();
         services.AddScoped<GameLocalizationPanelService>();
+        services.AddScoped<ResourceLocalizationAuthoringService>();
         services.AddScoped<LocalizationExchangeService>();
         services.AddScoped<GameLocalizationPanelViewModel>();
+        services.AddScoped<ResourceLocalizationPanelViewModel>();
         services.AddScoped<ResourceOverrideAuthoringService>();
         services.AddScoped<ResourceOverridesPanelViewModel>();
         services.AddScoped<CharacterAuthoringService>();

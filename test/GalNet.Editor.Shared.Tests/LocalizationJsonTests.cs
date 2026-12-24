@@ -43,6 +43,11 @@ public sealed class LocalizationJsonTests
         Assert.That(JsonNode.Parse(LocalizationJson.Decode(after))!["extension"]!["keep"]!.GetValue<bool>(), Is.True);
         LocalizationJson.Validate(LocalizationJson.CatalogPath, Encoding.UTF8.GetBytes("""[{"id":"1","displayNameKey":"name","extension":42}]"""));
         Assert.That(() => LocalizationJson.Validate(LocalizationJson.CatalogPath, Encoding.UTF8.GetBytes("""[{"id":"1","displayNameKey":"a"},{"id":"1","displayNameKey":"b"}]""")), Throws.TypeOf<InvalidDataException>());
+        Assert.That(LocalizationJson.Path(LocalizationJson.ResourceCatalogPath), Is.EqualTo(LocalizationJson.ResourceCatalogPath));
+        LocalizationJson.Validate(LocalizationJson.ResourceCatalogPath, LocalizationJson.Initial(LocalizationJson.ResourceCatalogPath));
+        Assert.That(() => LocalizationJson.Validate(LocalizationJson.ResourceCatalogPath,
+            Encoding.UTF8.GetBytes("""{"version":1,"entries":[{"assetId":"a","baseCulture":"en-US","variants":{"EN-us":"b"}}]}""")),
+            Throws.TypeOf<InvalidDataException>());
     }
 
     [TestCase("I18n/External/zh-CN/custom.json")]

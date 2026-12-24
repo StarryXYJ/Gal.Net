@@ -80,7 +80,11 @@ Avalonia Sample 在载入游戏内容和玩家变量后、显示标题和创建 
 
 现有“清空游戏数据”会重置玩家变量并重启，因此下次再次显示首次选择。Sample 默认 profile 位于用户 `LocalApplicationData/GalNet/<project identity digest>/`，身份来自 game.pak 内的 projectId；与安装位置和 buildId 无关。开发目录无内容身份时使用绝对路径摘要，开发版可用 `--profile` 显式指定；用户主动共享 profile 时也会共享偏好。该流程只在 Sample 宿主实现，Headless 不显示首次选择页。设置切换不强制重启：UI 即时刷新，已显示的人物名、对话、选项和 NVL 历史保持原文，后续条目使用新语言。
 
-资源的区域变体可由 `AssetLocaleResolver` 通过宿主选择的目录规则定位；这与文本的 `ITextResolver` 相互独立。
+资源语言变体使用显式的资源 ID catalog；文本仍由独立的 `ITextResolver` 处理。`AssetLocaleResolver` 保留为宿主选择的路径目录工具，不代表资源 i18n 的默认机制。
+
+资源区域变体由项目级 `I18n/catalog/resource-assets.json` 显式映射。每项以基础资源 ID 为身份，`baseCulture` 记录基础版本语言，`variants` 保存其他文化到对应资源 ID 的映射。基础资源与变体必须存在且属于相同资源类型。安装包将该目录放入 `localization.pak` 的 `resource-assets.json`，并将映射引用的资源纳入打包根。运行时按当前文化、父文化、项目默认文化依次选择变体，最后回退基础资源。发行包必须包含该文档。
+
+Editor 的“资源本地化”表格可以按资源 ID、路径和语言筛选并编辑单元格。扫描优先识别文件名中的 `.culture` 后缀，其次识别文化目录；默认语言版本作为行身份，并按资源类型分别分组。扫描预览会列出缺少默认版本或候选不唯一的文件组，应用只新增映射或填充空单元格。运行时按当前文化、父文化、项目默认文化解析，最后回退到基础资源；语言切换影响后续资源获取。
 
 文化与来源覆盖算法由 `Runtime.I18n.GameTextResolver` 统一实现，仅接收 `LocalizedTextSource` 查询委托；Runtime 不依赖 DynamicLocalization 或 JSON 格式。GameHost 的文本源解析为字典，Storage 校验复用同一解析规则；Avalonia.GameHost 负责嵌入来源和 observable 文本适配。Headless 不依赖 DynamicLocalization，两个宿主消费同一 Runtime 查询规则。默认文化由加载器写入 GameLocalizationContent.DefaultCulture，查询不读取默认项目 DTO。
 

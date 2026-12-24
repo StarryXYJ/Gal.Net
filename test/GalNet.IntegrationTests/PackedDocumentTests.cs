@@ -33,6 +33,11 @@ public sealed class PackedDocumentTests
         Put(Source, "I18n/en-US/a.json", """{"line":"first","character":{"guide":{"name":"Guide"}},"fallback":"Default","empty":""}""");
         Put(Source, "I18n/en-US/groups/z.json", """{"line":"last"}""");
         Put(Source, "I18n/zh/main.json", """{"line":"父语言"}""");
+        Put(Source, "Assets/voice.ogg", "base audio");
+        Put(Source, "Assets/voice.en-US.ogg", "localized audio");
+        Put(Source, "Assets/voice.ogg.meta", """{"id":"voice-base","type":"audio"}""");
+        Put(Source, "Assets/voice.en-US.ogg.meta", """{"id":"voice-en","type":"audio"}""");
+        Put(Source, "I18n/catalog/resource-assets.json", """{"version":1,"entries":[{"assetId":"voice-base","baseCulture":"en-US","variants":{"zh-CN":"voice-en"}}]}""");
         Put(Source, "I18n/External/en-US.json", "broken external author file must not enter the package");
         Put(Source, "I18n/en-US/README.txt", "Author notes are not runtime text sources.");
         BuiltinVisualTestAssets.Install(Source);
@@ -78,10 +83,13 @@ public sealed class PackedDocumentTests
         Assert.That(Directory.GetFiles(Installed, "*.json", SearchOption.AllDirectories), Is.Empty);
         Assert.That(Directory.GetFiles(Installed, "*.galnet", SearchOption.AllDirectories), Is.Empty);
         var languages = PackedGameDocuments.Read(File.ReadAllBytes(Path.Combine(Installed, "localization.pak")));
-        Assert.That(languages.Documents.Keys, Is.EquivalentTo(new[] { "texts/en-US.json", "texts/zh.json" }));
+        Assert.That(languages.Documents.Keys, Is.EquivalentTo(new[] { "resource-assets.json", "texts/en-US.json", "texts/zh.json" }));
+        Assert.That(ResourceAssetLocalizationCatalog.Parse(languages.GetText("resource-assets.json"))
+            .ResolveAssetId("voice-base", "zh-CN", "en-US"), Is.EqualTo("voice-en"));
         var content = await Load();
         Assert.That(content.Localization.Sources, Has.Count.EqualTo(2));
         Assert.That(content.Localization.Characters.GetRequired("guide").DisplayNameKey, Is.EqualTo("character.guide.name"));
+        Assert.That(content.Localization.ResourceAssets.ResolveAssetId("voice-base", "zh-CN", "en-US"), Is.EqualTo("voice-en"));
         var culture = CultureInfo.GetCultureInfo("en-US");
         var resolver = content.Localization.CreateResolver(() => culture);
         Assert.That(resolver.Resolve("line"), Is.EqualTo("last"));

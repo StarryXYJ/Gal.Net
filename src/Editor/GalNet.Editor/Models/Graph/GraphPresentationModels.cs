@@ -610,7 +610,13 @@ public partial class EntryEditorItemViewModel : ObservableObject, IDisposable
         try
         {
             if (_formParameters is { } parameters)
-                parameters.ValidatePartialArguments(JsonSerializer.SerializeToElement(updated.Where(pair => patch.ContainsKey(pair.Key) && parameters.Fields.Any(field => field.Id == pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value)));
+            {
+                var patchedFields = parameters.Fields.Where(field => patch.ContainsKey(field.Id))
+                    .Select(field => field.Id).ToHashSet(StringComparer.Ordinal);
+                var arguments = updated.Where(pair => patchedFields.Contains(pair.Key))
+                    .ToDictionary(pair => pair.Key, pair => pair.Value);
+                parameters.ValidatePartialArguments(JsonSerializer.SerializeToElement(arguments));
+            }
         }
         catch (Exception exception) when (exception is ArgumentException or JsonException)
         { return new("entry.arguments", exception.Message); }

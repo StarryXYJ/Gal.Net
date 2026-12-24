@@ -35,7 +35,10 @@ public sealed class ProjectGameContentProvider : IGameContentProvider
                 .Concat(storyArchive.AssetIds.Select(id => storyArchive.GetAsset(id)!.Metadata)));
         var settings = GameProjectConfigurationLoader.Load(_directory, _options.Configurations);
         var localization = GameLocalizationLoader.Load(_directory, graph, _options.SelectDefaultCulture?.Invoke(settings), cancellationToken);
-        GameLocalizationLoader.ValidateResourceNames(localization, archive.AssetIds.Select(id => archive.GetAsset(id)!.Metadata).Concat(storyArchive.AssetIds.Select(id => storyArchive.GetAsset(id)!.Metadata)));
+        var resourceMetadata = archive.AssetIds.Select(id => archive.GetAsset(id)!.Metadata)
+            .Concat(storyArchive.AssetIds.Select(id => storyArchive.GetAsset(id)!.Metadata)).ToArray();
+        GameLocalizationLoader.ValidateResourceNames(localization, resourceMetadata);
+        GameLocalizationLoader.ValidateResourceAssets(localization, resourceMetadata);
         return new GameContent { Graph = graph, Gallery = gallery, Configuration = settings, Localization = localization };
     }, cancellationToken);
 }

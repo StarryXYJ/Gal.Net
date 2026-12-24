@@ -7,6 +7,7 @@ using GalNet.Avalonia.GameView.Page;
 using GalNet.Avalonia.GameView.Presentation;
 using GalNet.Avalonia.GameView.Services;
 using GalNet.Contracts.Builtins.Gallery;
+using GalNet.Core.Assets;
 using GalNet.Core.Runtime;
 using GalNet.GameHost;
 using GalNet.Media.LibVlc;
@@ -29,6 +30,7 @@ public partial class AvaloniaGameSession : ObservableObject, ISavePreviewSource,
     private readonly SaveSlotCollection _saveSlots = [];
     private readonly ReadOnlyObservableCollection<GameSaveSlot> _readOnlySaveSlots;
     private GameResourceScope? _resources;
+    private IAssetManager? _localizedAssets;
     private AvaloniaProjectOptions _projectOptions = new();
     private AvaloniaGameResources? _visualResources;
     private PlayerSession? _saveSession;
@@ -95,9 +97,10 @@ public partial class AvaloniaGameSession : ObservableObject, ISavePreviewSource,
 
         try
         {
-            var (resources, projectOptions, visuals, saveSession, galleryResources, profile) =
+            var (resources, localizedAssets, projectOptions, visuals, saveSession, galleryResources, profile) =
                 await PrepareResourcesAsync(gameDirectory, profileDirectory, cancellationToken);
             _resources = resources;
+            _localizedAssets = localizedAssets;
             _projectOptions = projectOptions;
             _visualResources = visuals;
             _saveSession = saveSession;
@@ -335,6 +338,7 @@ public partial class AvaloniaGameSession : ObservableObject, ISavePreviewSource,
             _visualResources = null;
             var resources = _resources;
             _resources = null;
+            _localizedAssets = null;
             cleanup.Run(() => resources?.Dispose());
             cleanup.ThrowIfFailed();
         }
@@ -361,6 +365,7 @@ public partial class AvaloniaGameSession : ObservableObject, ISavePreviewSource,
             _gameplay,
             _page,
             resources,
+            _localizedAssets!,
             _visualResources!,
             saveSession,
             _settings,
