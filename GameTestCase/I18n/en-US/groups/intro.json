@@ -1,4 +1,7 @@
 {
+  "demo.live2d.notice": "This content uses sample data owned and copyrighted by Live2D Inc. The sample data are utilized in accordance with terms and conditions set by Live2D Inc. This content itself is created at the author’s sole discretion.",
+  "demo.live2d.intro": "This is a Live2D character demonstration. The model commands are skipped when Live2D is unavailable.",
+  "demo.live2d.motion": "Expressions and motions can be combined with layer animations.",
   "group.intro.entry.variants-exact.content": "Exact match: xy_shy. Next, switch the first dimension to exercise a missing combination.",
   "group.intro.entry.variants-reduced.content": "Requested solo_shy; removing the second dimension shows solo (a copy of wink). Save and load here: the shy selection is retained.",
   "group.intro.entry.variants-remembered.content": "Switching the first dimension back to xy restores the remembered xy_shy.",

@@ -225,7 +225,7 @@ def main():
                         elif item.is_file():
                             shutil.copyfile(item, source / name)
                     if args.live2d_sdk:
-                        live2d_demo.prepare(args.live2d_sdk, source, output / "live2d/Live2DCubismCore.dll")
+                        live2d_demo.prepare_assets(args.live2d_sdk, source, output / "live2d/Live2DCubismCore.dll")
                     (source / "Contracts").mkdir()
                     for name in ("GalNet.Core.dll", "GalNet.Contracts.Builtins.dll", "GalNet.Project.Contracts.dll"):
                         shutil.copyfile(output / "publish/CrossPlatform-Player" / name, source / "Contracts" / name)

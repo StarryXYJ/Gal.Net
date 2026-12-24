@@ -1,4 +1,7 @@
 {
+  "demo.live2d.notice": "本作品的角色在运用株式会社Live2D的著作物素材样本时依据了株式会社Live2D规定的协议。本作品完全根据制作者的自我裁量制作而成。",
+  "demo.live2d.intro": "接下来是 Live2D 角色演示；播放器未启用 Live2D 时会跳过模型命令。",
+  "demo.live2d.motion": "表情和动作可以与图层动画一起使用。",
   "group.intro.entry.variants-exact.content": "图集精确命中 xy_shy。接下来切换第一维，测试缺组合时的回退。",
   "group.intro.entry.variants-reduced.content": "请求 solo_shy，削减第二维后显示 solo（复用 wink 素材）。此处可存档再读档；shy 选择仍被记住。",
   "group.intro.entry.variants-remembered.content": "第一维切回 xy，恢复之前选择的 xy_shy。",

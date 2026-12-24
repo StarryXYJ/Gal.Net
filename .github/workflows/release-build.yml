@@ -130,6 +130,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Prepare GameTestCase model
+        run: python scripts/ci/live2d_demo.py
       - name: Prepare private Ubuntu media libraries
         if: matrix.rid == 'linux-x64'
         run: |
@@ -214,6 +216,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Prepare GameTestCase model
+        run: python scripts/ci/live2d_demo.py
       - name: Install Android workload and native toolchain
         uses: android-actions/setup-android@v4
         with:

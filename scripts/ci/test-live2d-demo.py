@@ -62,13 +62,7 @@ class Live2DDemoTest(unittest.TestCase):
             outputs = []
             for name in ("first", "second"):
                 game = work / name
-                (game / "Graph/groups").mkdir(parents=True)
-                (game / "Graph/groups/intro.rawgalgroup").write_text(json.dumps({"entries": [{"id": "welcome"}]}), encoding="utf-8")
-                for culture in ("en-US", "zh-CN"):
-                    path = game / "I18n" / culture / "groups"
-                    path.mkdir(parents=True)
-                    (path / "intro.json").write_text("{}", encoding="utf-8")
-                live2d_demo.prepare(sdk, game, work / (name + ".dll"))
+                live2d_demo.prepare_assets(sdk, game, work / (name + ".dll"))
                 notice = (work / "notices/NOTICE.txt").read_text(encoding="utf-8")
                 self.assertIn("This content uses sample data owned and copyrighted by Live2D Inc.", notice)
                 self.assertIn("本作品的角色在运用株式会社Live2D的著作物素材样本", notice)
@@ -87,7 +81,7 @@ class Live2DDemoTest(unittest.TestCase):
             self.assertEqual(edited.read_bytes(), b"edited")
             live2d_demo.SDK_SHA256 = "0" * 64
             with self.assertRaisesRegex(ValueError, "pinned SDK"):
-                live2d_demo.prepare(sdk, work / "invalid", work / "invalid.dll")
+                live2d_demo.prepare_assets(sdk, work / "invalid", work / "invalid.dll")
             self.assertFalse((work / "invalid").exists())
         finally:
             live2d_demo.SDK_SHA256 = original_hash

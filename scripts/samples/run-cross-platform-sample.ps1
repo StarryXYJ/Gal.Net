@@ -3,7 +3,8 @@ param(
     [string]$Project,
     [string]$BuildOutput,
     [switch]$SkipBuild,
-    [string]$Profile
+    [string]$Profile,
+    [switch]$Live2D
 )
 
 Set-StrictMode -Version Latest
@@ -28,7 +29,17 @@ if (-not $SkipBuild)
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 $sampleArguments = @($gameDirectory, '--profile', $profileDirectory)
+$sampleBuildArguments = @()
+if ($Live2D)
+{
+    if (-not [System.Runtime.InteropServices.RuntimeInformation]::IsOSPlatform([System.Runtime.InteropServices.OSPlatform]::Windows) -or
+        [System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture -ne [System.Runtime.InteropServices.Architecture]::X64)
+    { throw 'The Live2D sample backend currently supports Windows x64 only.' }
+    $core = Join-Path $repositoryRoot 'output/live2d-sdk/Live2DCubismCore.dll'
+    if (-not (Test-Path -LiteralPath $core)) { throw 'Run python scripts/ci/live2d_demo.py to prepare the Live2D SDK first.' }
+    $sampleBuildArguments += '-p:EnableLive2D=true', "-p:Live2DCorePath=$core"
+}
 
 Write-Host "Launching CrossPlatform sample: $gameDirectory" -ForegroundColor Cyan
-& dotnet run --project $sampleProject -- @sampleArguments
+& dotnet run --project $sampleProject @sampleBuildArguments -- @sampleArguments
 exit $LASTEXITCODE

@@ -46,10 +46,6 @@ def download_sdk(directory):
     return sdk
 
 
-def write_json(path, data):
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-
-
 def write_generated(path, contents):
     if path.exists():
         if path.read_bytes() != contents:
@@ -104,35 +100,6 @@ def prepare_assets(sdk, game, core):
             "Model license: https://www.live2d.com/eula/live2d-free-material-license-agreement_en.html\n"
             "SDK licenses: https://www.live2d.com/en/sdk/download/native/\n",
             encoding="utf-8")
-
-
-def prepare(sdk, game, core):
-    prepare_assets(sdk, game, core)
-    graph = game / "Graph/groups/intro.rawgalgroup"
-    document = json.loads(graph.read_text(encoding="utf-8-sig"))
-    def entry(name, kind, **parameters):
-        return {"id": "ci-live2d-" + name, "type": kind, "condition": "", "parameters": parameters}
-    handle = "ci-live2d-haru"
-    entries = [
-        entry("show", "live2d.show", handleId=handle, assetId=MODEL_ID, transform={"x": 650, "y": 160}, z=20, opacity=1),
-        entry("intro", "dialogue.text", content="ci.live2d.intro", speaker="guide"),
-        entry("expression", "live2d.expression", handleId=handle, expression="F04"),
-        entry("motion", "live2d.motion", handleId=handle, group="TapBody", index=0),
-        entry("motion-text", "dialogue.text", content="ci.live2d.motion", speaker="guide"),
-        entry("fade", "animation.animate", playbackHandleId="ci-live2d-fade", handleId=handle, property="opacity", **{"from": 1, "to": 0, "duration": 1, "blocking": "true"}),
-        entry("hide", "layer.hide", handleId=handle),
-    ]
-    index = next(i for i, item in enumerate(document["entries"]) if item["id"] == "welcome") + 1
-    document["entries"][index:index] = entries
-    write_json(graph, document)
-    for culture, lines in {
-        "en-US": {"ci.live2d.intro": "This demo also supports Live2D characters.", "ci.live2d.motion": "Expressions and motions can be combined with layer animations."},
-        "zh-CN": {"ci.live2d.intro": "测试游戏也支持显示 Live2D 角色。", "ci.live2d.motion": "表情和动作可以与图层动画一起使用。"},
-    }.items():
-        path = game / "I18n" / culture / "groups/intro.json"
-        translations = json.loads(path.read_text(encoding="utf-8-sig"))
-        translations.update(lines)
-        write_json(path, translations)
 
 
 if __name__ == "__main__":
