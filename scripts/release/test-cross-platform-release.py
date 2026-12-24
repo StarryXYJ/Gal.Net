@@ -56,13 +56,13 @@ class ReleaseMatrixTests(unittest.TestCase):
         release.seal(self.root, self.inputs, self.version, self.commit, "v" + self.version)
 
     def test_complete_matrix_is_sealed_with_every_hash(self):
-        self.assertEqual(len(self.names), 5)
+        self.assertEqual(len(self.names), 6)
         self.seal()
         index = release.read(self.root / "release-index.json")
         self.assertEqual(index["schemaVersion"], 2)
         self.assertEqual({path.name for path in (self.root / "assets").iterdir()}, self.names)
         release.verify_files(self.root, index["files"])
-        self.assertEqual(len((self.root / "SHA256SUMS").read_text().splitlines()), 5)
+        self.assertEqual(len((self.root / "SHA256SUMS").read_text().splitlines()), 6)
 
     def test_missing_platform_fails_before_sealing(self):
         (self.inputs / "android-arm64-AOT/bundle.json").unlink()
@@ -94,7 +94,17 @@ class ReleaseMatrixTests(unittest.TestCase):
                     "target": "win-x64", "compilation": "AOT", "videoProfile": "basic",
                     "projectId": "GameTestCase", "sha256": release.digest(package)}
         release.write(report, evidence)
+        bundle_report = release.read(bundle / "bundle.json")
+        live2d = bundle / "assets" / f"GalNet-CrossPlatform-Sample-GameTestCase-{self.version}-win-x64-live2d.zip"
+        live2d.unlink()
+        bundle_report["files"] = release.inventory(bundle / "assets")
+        bundle_report["live2dDemo"] = True
+        release.write(bundle / "bundle.json", bundle_report)
+        old_game = bundle / "assets" / release.asset_name("CrossPlatform-Sample-GameTestCase", self.version, "win-x64", "SelfContained")
+        original = old_game.read_bytes()
         release.aot_demo(bundle, package, report, self.version, self.commit, "win-x64")
+        self.assertEqual(live2d.read_bytes(), original)
+        self.assertEqual(old_game.read_bytes(), package.read_bytes())
         release.verify_files(bundle / "assets", release.read(bundle / "bundle.json")["files"])
         evidence["videoProfile"] = "full"
         release.write(report, evidence)

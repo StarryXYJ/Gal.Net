@@ -45,6 +45,77 @@
       }
     },
     {
+      "id": "live2d-notice",
+      "type": "dialogue.text",
+      "condition": "",
+      "parameters": {
+        "content": "demo.live2d.notice",
+        "speaker": "guide"
+      }
+    },
+    {
+      "id": "live2d-show",
+      "type": "live2d.show",
+      "condition": "",
+      "parameters": {
+        "handleId": "live2d-haru",
+        "assetId": "a1000000000000000000000000000d01",
+        "transform": { "x": 650, "y": 140, "scaleX": 2, "scaleY": 2 },
+        "z": 20,
+        "opacity": 1
+      }
+    },
+    {
+      "id": "live2d-intro",
+      "type": "dialogue.text",
+      "condition": "",
+      "parameters": {
+        "content": "demo.live2d.intro",
+        "speaker": "guide"
+      }
+    },
+    {
+      "id": "live2d-expression",
+      "type": "live2d.expression",
+      "condition": "",
+      "parameters": { "handleId": "live2d-haru", "expression": "F04" }
+    },
+    {
+      "id": "live2d-motion",
+      "type": "live2d.motion",
+      "condition": "",
+      "parameters": { "handleId": "live2d-haru", "group": "TapBody", "index": 0 }
+    },
+    {
+      "id": "live2d-motion-text",
+      "type": "dialogue.text",
+      "condition": "",
+      "parameters": {
+        "content": "demo.live2d.motion",
+        "speaker": "guide"
+      }
+    },
+    {
+      "id": "live2d-fade",
+      "type": "animation.animate",
+      "condition": "",
+      "parameters": {
+        "playbackHandleId": "live2d-fade",
+        "handleId": "live2d-haru",
+        "property": "opacity",
+        "from": 1,
+        "to": 0,
+        "duration": 1,
+        "blocking": "true"
+      }
+    },
+    {
+      "id": "live2d-hide",
+      "type": "layer.hide",
+      "condition": "",
+      "parameters": { "handleId": "live2d-haru" }
+    },
+    {
       "id": "unlock-gallery-101",
       "type": "gallery.unlock",
       "condition": "",

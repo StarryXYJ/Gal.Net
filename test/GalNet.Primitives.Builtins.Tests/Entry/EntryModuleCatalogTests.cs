@@ -100,7 +100,8 @@ public class EntryModuleTests
         using var separateRegistration = new GameRegistration().AddBuiltinSchemas();
         using var separate = separateRegistration.AddBuiltinImplementations(separateRegistration.BuildCatalog()).BuildView();
         Assert.That(main.Primitives.Select(entry => entry.Type), Is.EquivalentTo(separate.Primitives.Select(entry => entry.Type)));
-        Assert.That(main.Primitives.All(entry => main.CanExecute(entry.Type)), Is.True);
+        Assert.That(main.Primitives.Where(entry => !entry.Type.StartsWith("live2d.", StringComparison.Ordinal)).All(entry => main.CanExecute(entry.Type)), Is.True);
+        Assert.That(main.CanExecute(BuiltinEntryIds.ShowLive2D), Is.False);
     }
 
     [Test]

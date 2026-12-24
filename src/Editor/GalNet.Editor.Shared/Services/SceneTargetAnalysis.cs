@@ -221,6 +221,7 @@ public sealed partial class SceneTargetAnalysis
         switch (entry.Type)
         {
             case BuiltinEntryIds.ShowLayer:
+            case BuiltinEntryIds.ShowLive2D:
             case BuiltinEntryIds.ShowColorLayer: Transform(Text("handleId"), true); break;
             case BuiltinEntryIds.ShowVariants:
                 Transform(Text("handleId"), true);
@@ -234,8 +235,12 @@ public sealed partial class SceneTargetAnalysis
                 if (state.Targets.TryGetValue(Text("handleId", "video"), out var video)) state.Targets[video.Handle] = video with { Presence = TargetPresence.Possible, Values = EmptyValues };
                 break;
             case BuiltinEntryIds.HideLayer:
+            case BuiltinEntryIds.HideLive2D:
             case BuiltinEntryIds.StopVideo:
                 if (state.Targets.TryGetValue(Text("handleId", entry.Type == BuiltinEntryIds.StopVideo ? "video" : ""), out var layer) && layer.Kind == SceneTargetKind.Layer) state.Targets.Remove(layer.Handle);
+                break;
+            case BuiltinEntryIds.Live2DExpression:
+            case BuiltinEntryIds.Live2DMotion:
                 break;
             case BuiltinEntryIds.MoveLayer: Transform(Text("handleId"), false); break;
             case BuiltinEntryIds.ReplaceLayer:

@@ -21,11 +21,11 @@ public static class SceneAuthoringSemantics
         SceneOutputSlot Output(string field, string role, SceneTargetKind kind) => new(field, role, kind == SceneTargetKind.Playback ? SceneIdentityDomain.Playback : SceneIdentityDomain.Object, kind);
         SceneReferenceSlot Reference(string field, params SceneTargetKind[] kinds) => new(field, kinds.Contains(SceneTargetKind.Playback) ? SceneIdentityDomain.Playback : SceneIdentityDomain.Object, Array.AsReadOnly(kinds));
         void Add(string type, SceneOutputSlot[] outputs, SceneReferenceSlot[] references, bool timeline = false) => entries.Add(type, new(Array.AsReadOnly(outputs), Array.AsReadOnly(references), Timeline: timeline));
-        foreach (var type in new[] { BuiltinEntryIds.ShowLayer, BuiltinEntryIds.ShowColorLayer, BuiltinEntryIds.PlayVideo, BuiltinEntryIds.ShowVariants })
+        foreach (var type in new[] { BuiltinEntryIds.ShowLayer, BuiltinEntryIds.ShowColorLayer, BuiltinEntryIds.PlayVideo, BuiltinEntryIds.ShowVariants, BuiltinEntryIds.ShowLive2D })
             Add(type, [Output("handleId", "primaryLayer", SceneTargetKind.Layer)], []);
         Add(BuiltinEntryIds.PlayParticleEmitter, [Output("instanceId", "particle", SceneTargetKind.Particle)], []);
         Add(BuiltinEntryIds.ApplyEffect, [Output("instanceId", "effect", SceneTargetKind.Effect)], [Reference("targetHandleId", SceneTargetKind.Layer) with { AllowsGlobal = true }]);
-        foreach (var type in new[] { BuiltinEntryIds.HideLayer, BuiltinEntryIds.MoveLayer, BuiltinEntryIds.ReplaceLayer, BuiltinEntryIds.StopVideo })
+        foreach (var type in new[] { BuiltinEntryIds.HideLayer, BuiltinEntryIds.MoveLayer, BuiltinEntryIds.ReplaceLayer, BuiltinEntryIds.StopVideo, BuiltinEntryIds.HideLive2D, BuiltinEntryIds.Live2DExpression, BuiltinEntryIds.Live2DMotion })
             Add(type, [], [Reference("handleId", SceneTargetKind.Layer)]);
         Add(BuiltinEntryIds.SelectVariants, [], [Reference("handleId", SceneTargetKind.Layer) with { RequiresVariants = true }]);
         Add(BuiltinEntryIds.StopParticleEmitter, [], [Reference("instanceId", SceneTargetKind.Particle)]);

@@ -16,4 +16,6 @@ public sealed class AvaloniaGamePresentationOptions
         (assets, files) => new MiniaudioAudioPlaybackHost(files);
     /// <summary>When omitted, uses the default LibVLC pixel presenter. A custom presenter owns its platform resources.</summary>
     public Func<IAssetManager, GamePresentationState, IAssetFileMaterializer, IVideoPresenter>? CreateVideoPresenter { get; init; }
+    /// <summary>Optionally creates a Live2D backend owned by the presentation. The factory runs on the UI thread.</summary>
+    public Func<IAssetManager, ILive2DBackend>? CreateLive2DBackend { get; init; }
 }

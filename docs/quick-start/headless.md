@@ -12,6 +12,7 @@ Headless 不展示完整页面，也不能代替桌面/移动设备的输入、�
 在仓库根目录执行：
 
 ```powershell
+python scripts/ci/live2d_demo.py
 pwsh -NoProfile -File scripts/samples/run-headless-sample.ps1
 ```
 

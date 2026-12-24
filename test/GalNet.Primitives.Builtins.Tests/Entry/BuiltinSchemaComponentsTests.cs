@@ -36,10 +36,10 @@ public sealed class BuiltinSchemaComponentsTests
         var catalog = new TargetProfileEntryCatalog(modules);
         Assert.Multiple(() =>
         {
-            Assert.That(modules, Has.Count.EqualTo(14));
-            Assert.That(modules.Select(module => module.Id).Distinct().Count(), Is.EqualTo(14));
-            Assert.That(catalog.Definitions, Has.Count.EqualTo(67));
-            Assert.That(catalog.Definitions.Count(entry => entry.Kind == EntryKind.Primitive), Is.EqualTo(41));
+            Assert.That(modules, Has.Count.EqualTo(15));
+            Assert.That(modules.Select(module => module.Id).Distinct().Count(), Is.EqualTo(15));
+            Assert.That(catalog.Definitions, Has.Count.EqualTo(71));
+            Assert.That(catalog.Definitions.Count(entry => entry.Kind == EntryKind.Primitive), Is.EqualTo(45));
             Assert.That(catalog.Definitions.Count(entry => entry.Kind == EntryKind.Composite), Is.EqualTo(26));
             Assert.That(() => ((IList<IEntryModule>)modules).Clear(), Throws.TypeOf<NotSupportedException>());
         });

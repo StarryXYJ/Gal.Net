@@ -11,4 +11,9 @@
     <NuGetLockFilePath Condition="'$(EnableGameDebugging)' == 'true' And '$(PublishProfile)' == 'Desktop'">$(MSBuildProjectDirectory)/packages.lock.Desktop.$(GalNetDesktopPublishTarget).Debugging.json</NuGetLockFilePath>
     <CopyOutputSymbolsToPublishDirectory Condition="'$(CopyOutputSymbolsToPublishDirectory)' == ''">false</CopyOutputSymbolsToPublishDirectory>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(EnableLive2D)' == 'true'">
+    <_Live2DLockBase Condition="'$(NuGetLockFilePath)' != ''">$(NuGetLockFilePath)</_Live2DLockBase>
+    <_Live2DLockBase Condition="'$(_Live2DLockBase)' == ''">$(MSBuildProjectDirectory)/packages.lock.json</_Live2DLockBase>
+    <NuGetLockFilePath>$([System.String]::Copy('$(_Live2DLockBase)').Replace('.json', '.Live2D.json'))</NuGetLockFilePath>
+  </PropertyGroup>
 </Project>

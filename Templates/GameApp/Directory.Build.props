@@ -3,6 +3,11 @@
   <PropertyGroup>
     <GalNetUsePackages>true</GalNetUsePackages>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(EnableLive2D)' == 'true'">
+    <_Live2DLockBase Condition="'$(NuGetLockFilePath)' != ''">$(NuGetLockFilePath)</_Live2DLockBase>
+    <_Live2DLockBase Condition="'$(_Live2DLockBase)' == ''">$(MSBuildProjectDirectory)/packages.lock.json</_Live2DLockBase>
+    <NuGetLockFilePath>$([System.String]::Copy('$(_Live2DLockBase)').Replace('.json', '.Live2D.json'))</NuGetLockFilePath>
+  </PropertyGroup>
   <Target Name="ValidateTemplatePackageVersion" BeforeTargets="CollectPackageReferences;PrepareForBuild">
     <Error Condition="'$(GalNetPackageVersion)' == ''"
            Text="Pass -p:GalNetPackageVersion=&lt;version&gt; to restore/build/publish this independent template." />

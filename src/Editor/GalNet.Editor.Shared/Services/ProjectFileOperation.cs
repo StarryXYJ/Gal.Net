@@ -3,6 +3,7 @@ using System.Text.Json;
 using GalNet.Contracts.Builtins.Assets;
 using GalNet.Contracts.Builtins.Gallery;
 using GalNet.Contracts.Builtins;
+using GalNet.Assets.Live2D;
 using GalNet.Core.Assets;
 using GalNet.Core.Entry;
 using GalNet.Editor.Abstraction.Changes;
@@ -206,7 +207,9 @@ public sealed partial class ProjectFileOperation : IDisposable
                     var original = target; var suffix = 1;
                     while (_targets.Contains(target) || File.Exists(_reader.Resolve(target)) || Directory.Exists(_reader.Resolve(target)))
                     {
-                        var extension = File.Exists(full) ? Path.GetExtension(original) : "";
+                        var extension = File.Exists(full) && _types.TryGetByPath(original, out var registered)
+                            ? registered.Extensions.Where(value => original.EndsWith(value, StringComparison.OrdinalIgnoreCase)).OrderByDescending(value => value.Length).First()
+                            : File.Exists(full) ? Path.GetExtension(original) : "";
                         target = original[..(original.Length - extension.Length)] + " " + suffix++ + extension;
                     }
                 }
@@ -260,6 +263,22 @@ public sealed partial class ProjectFileOperation : IDisposable
             {
                 var destination = target is null ? source : Relocate(file, full, target);
                 if (_request.Action != ProjectFileAction.Delete) AddMetadata(destination, file, _request.Action is ProjectFileAction.Copy or ProjectFileAction.Import or ProjectFileAction.CreateFile);
+            }
+            if (_request.Action == ProjectFileAction.Import && sources.Length == 1 && File.Exists(full) && target is not null &&
+                ProjectFilePaths.IsResource(target) && _types.TryGetByPath(target, out var modelType) && modelType.TypeId == "live2d")
+            {
+                foreach (var resourcePath in Live2DAssetCompiler.ReadReferences(ProjectFilePaths.ResourceRelative(target), File.ReadAllBytes(full)))
+                {
+                    var destination = ProjectFilePaths.Editable(target[..(target.IndexOf('/') + 1)] + resourcePath);
+                    var relative = Path.GetRelativePath(Path.GetDirectoryName(_reader.Resolve(target))!, _reader.Resolve(destination));
+                    var dependency = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(full)!, relative));
+                    if (!File.Exists(dependency)) throw ProjectFilePaths.Error("missing", dependency);
+                    if ((File.GetAttributes(dependency) & FileAttributes.ReparsePoint) != 0) throw ProjectFilePaths.Error("path", dependency);
+                    if (!_targets.Add(destination)) throw ProjectFilePaths.Error("collision", destination);
+                    EnsureFree(destination);
+                    _after.Add(destination, SnapshotFile(dependency));
+                    AddMetadata(destination, dependency, true);
+                }
             }
         }
         if (sources.Length == 0 && _request.Action is not (ProjectFileAction.CreateFile or ProjectFileAction.CreateDirectory)) throw ProjectFilePaths.Error("missing", "selection");
@@ -373,7 +392,7 @@ public sealed partial class ProjectFileOperation : IDisposable
         }
         else
         {
-            var type = _types.TryGetByExtension(Path.GetExtension(destination), out var registration) ? registration : _types.Get(_types.DefaultTypeId ?? throw new InvalidDataException("No default resource type was selected."));
+            var type = _types.TryGetByPath(destination, out var registration) ? registration : _types.Get(_types.DefaultTypeId ?? throw new InvalidDataException("No default resource type was selected."));
             meta = (AssetMeta)Activator.CreateInstance(type.MetaDtoType)!; meta.TypeId = type.TypeId; meta.Id = Guid.NewGuid().ToString("N");
         }
         if (newId) meta.Id = Guid.NewGuid().ToString("N");

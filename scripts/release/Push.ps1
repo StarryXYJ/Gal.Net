@@ -49,10 +49,11 @@ if ($Destination -contains 'GitHub') {
                 }
             }
             "GalNet-CrossPlatform-Sample-GameTestCase-$($release.version)-android-arm64.apk"
+            "GalNet-CrossPlatform-Sample-GameTestCase-$($release.version)-win-x64-live2d.zip"
         )
         $actualAssets = @($assets | ForEach-Object { [IO.Path]::GetFileName($_) })
         if ($actualAssets.Count -ne $expectedAssets.Count -or @(Compare-Object $expectedAssets $actualAssets).Count) {
-            throw 'Expected the complete cross-platform release matrix (five application assets).'
+            throw 'Expected the complete cross-platform release matrix (six application assets).'
         }
     }
 }

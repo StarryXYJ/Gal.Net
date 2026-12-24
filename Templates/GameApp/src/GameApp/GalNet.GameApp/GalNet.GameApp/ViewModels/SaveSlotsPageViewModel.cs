@@ -26,6 +26,7 @@ public sealed partial class SaveSlotsPageViewModel : BackNavigablePageViewModel,
     public string Heading => Mode == SaveSlotsMode.Save ? "Save game" : "Load game";
     public string HeadingKey => Mode == SaveSlotsMode.Save ? "SaveSlots.SaveTitle" : "SaveSlots.LoadTitle";
     public bool IsSaveMode => Mode == SaveSlotsMode.Save;
+    bool IGameSavePreviewPage.RequiresSavePreview => IsSaveMode;
 
     public SaveSlotsPageViewModel(
         IGameSessionService session,

@@ -29,6 +29,11 @@
     "dependencies": ["GalNet.Avalonia", "GalNet.Engine"],
     "description": "Optional GalNet Avalonia debugging tools, diagnostics views and external-session integration."
   },
+  "GalNet.Live2D.CSharp": {
+    "projects": ["Infrastructure/GalNet.Live2D.CSharp"],
+    "dependencies": ["GalNet.Engine"],
+    "description": "Optional Windows Live2D C# rendering backend; Cubism Core is supplied separately."
+  },
   "GalNet.SchemaGenerator": {
     "projects": ["Tooling/GalNet.SchemaGenerator"],
     "dependencies": [],

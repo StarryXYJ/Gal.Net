@@ -34,6 +34,8 @@ public sealed class AvaloniaGamePresentation : IAsyncDisposable, ICatchUpPresent
     public AvaloniaEffectRuntime Effects { get; private set; } = null!;
     public IAudioPlaybackHost Audio { get; private set; } = null!;
     public IVideoPresenter Video { get; private set; } = null!;
+    public ILive2DBackend? Live2D { get; private set; }
+    public ILive2DPresenter? Live2DPresenter { get; private set; }
     public CompositeGameView View { get; private set; } = null!;
     public BuiltinAudioModule AudioModule { get; private set; } = null!;
     public StateRestoreSession Restorer { get; private set; } = null!;
@@ -74,11 +76,16 @@ public sealed class AvaloniaGamePresentation : IAsyncDisposable, ICatchUpPresent
             presentation.Video = options.CreateVideoPresenter is { } createVideo
                 ? createVideo(assets, gameplay, localizedFiles) ?? throw new InvalidOperationException("The video presenter factory returned null.")
                 : new AvaloniaVideoPresenter(assets, gameplay, files: localizedFiles, sharedLibVlc: sharedLibVlc, mediaFactory: mediaFactory);
+            if (options.CreateLive2DBackend is { } createLive2D)
+            {
+                presentation.Live2D = await AvaloniaUiDispatcher.Instance.InvokeAsync(() => Task.FromResult(
+                    createLive2D(assets) ?? throw new InvalidOperationException("The Live2D backend factory returned null.")));
+                presentation.Live2DPresenter = new AvaloniaLive2DPresenter(assets, gameplay, presentation.Live2D);
+            }
             using var registration = new GameRegistration();
             configure(registration, presentation);
             registration.RegisterImplementation(GalNet.GameHost.DialogueHistoryJournal.CreateModule());
             presentation.View = registration.BuildView();
-            presentation.View.RequireInstructions(requiredInstructions);
             presentation.Restorer = new StateRestoreSession(presentation.View);
             return presentation;
         }
@@ -125,6 +132,8 @@ public sealed class AvaloniaGamePresentation : IAsyncDisposable, ICatchUpPresent
         await cleanup.RunAsync(() => View?.DisposeAsync() ?? ValueTask.CompletedTask);
         if (Video is IAsyncDisposable asyncVideo) await cleanup.RunAsync(asyncVideo.DisposeAsync);
         else cleanup.Run(() => (Video as IDisposable)?.Dispose());
+        if (Live2DPresenter is IAsyncDisposable live2DPresenter) await cleanup.RunAsync(live2DPresenter.DisposeAsync);
+        if (Live2D is not null) await cleanup.RunAsync(Live2D.DisposeAsync);
         if (Audio is IAsyncDisposable asyncAudio) await cleanup.RunAsync(asyncAudio.DisposeAsync);
         else cleanup.Run(() => Audio?.Dispose());
         cleanup.Run(() =>
@@ -136,4 +145,5 @@ public sealed class AvaloniaGamePresentation : IAsyncDisposable, ICatchUpPresent
         cleanup.Run(() => (_layers as IDisposable)?.Dispose());
         cleanup.ThrowIfFailed();
     }
+
 }

@@ -137,6 +137,44 @@ public sealed class ResourceOverrideTests
     }
 
     [Test]
+    public async Task FileSetOverrideUsesReplacementPathsAndOriginalIdentity()
+    {
+        var original = Model("original", "old", "old/model.model3.json", "old/model.moc3");
+        var replacement = Model("replacement", "new", "new/actor.model3.json", "new/actor.moc3");
+        var oldData = File("old", "old data", "live2d-data");
+        var newData = File("new", "new data", "live2d-data");
+        var patch = Patch(Definition("model", 0, ("original", "replacement")), original, oldData, replacement, newData);
+        using var manager = new AssetManager([new ResourceOverlayProvider(Base(original, oldData), [patch], Types)]);
+        await using var materializer = new AssetFileSetMaterializer(manager, Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "../../../../../output")));
+        using var lease = await materializer.AcquireAsync("original");
+        Assert.That(Path.GetFileName(lease.EntryPath), Is.EqualTo("actor.model3.json"));
+        Assert.That(System.IO.File.ReadAllText(Path.Combine(Path.GetDirectoryName(lease.EntryPath)!, "actor.moc3")), Is.EqualTo("new data"));
+    }
+
+    [TestCase("model/CON.moc3")]
+    [TestCase("model/body.moc3.")]
+    [TestCase("model/body.moc3 ")]
+    [TestCase("model/body?.moc3")]
+    public async Task FileSetRejectsPathsWithPlatformAliases(string path)
+    {
+        var model = Model("model", "data", "model/model.model3.json", path);
+        var data = File("data", "data", "live2d-data");
+        using var manager = new AssetManager([new ResourceOverlayProvider(Base(model, data), [], Types)]);
+        await using var materializer = new AssetFileSetMaterializer(manager, Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "../../../../../output")));
+        Assert.ThrowsAsync<InvalidDataException>(() => materializer.AcquireAsync("model"));
+    }
+
+    private static IGameFile Model(string id, string dependency, string path, string dependencyPath)
+    {
+        var metadata = new AssetFileSetMeta
+        {
+            Id = id, TypeId = "live2d", Path = path, DependenciesComplete = true,
+            Dependencies = [new(dependency)], Files = [new(path, id), new(dependencyPath, dependency)]
+        };
+        return new GameFile(id, path, "live2d", metadata, "{}"u8.ToArray());
+    }
+
+    [Test]
     public void InvalidTargetsTypesStoryResourcesAndChangedDependencyIdsAreRejected()
     {
         var a = File("a", "A");

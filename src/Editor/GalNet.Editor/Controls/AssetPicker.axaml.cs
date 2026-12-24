@@ -179,7 +179,7 @@ public partial class AssetPicker : UserControl, IDisposable
         try
         {
             if (manager is null) { Items.Clear(); PickerPanel.SetItems([]); SetPickerHint(null); return; }
-            var type = ResourceTypeId is { } declared ? declared == "*" ? null : declared : filter switch { AssetPickerFilter.Image => "sprite", AssetPickerFilter.Audio => "audio", AssetPickerFilter.Video => "video", AssetPickerFilter.EffectProgram => "effect-program", AssetPickerFilter.ImageVariants => "image-variants", _ => null };
+            var type = ResourceTypeId is { } declared ? declared == "*" ? null : declared : filter switch { AssetPickerFilter.Image => "sprite", AssetPickerFilter.Audio => "audio", AssetPickerFilter.Video => "video", AssetPickerFilter.EffectProgram => "effect-program", AssetPickerFilter.ImageVariants => "image-variants", AssetPickerFilter.Live2D => "live2d", _ => null };
             var files = await manager.GetFilesAsync(type, ct);
             if (!Current(generation, manager, revision) || version != _listVersion) return;
             if (ResourceTypeId is not null) files = files.Where(file => file.TypeId is not ("graph" or "group")).ToArray();

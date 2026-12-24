@@ -240,6 +240,7 @@ public static partial class SampleCustomization
         Func<GalNet.Storage.FileSystem.CorruptReadProgressException, CancellationToken, Task<bool>>? confirmReadProgressRecovery = null) => new()
         {
             GameTitle = "GalNet CrossPlatform Sample",
+            Presentation = CreatePresentationOptions(),
             LaunchPolicy = GalNet.Storage.FileSystem.GameLaunchPolicy.FromAssembly(typeof(SampleCustomization).Assembly),
             NoGameMessage = $"Usage: {typeof(SampleCustomization).Assembly.GetName().Name}.Desktop <game-data-directory> [--profile <directory>]",
             CreateContentCatalogs = CreateContentCatalogs,
@@ -264,22 +265,37 @@ public static partial class SampleCustomization
                     DefaultOrientation = options.DefaultOrientation
                 };
             },
-            ConfigureExecution = (registration, presentation, page, content) => ConfigureExecution(registration,
+            ConfigureExecution = (registration, presentation, page, content) => ConfigureExecutionWithLive2D(registration,
                 presentation.Presenters, page, content, presentation.Effects, presentation.Audio,
-                presentation.Video, presentation.AudioModule, presentation.ImageVariants, screenshotDirectory)
+                presentation.Video, presentation.AudioModule, presentation.ImageVariants, screenshotDirectory, presentation.Live2DPresenter)
         };
+
+    private static AvaloniaGamePresentationOptions CreatePresentationOptions() => new()
+    {
+#if GALNET_LIVE2D
+        CreateLive2DBackend = _ => new GalNet.Live2D.CSharp.CSharpLive2DBackend(
+            Path.Combine(AppContext.BaseDirectory, "live2d", "Live2DCubismCore.dll"))
+#endif
+    };
 
     public static void ConfigureExecution(
         GameRegistration registration, AvaloniaGamePresenters presenters, GamePage page,
         GameContent content, AvaloniaEffectRuntime? effects, IAudioPlaybackHost? audio,
         IVideoPresenter? video, BuiltinAudioModule? audioModule, GalNet.Contracts.Builtins.Variants.ImageVariantsCatalog? imageVariants = null,
-        Func<string, string>? screenshotDirectory = null)
+        Func<string, string>? screenshotDirectory = null) =>
+        ConfigureExecutionWithLive2D(registration, presenters, page, content, effects, audio, video, audioModule, imageVariants, screenshotDirectory);
+
+    public static void ConfigureExecutionWithLive2D(
+        GameRegistration registration, AvaloniaGamePresenters presenters, GamePage page,
+        GameContent content, AvaloniaEffectRuntime? effects, IAudioPlaybackHost? audio,
+        IVideoPresenter? video, BuiltinAudioModule? audioModule, GalNet.Contracts.Builtins.Variants.ImageVariantsCatalog? imageVariants = null,
+        Func<string, string>? screenshotDirectory = null, ILive2DPresenter? live2DPresenter = null)
     {
         registration.UseCatalog(new TargetProfileEntryCatalog(ProjectSchemas.Modules));
-        registration.AddBuiltinImplementations(registration.BuildCatalog(),
+        registration.AddBuiltinImplementationsWithLive2D(registration.BuildCatalog(),
             presenters.DialoguePresenter, presenters.LayerPresenter, presenters.AnimationPresenter,
             effects, content.Gallery, presenters.ParticlePresenter,
-            presenters.NvlPresenter, audio, video, content.Localization.Characters, audioModule, imageVariants);
+            presenters.NvlPresenter, audio, video, content.Localization.Characters, audioModule, imageVariants, live2DPresenter: live2DPresenter);
         ConfigureProjectExecution(registration, page, content, screenshotDirectory);
     }
 

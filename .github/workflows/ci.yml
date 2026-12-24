@@ -61,6 +61,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Prepare GameTestCase model
+        run: python scripts/ci/live2d_demo.py
       - name: Verify cross-platform release matrix guards
         shell: pwsh
         run: |

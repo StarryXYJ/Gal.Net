@@ -26,13 +26,11 @@ public sealed class DockLayoutSerializer
         WriteIndented = true,
         NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals
     };
-    private readonly Dictionary<IDockable, string> _keys = new(ReferenceEqualityComparer.Instance);
-
     public string Serialize(IRootDock layout)
     {
         ArgumentNullException.ThrowIfNull(layout);
-        _keys.Clear();
-        var root = SaveNode(layout, "root") ?? throw new InvalidOperationException("Cannot save an empty root Dock.");
+        Dictionary<IDockable, string> keys = new(ReferenceEqualityComparer.Instance);
+        var root = SaveNode(layout, "root", keys) ?? throw new InvalidOperationException("Cannot save an empty root Dock.");
         var windows = layout.Windows?
             .Where(window => window.Layout is not null)
             .Select((window, index) => new WindowData
@@ -45,7 +43,7 @@ public sealed class DockLayoutSerializer
                 Height = window.Height,
                 State = window.WindowState,
                 Topmost = window.Topmost,
-                Layout = SaveNode(window.Layout!, $"floating:{index}")
+                Layout = SaveNode(window.Layout!, $"floating:{index}", keys)
             })
             .ToList() ?? [];
 
@@ -102,9 +100,9 @@ public sealed class DockLayoutSerializer
         return root;
     }
 
-    private NodeData? SaveNode(IDockable dockable, string key)
+    private static NodeData? SaveNode(IDockable dockable, string key, Dictionary<IDockable, string> keys)
     {
-        _keys[dockable] = key;
+        keys[dockable] = key;
         var data = new NodeData
         {
             Key = key,
@@ -125,30 +123,31 @@ public sealed class DockLayoutSerializer
         if (dockable is IDock dock)
         {
             data.EnableGlobalDocking = dock.EnableGlobalDocking;
-            data.Children = SaveChildren(dock.VisibleDockables, key + ":v");
-            data.ActiveKey = GetKey(dock.ActiveDockable);
-            data.DefaultKey = GetKey(dock.DefaultDockable);
-            data.FocusedKey = GetKey(dock.FocusedDockable);
+            data.Children = SaveChildren(dock.VisibleDockables, key + ":v", keys);
+            data.ActiveKey = GetKey(dock.ActiveDockable, keys);
+            data.DefaultKey = GetKey(dock.DefaultDockable, keys);
+            data.FocusedKey = GetKey(dock.FocusedDockable, keys);
         }
         if (dockable is IRootDock root)
         {
-            data.Hidden = SaveChildren(root.HiddenDockables, key + ":h");
-            data.LeftPinned = SaveChildren(root.LeftPinnedDockables, key + ":l");
-            data.RightPinned = SaveChildren(root.RightPinnedDockables, key + ":r");
-            data.TopPinned = SaveChildren(root.TopPinnedDockables, key + ":t");
-            data.BottomPinned = SaveChildren(root.BottomPinnedDockables, key + ":b");
-            data.PinnedDock = root.PinnedDock is null ? null : SaveNode(root.PinnedDock, key + ":p");
+            data.Hidden = SaveChildren(root.HiddenDockables, key + ":h", keys);
+            data.LeftPinned = SaveChildren(root.LeftPinnedDockables, key + ":l", keys);
+            data.RightPinned = SaveChildren(root.RightPinnedDockables, key + ":r", keys);
+            data.TopPinned = SaveChildren(root.TopPinnedDockables, key + ":t", keys);
+            data.BottomPinned = SaveChildren(root.BottomPinnedDockables, key + ":b", keys);
+            data.PinnedDock = root.PinnedDock is null ? null : SaveNode(root.PinnedDock, key + ":p", keys);
         }
         return data;
     }
 
-    private List<NodeData> SaveChildren(IList<IDockable>? children, string keyPrefix) =>
-        children?.Select((child, index) => SaveNode(child, $"{keyPrefix}:{index}"))
+    private static List<NodeData> SaveChildren(IList<IDockable>? children, string keyPrefix, Dictionary<IDockable, string> keys) =>
+        children?.Select((child, index) => SaveNode(child, $"{keyPrefix}:{index}", keys))
             .Where(child => child is not null)
             .Cast<NodeData>()
             .ToList() ?? [];
 
-    private string? GetKey(IDockable? dockable) => dockable is not null && _keys.TryGetValue(dockable, out var key) ? key : null;
+    private static string? GetKey(IDockable? dockable, Dictionary<IDockable, string> keys) =>
+        dockable is not null && keys.TryGetValue(dockable, out var key) ? key : null;
 
     private static NodeType GetNodeType(IDockable dockable) => dockable switch
     {

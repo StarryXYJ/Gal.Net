@@ -25,7 +25,8 @@ public partial class MenuData : ObservableObject
     public KeyGesture? InputGesture { get; set; }
 
     /// <summary>点击执行的命令</summary>
-    public ICommand? Command { get; set; }
+    [ObservableProperty]
+    private ICommand? _command;
 
     /// <summary>命令参数</summary>
     public object? CommandParameter { get; set; }

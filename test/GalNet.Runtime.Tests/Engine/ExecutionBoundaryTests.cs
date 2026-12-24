@@ -6,11 +6,48 @@ using GalNet.Core.Primitives;
 using GalNet.Core.Runtime;
 using GalNet.Runtime.Engine;
 using GalNet.Runtime.Runtime;
+using Serilog;
+using Serilog.Core;
+using Serilog.Events;
 
 namespace GeneralTest.Runtime;
 
 public sealed class ExecutionBoundaryTests
 {
+    [Test, NonParallelizable]
+    public async Task UnregisteredInstructionsWarnAndSkipWithoutStoppingFollowingInstructions()
+    {
+        var sink = new CaptureSink();
+        var previous = Log.Logger;
+        using var logger = new LoggerConfiguration().WriteTo.Sink(sink).CreateLogger();
+        Log.Logger = logger;
+        try
+        {
+            var group = new Group { Id = "entry", Entries =
+            [
+                new PrimitiveEntry("project.absent", JsonSerializer.SerializeToElement(new { secret = "private" })) { StableId = "missing" },
+                new PrimitiveEntry("project.increment", JsonSerializer.SerializeToElement(new { }))
+            ] };
+            var runtime = new GameRuntime(null, group.Id);
+            runtime.SetVariable("save.count", 0);
+            await using var engine = new GameEngine(new Graph { RootNodeId = group.Id, Nodes = [group] }, runtime, new CounterDispatcher());
+            await engine.AdvanceAsync();
+            Assert.That(runtime.GetVariable("save.count")!.AsInt(), Is.EqualTo(1));
+            Assert.That(engine.State, Is.EqualTo(GameEngineState.Completed));
+            Assert.That(sink.Events, Has.Count.EqualTo(1));
+            var text = sink.Events[0].RenderMessage();
+            Assert.That(sink.Events[0].Level, Is.EqualTo(LogEventLevel.Warning));
+            Assert.That(text, Does.Contain("project.absent").And.Contain("missing").And.Not.Contain("private"));
+        }
+        finally { Log.Logger = previous; }
+    }
+
+    private sealed class CaptureSink : ILogEventSink
+    {
+        public List<LogEvent> Events { get; } = [];
+        public void Emit(LogEvent logEvent) => Events.Add(logEvent);
+    }
+
     [Test]
     public async Task CustomDispatcher_CanExecuteAndRestoreWithoutPresentationServices()
     {

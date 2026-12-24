@@ -15,6 +15,96 @@ namespace GeneralTest.Editor;
 public sealed partial class ProjectWorkspaceLifecycleTests
 {
     [Test]
+    public void Live2DStoryEntryDeclaresItsModelForPackaging()
+    {
+        var group = new GalNet.Core.Serialization.CompiledGroupDocument
+        {
+            Entries = [new() { Id = "show", TypeId = "live2d.show", Arguments = JsonSerializer.SerializeToElement(new { handleId = "hero", assetId = "model" }) }]
+        };
+        var catalog = new GalNet.Core.Entry.TargetProfileEntryCatalog(GalNet.Contracts.Builtins.BuiltinSchemas.CreateAllModules());
+        var dependencies = StoryResourceCompiler.Dependencies(group, catalog);
+        Assert.That(dependencies.Complete, Is.True);
+        Assert.That(dependencies.Direct.Any(item => item.AssetId == "model" && item.ExpectedTypeId == "live2d"), Is.True);
+    }
+
+    [Test]
+    public async Task ProjectValidationReportsLive2DChecksAndInvalidModels()
+    {
+        var output = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "../../../../../output", "live2d-validation-tests", Guid.NewGuid().ToString("N")));
+        try
+        {
+            using var services = Services();
+            var projects = services.GetRequiredService<IProjectService>();
+            var project = await projects.CreateAsync(output, "Live2D", new(), Contracts());
+            var path = Path.Combine(project.RootPath, "Assets", "bad.model3.json");
+            File.WriteAllText(path, "{}");
+            var validation = new ProjectValidationService(project.RootPath).Validate(structureOnly: true);
+            var report = (GalNet.Editor.Abstraction.Commands.ProjectValidationReport)validation.Data!;
+            Assert.That(report.Checks, Does.Contain("live2d"));
+            Assert.That(validation.Diagnostics.Any(item => item.Code == "live2d.invalid"), Is.True);
+            await projects.CloseAsync();
+        }
+        finally { if (Directory.Exists(output)) Directory.Delete(output, true); }
+    }
+
+    [Test]
+    public async Task ImportingOneLive2DModelCopiesDependenciesAndUndoRedoKeepsTheCollection()
+    {
+        var output = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "../../../../../output", "live2d-import-tests", Guid.NewGuid().ToString("N")));
+        Directory.CreateDirectory(Path.Combine(output, "source", "motions"));
+        try
+        {
+            var source = Path.Combine(output, "source");
+            var model = Path.Combine(source, "Haru.model3.json");
+            File.WriteAllText(model, """{"Version":3,"FileReferences":{"Moc":"Haru.moc3","Textures":["texture.png"],"Motions":{"Idle":[{"File":"motions/idle.motion3.json"}]}}}""");
+            File.WriteAllText(Path.Combine(source, "Haru.moc3"), "moc");
+            File.WriteAllText(Path.Combine(source, "texture.png"), "texture");
+            File.WriteAllText(Path.Combine(source, "motions", "idle.motion3.json"), "motion");
+            using var services = Services();
+            var projects = services.GetRequiredService<IProjectService>();
+            var project = await projects.CreateAsync(Path.Combine(output, "project"), "Live2D", new(), Contracts());
+            var files = project.Services.GetRequiredService<ProjectFileAuthoringService>();
+            var history = project.Services.GetRequiredService<EditorHistories>().Content;
+            await files.ExecuteAsync(new(ProjectFileAction.Import, [model], "Assets"));
+            var imported = new[] { "Haru.model3.json", "Haru.moc3", "texture.png", "motions/idle.motion3.json" };
+            foreach (var path in imported)
+            {
+                Assert.That(File.Exists(Path.Combine(project.RootPath, "Assets", path)), Is.True, path);
+                Assert.That(File.Exists(Path.Combine(project.RootPath, "Assets", path + ".meta")), Is.True, path);
+            }
+            Directory.Delete(source, true);
+            await history.UndoAsync();
+            foreach (var path in imported) Assert.That(File.Exists(Path.Combine(project.RootPath, "Assets", path)), Is.False, path);
+            await history.RedoAsync();
+            Assert.That(File.ReadAllText(Path.Combine(project.RootPath, "Assets/motions/idle.motion3.json")), Is.EqualTo("motion"));
+            await projects.CloseAsync();
+        }
+        finally { if (Directory.Exists(output)) Directory.Delete(output, true); }
+    }
+
+    [Test]
+    public async Task Live2DImportRejectsMissingDependencyWithoutPublishingPartialFiles()
+    {
+        var output = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "../../../../../output", "live2d-import-tests", Guid.NewGuid().ToString("N")));
+        Directory.CreateDirectory(output);
+        try
+        {
+            var model = Path.Combine(output, "Haru.model3.json");
+            File.WriteAllText(model, """{"FileReferences":{"Moc":"Haru.moc3","Textures":["missing.png"]}}""");
+            File.WriteAllText(Path.Combine(output, "Haru.moc3"), "moc");
+            using var services = Services();
+            var projects = services.GetRequiredService<IProjectService>();
+            var project = await projects.CreateAsync(Path.Combine(output, "project"), "Live2D", new(), Contracts());
+            var files = project.Services.GetRequiredService<ProjectFileAuthoringService>();
+            Assert.That(async () => await files.ExecuteAsync(new(ProjectFileAction.Import, [model], "Assets")), Throws.Exception);
+            Assert.That(File.Exists(Path.Combine(project.RootPath, "Assets/Haru.model3.json")), Is.False);
+            Assert.That(File.Exists(Path.Combine(project.RootPath, "Assets/Haru.moc3")), Is.False);
+            await projects.CloseAsync();
+        }
+        finally { if (Directory.Exists(output)) Directory.Delete(output, true); }
+    }
+
+    [Test]
     public async Task DirtyGroupFileRenameSaveUndoKeepsNewlySavedTextAndDocumentIdentity()
     {
         using var services = Services();

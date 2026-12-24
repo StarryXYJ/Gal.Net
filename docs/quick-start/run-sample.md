@@ -5,10 +5,11 @@
 ## 1. 启动桌面 Sample
 
 ```powershell
+python scripts/ci/live2d_demo.py
 pwsh -NoProfile -File scripts/samples/run-cross-platform-sample.ps1
 ```
 
-脚本会完成三件事：部署 Sample 契约、用 Headless CLI 编译内容、启动 Desktop Sample。首次启动会出现语言选择，然后进入标题页；玩家数据默认写入 `GameTestCase/.galnet/`。
+第一条命令下载官方 Haru 模型并校验 SDK，供 GameTestCase 编译使用；文件不提交 Git。第二条命令部署 Sample 契约、用 Headless CLI 编译内容、启动 Desktop Sample。首次启动会出现语言选择，然后进入标题页；玩家数据默认写入 `GameTestCase/.galnet/`。在 Windows x64 上，给第二条命令添加 `-Live2D` 可启用模型渲染；其他平台会跳过 Live2D 命令。
 
 如果只想验证剧情逻辑、不需要窗口，改用[使用 Headless](headless.md)。
 

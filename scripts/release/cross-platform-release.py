@@ -103,7 +103,8 @@ def expected_assets(version):
             for rid in ("win-x64", "linux-x64")
             for deployment in ("SelfContained",)
             for product in ("Editor", "CrossPlatform-Sample-GameTestCase")} | {
-                f"GalNet-CrossPlatform-Sample-GameTestCase-{version}-android-arm64.apk"}
+                f"GalNet-CrossPlatform-Sample-GameTestCase-{version}-android-arm64.apk",
+                f"GalNet-CrossPlatform-Sample-GameTestCase-{version}-win-x64-live2d.zip"}
 
 
 def desktop(raw, output, media=None, demo_only=False, game_only=False):
@@ -181,6 +182,9 @@ def desktop(raw, output, media=None, demo_only=False, game_only=False):
             linux_package.verify_native(root)
         (root / "docs").mkdir(exist_ok=True)
         shutil.copyfile(REPO / "LICENSE", root / "docs/LICENSE")
+        if role in ("CrossPlatform-Bound", "CrossPlatform-BoundDeveloper") and any(
+                app["role"] == role and app.get("live2dDemo") for app in report["applications"]):
+            copy_tree(library / "ThirdParty/Live2D", root / "docs/Live2D")
         if role in ("CrossPlatform-Bound", "CrossPlatform-BoundDeveloper"):
             copy_tree(raw / "content", root / "pak")
         for directory in ("I18n", "ResourcePatches", "StoryPatches"):
@@ -197,6 +201,8 @@ def desktop(raw, output, media=None, demo_only=False, game_only=False):
                "Private VLC dependencies, source provenance and copyright notices are in lib/native and docs/.\n" if linux else "")
             + ("Game content is included; debug and launch arguments are disabled; the player is bound to its project identity.\n"
                if role == "CrossPlatform-Bound" else "")
+            + ("The game includes Live2D sample data. See Live2D/NOTICE.txt for copyright and license notices.\n"
+               if (root / "docs/Live2D/NOTICE.txt").is_file() else "")
             + ("Game content and debugging are included; the player is bound to its project identity.\n"
                if role == "CrossPlatform-BoundDeveloper" else "")
             + ("No game included. Launch with <content-directory> [--profile <directory>]; debug tools are enabled.\n"
@@ -210,7 +216,9 @@ def desktop(raw, output, media=None, demo_only=False, game_only=False):
               "sampleFlavor": role.partition("-")[2] or None, "files": inventory(root)})
         archive(root, assets / name, linux)
     write(output / "bundle.json", {"passed": True, "version": version, "sourceCommit": report["sourceCommit"],
-          "target": rid, "deployment": deployment, "files": inventory(assets)})
+          "target": rid, "deployment": deployment,
+          "live2dDemo": any(app["role"] == bound_role and app.get("live2dDemo") for app in report["applications"]),
+          "files": inventory(assets)})
 
 
 def android(raw, output, version, commit):
@@ -271,6 +279,13 @@ def aot_demo(bundle, package, report, version, commit, rid):
     destination = bundle / "assets" / asset_name("CrossPlatform-Sample-GameTestCase", version, rid, "SelfContained")
     if not destination.is_file():
         raise ValueError("Desktop bundle is missing its game asset.")
+    if bundle_report.get("live2dDemo"):
+        if rid != "win-x64":
+            raise ValueError("The Live2D demo is only supported on Windows x64.")
+        live2d = bundle / "assets" / f"GalNet-CrossPlatform-Sample-GameTestCase-{version}-win-x64-live2d.zip"
+        if live2d.exists():
+            raise FileExistsError("The Live2D demo asset already exists.")
+        destination.rename(live2d)
     shutil.copyfile(package, destination)
     bundle_report["files"] = inventory(bundle / "assets")
     write(bundle / "bundle.json", bundle_report)
@@ -301,7 +316,7 @@ def seal(root, inputs, version, commit, tag):
     if {path.name for path in assets.iterdir()} != expected_assets(version):
         raise ValueError("Unexpected cross-platform release asset set.")
     index.update(schemaVersion=2, runtime="cross-platform", platforms=sorted(keys), files=inventory(root),
-                 sampleModes=["AOT"], sampleFlavor="Player")
+                 sampleModes=["AOT", "SelfContained-Live2D"], sampleFlavor="Player")
     index["files"] = [item for item in index["files"] if item["path"] not in ("release-index.json", "SHA256SUMS")]
     write(root / "release-index.json", index)
     (root / "SHA256SUMS").write_text("".join(f"{item['sha256']}  {item['path']}\n" for item in index["files"]), encoding="ascii")

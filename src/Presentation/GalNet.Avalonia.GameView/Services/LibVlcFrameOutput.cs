@@ -56,7 +56,10 @@ internal sealed class LibVlcFrameOutput : IDisposable
         {
             using var decoded = new SKBitmap();
             decoded.InstallPixels(new SKImageInfo(_width, _height, SKColorType.Bgra8888, SKAlphaType.Opaque), _pixels, _pitch);
-            Frames.Publish(decoded.Copy());
+            var frame = decoded.Copy() ?? throw new InvalidOperationException("Could not copy the decoded video frame.");
+            // The copy is independent of VLC's writable buffer. Skia can share its pixels with SKImage.
+            frame.SetImmutable();
+            Frames.Publish(frame);
         }
         catch (Exception error) { _failed(error); }
     }

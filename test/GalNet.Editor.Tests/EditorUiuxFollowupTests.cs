@@ -4,6 +4,7 @@ using GalNet.Editor.Abstraction.Services;
 using GalNet.Editor.Dock;
 using GalNet.Editor.Inspector.ViewModels;
 using GalNet.Editor.Models.Graph;
+using GalNet.Editor.Shared.Services;
 using GalNet.Editor.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -11,6 +12,36 @@ namespace GeneralTest.Editor;
 
 public sealed partial class ProjectWorkspaceLifecycleTests
 {
+    [Test]
+    public async Task ClosingProjectWithProblemsDockDisposesSchemaAndCancelsValidation()
+    {
+        var ui = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EditorFormTestApplication).Assembly);
+        await ui.Dispatch<bool>(async () =>
+        {
+            PrepareGroupTheme();
+            using var services = Services();
+            var projects = services.GetRequiredService<IProjectService>();
+            var project = await projects.CreateAsync(Path.Combine(_root, "CloseProblems"), "Close Problems", new(),
+                Path.Combine(AppContext.BaseDirectory, "DefaultContracts"));
+            var schema = project.Services.GetRequiredService<ProjectSchemaSession>().Context;
+            var page = project.Services.GetRequiredService<EditorPageViewModel>();
+            var factory = project.Services.GetRequiredService<EditorDockFactory>();
+            factory.OpenPanel(EditorDockPanelIds.Problems);
+            var problems = project.Services.GetRequiredService<ProblemsPanelViewModel>();
+            var commands = page.MenuItems.SelectMany(menu => menu.Children ?? []).Where(item => item.Command is not null).ToArray();
+            Assert.That(commands, Is.Not.Empty);
+
+            await projects.CloseAsync();
+            await problems.ValidationTask;
+
+            Assert.That(projects.Current, Is.Null);
+            Assert.That(() => schema.Catalog, Throws.TypeOf<ObjectDisposedException>());
+            Assert.DoesNotThrow(problems.Dispose);
+            Assert.That(commands.Select(item => item.Command), Is.All.Null);
+            return true;
+        }, CancellationToken.None);
+    }
+
     [Test]
     public async Task UiuxInspectorFollowsFocusBackToAlreadyActiveGroupAndRespectsLock()
     {

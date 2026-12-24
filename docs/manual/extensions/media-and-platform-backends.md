@@ -1,5 +1,28 @@
 # 跨平台后端接入
 
+## 可选 Live2D 后端
+
+需要 Live2D 的 Avalonia 宿主可以引用 `GalNet.Live2D.CSharp`，通过 `AvaloniaGamePresentationOptions.CreateLive2DBackend` 注册 `CSharpLive2DBackend(coreLibraryPath)`。工厂在 UI 线程运行，创建的后端由 presentation 拥有，可通过 `AvaloniaGamePresentation.Live2D` 获取。宿主需自行提供兼容 Cubism 5 R1 的 `Live2DCubismCore.dll`；该项目没有打包 Core。调用方也可以注册自己的 `ILive2DBackend`。未设置工厂时 `Live2D` 为 null；不引用该可选项目的应用不会获得 C# Live2D、OpenTK 或 Cubism Core 依赖。GameApp 模板可通过 `EnableLive2D=true` 和 `Live2DCorePath` 在 Windows x64 构建时注册默认后端并将 Core 复制到应用输出；两个属性须同时传给还原与发布。
+
+例如，在游戏的 `AvaloniaGameHostOptions` 配置中引用该后端项目并设置：
+
+```csharp
+Presentation = new AvaloniaGamePresentationOptions
+{
+    CreateLive2DBackend = _ => new CSharpLive2DBackend(coreLibraryPath)
+}
+```
+
+`coreLibraryPath` 应指向游戏自行部署的兼容 Core 动态库。使用其他后端时，让工厂返回该后端的 `ILive2DBackend` 实现即可。
+
+配置后，`AvaloniaGamePresentation.Live2DPresenter` 负责从资源集合创建模型、将帧送入场景，并在图层隐藏或替换时释放模型和文件租约。将它传给 `AddBuiltinImplementationsWithLive2D` 的 `live2DPresenter` 参数；示例宿主已完成此连接。未配置后端时不注册 Live2D 命令，运行时记录警告并跳过；恢复的 Live2D 图层不会显示。`Failed` 事件报告渲染线程的不可恢复错误。
+
+`live2d.show` 使用模型资源 ID 和图层句柄创建模型；`live2d.expression` 选择表情，`live2d.motion` 使用动作组和从零开始的索引播放动作，`live2d.hide` 或 `layer.hide` 隐藏模型。位置、层级和透明度可通过图层及动画命令控制。存档保留模型、图层状态和表情，读取后动作从待机重新开始；首版不提供 Live2D effect。
+
+模型以 `.model3.json` 为入口，引用文件和各自的 `.meta` 需要位于项目资源目录内。导入单个模型文件时会同时复制其引用文件，也可以导入完整模型目录；编辑器会为这些资源建立身份。重新运行会读取项目中已有资源的更新；发布包需要重新构建 PAK。新增依赖文件需通过编辑器导入以生成元数据。
+
+该后端已在 Windows x64 以 Haru 模型验证两个实例、表情、动作、取消、PAK、图层合成和读档恢复。其他平台及长期运行尚未验证。
+
 ## 配置、构建与边界
 
 默认 `galnet.project` section 版本为 2，使用 `audioBuses` / `audioTracks[].busId`。旧 section v1 被明确拒绝，需更新字段和版本；SEffect 旧 `trackId` 改为 `targetId`，旧 EQ 参数 `attenuationDb` 删除。音频轨道/效果状态表版本为 2，并新增 `builtin.audio.channels`，旧档不能混用。

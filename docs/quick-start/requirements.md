@@ -10,6 +10,8 @@
 
 仓库以 [`global.json`](../../global.json) 要求 .NET SDK `10.0.401` 或同一 `10.0.4xx` feature band 的更新补丁版本。首次还原需要访问 NuGet，Avalonia BuildServices 需要可写的用户缓存。
 
+构建仓库自带的 GameTestCase 还需要 Python 3.11 或更新版本，用于首次下载并校验 Live2D Haru 示例模型。
+
 从仓库根目录检查 SDK：
 
 ```powershell

@@ -30,6 +30,7 @@ public static class EditorFieldEditors
         registry.Register("entry.effectprogramasset", context => AssetFieldEditor.Create(context, assets, Models.AssetPickerFilter.EffectProgram));
         registry.Register("entry.audioasset", context => AssetFieldEditor.Create(context, assets, Models.AssetPickerFilter.Audio));
         registry.Register("entry.videoasset", context => AssetFieldEditor.Create(context, assets, Models.AssetPickerFilter.Video));
+        registry.Register("entry.live2dasset", context => AssetFieldEditor.Create(context, assets, Models.AssetPickerFilter.Live2D));
         registry.Register("shader.color", context => ColorFieldEditor.Create(context, rgba: true));
         registry.Register("shader.vector2", context => ShaderVectorFieldEditor.Create(context, 2));
         registry.Register("shader.vector3", context => ShaderVectorFieldEditor.Create(context, 3));

@@ -34,12 +34,31 @@ public static class BuiltinRegistration
         BuiltinAudioModule? audioModule = null,
         ImageVariantsCatalog? imageVariants = null,
         BuiltinCustomActionModule? customActions = null,
-        AudioConfiguration? audioConfiguration = null)
+        AudioConfiguration? audioConfiguration = null) =>
+        AddBuiltinsWithLive2D(registration, dialoguePresenter, layerPresenter, animationPresenter, effectPresenter, gallery,
+            particlePresenter, nvlPresenter, audioHost, videoPresenter, characters, audioModule, imageVariants, customActions, audioConfiguration, null);
+
+    public static GameRegistration AddBuiltinsWithLive2D(
+        this GameRegistration registration,
+        IDialoguePresenter? dialoguePresenter = null,
+        ILayerPresenter? layerPresenter = null,
+        IAnimationPresenter? animationPresenter = null,
+        IEffectPresenter? effectPresenter = null,
+        GalleryCatalog? gallery = null,
+        IParticlePresenter? particlePresenter = null,
+        INvlPresenter? nvlPresenter = null,
+        IAudioPlaybackHost? audioHost = null,
+        IVideoPresenter? videoPresenter = null,
+        CharacterCatalog? characters = null,
+        BuiltinAudioModule? audioModule = null,
+        ImageVariantsCatalog? imageVariants = null,
+        BuiltinCustomActionModule? customActions = null,
+        AudioConfiguration? audioConfiguration = null, ILive2DPresenter? live2DPresenter = null)
     {
         registration.AddBuiltinSchemas();
-        return registration.AddBuiltinImplementations(registration.BuildCatalog(),
+        return registration.AddBuiltinImplementationsWithLive2D(registration.BuildCatalog(),
             dialoguePresenter, layerPresenter, animationPresenter, effectPresenter, gallery,
-            particlePresenter, nvlPresenter, audioHost, videoPresenter, characters, audioModule, imageVariants, customActions, audioConfiguration);
+            particlePresenter, nvlPresenter, audioHost, videoPresenter, characters, audioModule, imageVariants, customActions, audioConfiguration, live2DPresenter);
     }
 
     /// <summary>Registers logical implementations. Optional presenters select state-only/headless operation.</summary>
@@ -59,20 +78,41 @@ public static class BuiltinRegistration
         BuiltinAudioModule? audioModule = null,
         ImageVariantsCatalog? imageVariants = null,
         BuiltinCustomActionModule? customActions = null,
-        AudioConfiguration? audioConfiguration = null)
+        AudioConfiguration? audioConfiguration = null) =>
+        AddBuiltinImplementationsWithLive2D(registration, catalog, dialoguePresenter, layerPresenter, animationPresenter, effectPresenter, gallery,
+            particlePresenter, nvlPresenter, audioHost, videoPresenter, characters, audioModule, imageVariants, customActions, audioConfiguration, null);
+
+    public static GameRegistration AddBuiltinImplementationsWithLive2D(
+        this GameRegistration registration,
+        IEntryCatalog catalog,
+        IDialoguePresenter? dialoguePresenter = null,
+        ILayerPresenter? layerPresenter = null,
+        IAnimationPresenter? animationPresenter = null,
+        IEffectPresenter? effectPresenter = null,
+        GalleryCatalog? gallery = null,
+        IParticlePresenter? particlePresenter = null,
+        INvlPresenter? nvlPresenter = null,
+        IAudioPlaybackHost? audioHost = null,
+        IVideoPresenter? videoPresenter = null,
+        CharacterCatalog? characters = null,
+        BuiltinAudioModule? audioModule = null,
+        ImageVariantsCatalog? imageVariants = null,
+        BuiltinCustomActionModule? customActions = null,
+        AudioConfiguration? audioConfiguration = null, ILive2DPresenter? live2DPresenter = null)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         var audio = audioModule ?? new BuiltinAudioModule(audioHost, configuration: audioConfiguration);
         IPrimitiveModule[] modules =
         [
             new BuiltinDialogueModule(dialoguePresenter, characters), new BuiltinNvlModule(nvlPresenter),
-            new BuiltinLayerModule(layerPresenter, imageVariants), new BuiltinAnimationModule(animationPresenter, layerPresenter, effectPresenter, particlePresenter, audio),
+            new BuiltinLayerModule(layerPresenter, imageVariants, live2DPresenter), new BuiltinAnimationModule(animationPresenter, layerPresenter, effectPresenter, particlePresenter, audio),
             audio, new BuiltinVideoModule(videoPresenter),
             new BuiltinEffectModule(effectPresenter), new BuiltinParticleModule(particlePresenter),
             new BuiltinFlowModule(), new BuiltinVariableModule(), new BuiltinGalleryModule(gallery),
             customActions ?? new BuiltinCustomActionModule()
         ];
         foreach (var module in modules) registration.RegisterImplementation(new SelectedBuiltinModule(module, catalog));
+        if (live2DPresenter is not null) registration.RegisterImplementation(new SelectedBuiltinModule(new BuiltinLive2DModule(layerPresenter, live2DPresenter), catalog));
         return registration;
     }
 

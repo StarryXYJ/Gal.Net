@@ -25,6 +25,47 @@ namespace GeneralTest.Editor;
 public sealed partial class ProjectWorkspaceLifecycleTests
 {
     [Test]
+    public async Task Live2DEntriesUseAssetAndLayerTargetPickers()
+    {
+        var output = Path.GetFullPath(Path.Combine(TestContext.CurrentContext.TestDirectory, "../../../../../output", "live2d-scene-tests", Guid.NewGuid().ToString("N")));
+        var ui = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EditorFormTestApplication).Assembly);
+        try
+        {
+            await ui.Dispatch<bool>(async () =>
+            {
+                PrepareGroupTheme(); using var assets = new VariantsAssets(); using var services = VariantsServices(assets);
+                var projects = services.GetRequiredService<IProjectService>();
+                var project = await projects.CreateAsync(output, "Live2D", new(), Path.Combine(AppContext.BaseDirectory, "DefaultContracts"));
+                var scope = project.Services; var workspace = scope.GetRequiredService<EditorWorkspaceViewModel>();
+                var group = workspace.Nodes.Single(node => node.NodeKind == GraphNodeKind.LinearGroup);
+                var show = workspace.InsertEntriesInto(group, 0, 1, BuiltinEntryIds.ShowLive2D).Single();
+                show.Source.Parameters["assetId"] = JsonSerializer.SerializeToElement("model");
+                var expression = workspace.InsertEntriesInto(group, 1, 1, BuiltinEntryIds.Live2DExpression).Single();
+                var move = workspace.InsertEntriesInto(group, 2, 1, BuiltinEntryIds.MoveLayer).Single();
+                using var page = ActivatorUtilities.CreateInstance<GroupEditorPanelViewModel>(scope, group.Id);
+                page.SelectedEntry = show; show.IsParametersExpanded = true;
+                var view = new EntryListEditorControl { DataContext = page }; var window = new Window { Content = view, Width = 1200, Height = 1000 };
+                window.Show(); TimelinePump(window);
+                try
+                {
+                    Assert.That(Guid.TryParse(show.Source.Parameters["handleId"].GetString(), out _), Is.True);
+                    Assert.That(show.ParameterForm!.Binding(show.ParameterForm.Fields.Single(field => field.Id == "handleId")).IsVisible, Is.False);
+                    Assert.That(view.GetVisualDescendants().OfType<AssetPicker>().Any(control => control.IsEffectivelyVisible && control.Filter == AssetPickerFilter.Live2D), Is.True);
+                    var catalog = scope.GetRequiredService<SceneTargetCatalog>();
+                    await catalog.PrepareAsync(group.Id, expression.StableId);
+                    var expressionTargets = catalog.Query(group.Id, expression.StableId).Choices;
+                    Assert.That(expressionTargets.Any(item => item.Target.Handle == show.Source.Parameters["handleId"].GetString()), Is.True);
+                    await catalog.PrepareAsync(group.Id, move.StableId);
+                    Assert.That(catalog.Query(group.Id, move.StableId).Choices.Any(item => item.Target.Locator.EntryId == show.StableId), Is.True);
+                    return true;
+                }
+                finally { window.Close(); await projects.CloseAsync(); }
+            }, CancellationToken.None);
+        }
+        finally { if (Directory.Exists(output)) Directory.Delete(output, true); }
+    }
+
+    [Test]
     public async Task ColdAtlasSelectorCanFinishPreparationButAnAuthorEditStillInvalidatesIt()
     {
         var gate = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);

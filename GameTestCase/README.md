@@ -6,6 +6,7 @@
 Sample players. From the repository root, deploy the matching Sample contract:
 
 ```powershell
+python scripts/ci/live2d_demo.py
 ./scripts/contracts/build-project-contracts.ps1 -ContractsProject ./src/Samples/GalNet.Sample.Contracts/GalNet.Sample.Contracts.csproj -ProjectDirectory ./GameTestCase
 dotnet run --project ./src/Editor/GalNet.Editor.Headless -- validate ./GameTestCase
 dotnet run --project ./src/Editor/GalNet.Editor
@@ -18,7 +19,7 @@ Initial node positions are stored in `Graph/graph.json`.
 
 | Order | Groups | Demonstrations |
 | --- | --- | --- |
-| 1 | `intro`, `presentation-library` | Image variants, dialogue, NVL, text card positions and replacement |
+| 1 | `intro`, `presentation-library` | Live2D Haru, image variants, dialogue, NVL, text card positions and replacement |
 | 2 | `media` | Blocking video, skip points, video alongside dialogue |
 | 3 | `audio` | Fade, gain, pause/save/resume, filters, room, six additional sound effects, automation and ducking |
 | 4 | `shaders` | Scene-post shaders, ShaderToy, grading, depth/rack focus and additional visual effects |
@@ -48,6 +49,13 @@ ID. Editor saves may reformat author JSON.
 `Contracts/`, `Output/`, and `.galnet/` are local generated state. Rebuild and
 deploy contracts after changing their source, then reopen the project. Keep the
 Sample contract rather than replacing it with Editor's default contract.
+
+The download step installs the official Haru model into the Git-ignored
+`Assets/Live2D/Haru/`. The Windows x64 desktop sample supports `-Live2D` after
+preparing the SDK; other players skip the unregistered Live2D commands. This
+content uses sample data owned and copyrighted by Live2D Inc. The sample data are
+utilized in accordance with terms and conditions set by Live2D Inc. This content
+itself is created at the author’s sole discretion. See the [sample terms](https://www.live2d.com/en/learn/sample/model-terms/).
 
 For game testing, build the Debug Sample and select its executable in Editor's
 project launch settings. Editor builds to `Output/Debug` and uses a separate

@@ -23,6 +23,15 @@ CrossPlatform explicitly compiles debug/launch capabilities for its selected fla
 
 `--pak` selects Player plus Bound and installs the verified package into the raw output; the `--game-only` packaging step includes it in the game archive. `--bind-game` is the CI preset that exports GameTestCase; Player is an intermediate whose contract DLLs supply Entry registrations to the exporter. No contract DLL or contract identity list is added to the game package. Add `--debug` to select Player plus BoundDeveloper, or use `--flavors` for explicit release modes. `--deployment FrameworkDependent` omits the .NET runtime, while application and native dependencies remain required.
 
+On Windows x64, add `--live2d-demo` to build and export the same Haru demo used by CI:
+
+```powershell
+python scripts/ci/publish-applications.py --target win-x64 --output output/local-live2d --bind-game --live2d-demo --package-apphosts
+python scripts/release/cross-platform-release.py desktop --raw output/local-live2d --output output/local-live2d-bundle --demo-only
+```
+
+Before building GameTestCase, `python scripts/ci/live2d_demo.py` downloads the pinned Cubism Native SDK from Live2D, verifies its SHA-256 and imports Haru into the Git-ignored `GameTestCase/Assets/Live2D/Haru/`; it preserves and rejects conflicting existing files. The SDK and Core DLL are in `output/live2d-sdk/`. The Live2D story is part of GameTestCase itself, and the exported `.galpak` is in `output/local-live2d/game-package/`. Output directories for publishing must be empty. Downloading and using the SDK and sample require the applicable [SDK](https://www.live2d.com/en/sdk/download/native/) and [sample model](https://www.live2d.com/en/learn/sample/model-terms/) terms. `--live2d-sdk path/to/CubismSdkForNative-5-r.1.zip` can instead use an existing, hash-verified archive.
+
 `--flavors Developer Player Bound --bind-game` additionally exports GameTestCase using the actual Player contract closure and compiles a Bound host with the inspected project identity. Developer enables debugging and external launch arguments; Player disables debugging but permits external content; Bound disables both and rejects another project's content. `GalNetPlayerMode` is shared with NuGet consumers; see the [release manual](../../docs/manual/publishing/engine-release.md). `--deployment FrameworkDependent` produces the runtime-dependent variants and rejects an accidentally copied CoreCLR; the default remains SelfContained. `--package-apphosts` also creates SDK apphosts targeting `lib/` for final packaging.
 
 The publisher produces raw SDK outputs; the CI desktop demo uses the release packaging code with `--demo-only` to assemble Editor and Bound archives. These are compile/deployment gates, not runtime acceptance: actual GUI/device/media runtime and minimum OS acceptance have separate checks; .app construction/signing remains outside this workflow. The report explicitly records those runtime gaps. Content export reads the selected DLLs to obtain Entry registrations; composition and release packaging do not compare contract identities.

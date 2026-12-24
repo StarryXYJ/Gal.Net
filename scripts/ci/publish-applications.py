@@ -10,6 +10,7 @@ import shutil
 import subprocess
 from process_steps import run
 from sdk_policy import matches_sdk_policy
+import live2d_demo
 
 
 PROJECTS = {
@@ -127,6 +128,8 @@ def main():
     parser.add_argument("--deployment", choices=["SelfContained", "FrameworkDependent"], default="SelfContained")
     parser.add_argument("--framework", action="store_true", help="Require an installed .NET runtime instead of bundling it.")
     parser.add_argument("--bind-game", action="store_true", help="Export GameTestCase and bind the player to its project identity.")
+    parser.add_argument("--live2d-sdk", type=Path, help="Add the pinned Live2D SDK demo to a Windows GameTestCase build.")
+    parser.add_argument("--live2d-demo", action="store_true", help="Download or reuse the pinned SDK and add the Windows Live2D demo.")
     parser.add_argument("--pak", type=Path, help="Bind and include an existing .galpak game package.")
     parser.add_argument("--version", default="0.0.0-dev.1")
     parser.add_argument("--flavors", nargs="+", choices=["Player", "Developer", "Bound", "BoundDeveloper"], default=None)
@@ -135,6 +138,14 @@ def main():
     args = parser.parse_args()
     if args.pak and args.bind_game:
         parser.error("Use --pak or --bind-game, not both.")
+    if args.live2d_demo and args.live2d_sdk:
+        parser.error("Use --live2d-demo or --live2d-sdk, not both.")
+    if args.live2d_demo and (args.target != "win-x64" or not args.bind_game):
+        parser.error("--live2d-demo requires win-x64 and --bind-game.")
+    if args.live2d_sdk:
+        args.live2d_sdk = args.live2d_sdk.resolve()
+        if args.target != "win-x64" or not args.bind_game or not args.live2d_sdk.is_file():
+            parser.error("--live2d-sdk requires win-x64, --bind-game, and an existing SDK archive.")
     if args.pak:
         args.pak = args.pak.resolve()
         if args.pak.suffix.lower() != ".galpak" or not args.pak.is_file():
@@ -161,6 +172,8 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):
         parser.error("Use an empty output directory; existing files are preserved.")
+    if args.live2d_demo:
+        args.live2d_sdk = live2d_demo.download_sdk(repo / "output/live2d-sdk")
     logs = output / "logs"
     logs.mkdir()
     environment = dict(os.environ, DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1",
@@ -211,6 +224,8 @@ def main():
                             shutil.copytree(item, source / name)
                         elif item.is_file():
                             shutil.copyfile(item, source / name)
+                    if args.live2d_sdk:
+                        live2d_demo.prepare_assets(args.live2d_sdk, source, output / "live2d/Live2DCubismCore.dll")
                     (source / "Contracts").mkdir()
                     for name in ("GalNet.Core.dll", "GalNet.Contracts.Builtins.dll", "GalNet.Project.Contracts.dll"):
                         shutil.copyfile(output / "publish/CrossPlatform-Player" / name, source / "Contracts" / name)
@@ -248,6 +263,8 @@ def main():
                 if flavor in ("Bound", "BoundDeveloper"):
                     properties += ["-p:GalNetBoundProjectId=" + report["boundProjectId"],
                                    "-p:GalNetGamePackage=" + msbuild_value(report["gamePackage"])]
+                    if args.live2d_sdk:
+                        properties += ["-p:EnableLive2D=true", "-p:Live2DCorePath=" + msbuild_value(output / "live2d/Live2DCubismCore.dll")]
             if args.package_apphosts:
                 (output / "apphosts").mkdir(exist_ok=True)
                 properties += ["-p:PackageAppHostDestinationPath=" + msbuild_value(
@@ -258,7 +275,15 @@ def main():
             destination = output / "publish" / role
             run([args.dotnet, "publish", str(project), "-c", "Release", "--no-restore", "-o", str(destination), *properties],
                 repo, environment, logs / (role + "-publish.log"), report["steps"])
+            if flavor in ("Bound", "BoundDeveloper") and args.live2d_sdk:
+                shutil.copytree(output / "live2d/notices", destination / "ThirdParty/Live2D")
             application = validate_publish(destination, role, args.target, args.deployment == "SelfContained")
+            if flavor in ("Bound", "BoundDeveloper") and args.live2d_sdk:
+                for name in ("GalNet.Live2D.CSharp.dll", "live2d/Live2DCubismCore.dll"):
+                    if not (destination / name).is_file():
+                        raise FileNotFoundError("Missing Live2D demo dependency: " + name)
+                check_binary(destination / "live2d/Live2DCubismCore.dll", args.target)
+                application["live2dDemo"] = True
             application["boundProjectId"] = report.get("boundProjectId") if flavor in ("Bound", "BoundDeveloper") else None
             report["applications"].append(application)
         report["passed"] = True

@@ -9,6 +9,8 @@ dotnet restore src/GameApp/GalNet.GameApp/GalNet.GameApp.Desktop -p:GalNetPackag
 dotnet build src/GameApp/GalNet.GameApp/GalNet.GameApp.Desktop -p:GalNetPackageVersion=<version> --no-restore
 ```
 
+Live2D 默认关闭。Windows x64 构建可设置 `-p:EnableLive2D=true -p:Live2DCorePath=<Cubism Core DLL 的绝对路径>`，还原和构建使用相同属性。启用后，C# 后端和 Core DLL 会进入应用输出；关闭时不会引用或打包它们。Core 使用对应的 Live2D 许可，提供 DLL 的开发者须按许可使用及分发。
+
 标准项目契约来自 GalNet.DefaultProjectContracts 包；编辑器或 CLI 可直接引用应用工程的已构建契约；不同构建的字节差异不会单独阻止使用。模板不含游戏内容，应用默认从同级 `pak/` 加载。平台构建还需要对应 SDK、原生依赖和签名；工程存在不代表已在该平台验收。
 
 Sample 的自定义截图条目不在此模板中，玩家界面的普通截图功能保留。

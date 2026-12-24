@@ -7,7 +7,7 @@ using GalNet.Presentation.Abstractions.View;
 
 namespace GalNet.Primitives.Builtins;
 
-public sealed class BuiltinLayerModule(ILayerPresenter? presenter = null, ImageVariantsCatalog? imageVariants = null) : PrimitiveModule(
+public sealed class BuiltinLayerModule(ILayerPresenter? presenter, ImageVariantsCatalog? imageVariants, ILive2DPresenter? live2D) : PrimitiveModule(
     registry =>
     {
         var variants = imageVariants ?? ImageVariantsCatalog.Empty;
@@ -15,16 +15,32 @@ public sealed class BuiltinLayerModule(ILayerPresenter? presenter = null, ImageV
         {
             foreach (var layer in state.Table<Layer>().Values) LayerVariantsRuntime.ValidateContent(layer, variants);
         });
-        registry.State<Layer>(BuiltinJson.StateTypeInfo<Layer>(), "builtin.layers", value => value.Id, context =>
+        registry.State<Layer>(BuiltinJson.StateTypeInfo<Layer>(), "builtin.layers", value => value.Id, async context =>
         {
             foreach (var layer in context.Runtime.State.Table<Layer>().Values) LayerVariantsRuntime.ValidateContent(layer, variants);
-            if (presenter is null) return Task.CompletedTask;
             foreach (var layer in context.Runtime.State.Table<Layer>().Values.Where(value => !value.IsVideo && value.Visible))
             {
-                context.Own(() => { presenter.HideLayer(layer.Id); return Task.CompletedTask; });
-                presenter.ShowLayer(Request(layer));
+                if (layer.Live2D is not null)
+                {
+                    if (live2D is null)
+                    {
+                        GalNet.Runtime.Logging.GameLog.Logger.Warning("Skipping restored Live2D layer {LayerId}: no Live2D presenter is registered", layer.Id);
+                        continue;
+                    }
+                    context.Own(() =>
+                    {
+                        if (context.Runtime.State.Table<Layer>().TryGet(layer.Id, out var current) && ReferenceEquals(current, layer))
+                            presenter?.HideLayer(layer.Id);
+                        return Task.CompletedTask;
+                    });
+                    await live2D.ShowAsync(Request(layer), layer.Live2D.Expression, context.CancellationToken).ConfigureAwait(false);
+                }
+                else if (presenter is not null)
+                {
+                    context.Own(() => { presenter.HideLayer(layer.Id); return Task.CompletedTask; });
+                    presenter.ShowLayer(Request(layer));
+                }
             }
-            return Task.CompletedTask;
         }, validate: LayerVariantsRuntime.ValidateShape, version: 2, keySpace: BuiltinScene.KeySpace);
         registry.Register<VariantsShowOptions>(BuiltinEntryIds.ShowVariants, (context, options) => Immediate(context, presenter,
             target => LayerVariantsRuntime.Show(context, options, variants, target)));
@@ -57,6 +73,8 @@ public sealed class BuiltinLayerModule(ILayerPresenter? presenter = null, ImageV
                 options.AssetId ?? "")));
     })
 {
+    public BuiltinLayerModule(ILayerPresenter? presenter = null, ImageVariantsCatalog? imageVariants = null) : this(presenter, imageVariants, null) { }
+
     internal static LayerRenderRequest Request(Layer layer) => new(layer.Id, layer.AssetId, layer.Transform.Clone(), layer.Z,
         layer.DisplayMode, layer.Opacity, layer.Color, layer.Flipbook?.Clone()) { Overlay = layer.Overlay };
 

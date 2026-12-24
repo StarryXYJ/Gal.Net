@@ -23,6 +23,7 @@ public class ProjectDependencyTests
             ["GalNet.Primitives.Builtins"] = ["GalNet.Core", "GalNet.Contracts.Builtins", "GalNet.Presentation.Abstractions", "GalNet.Runtime"],
             ["GalNet.Media.Audio"] = ["GalNet.Contracts.Builtins", "GalNet.Core"],
             ["GalNet.Input.Sdl3"] = ["GalNet.Presentation.Abstractions"],
+            ["GalNet.Live2D.CSharp"] = ["GalNet.Presentation.Abstractions"],
             ["GalNet.Media.Miniaudio"] = ["GalNet.Contracts.Builtins", "GalNet.Core", "GalNet.Media.Audio"],
             ["GalNet.Media.LibVlc"] = ["GalNet.Contracts.Builtins", "GalNet.Core", "GalNet.Assets", "GalNet.Presentation.Abstractions"],
             ["GalNet.Assets"] = ["GalNet.Contracts.Builtins", "GalNet.Core"],
