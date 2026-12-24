@@ -83,6 +83,13 @@ class ApplicationPublishTests(unittest.TestCase):
         self.assertEqual(result.returncode, 2, result.stdout)
         self.assertFalse(output.exists())
 
+    def test_live2d_download_requires_game_binding(self):
+        output = self.root / "not-created"
+        process = self.cli("--output", output, "--live2d-demo")
+        self.assertEqual(process.returncode, 2, process.stdout)
+        self.assertIn("--live2d-demo requires win-x64 and --bind-game", process.stdout)
+        self.assertFalse(output.exists())
+
     def test_incorrect_sdk_is_rejected_before_native_build(self):
         output = self.root / "wrong-sdk"
         process = self.cli("--output", output, "--dotnet", sys.executable)

@@ -129,6 +129,7 @@ def main():
     parser.add_argument("--framework", action="store_true", help="Require an installed .NET runtime instead of bundling it.")
     parser.add_argument("--bind-game", action="store_true", help="Export GameTestCase and bind the player to its project identity.")
     parser.add_argument("--live2d-sdk", type=Path, help="Add the pinned Live2D SDK demo to a Windows GameTestCase build.")
+    parser.add_argument("--live2d-demo", action="store_true", help="Download or reuse the pinned SDK and add the Windows Live2D demo.")
     parser.add_argument("--pak", type=Path, help="Bind and include an existing .galpak game package.")
     parser.add_argument("--version", default="0.0.0-dev.1")
     parser.add_argument("--flavors", nargs="+", choices=["Player", "Developer", "Bound", "BoundDeveloper"], default=None)
@@ -137,6 +138,10 @@ def main():
     args = parser.parse_args()
     if args.pak and args.bind_game:
         parser.error("Use --pak or --bind-game, not both.")
+    if args.live2d_demo and args.live2d_sdk:
+        parser.error("Use --live2d-demo or --live2d-sdk, not both.")
+    if args.live2d_demo and (args.target != "win-x64" or not args.bind_game):
+        parser.error("--live2d-demo requires win-x64 and --bind-game.")
     if args.live2d_sdk:
         args.live2d_sdk = args.live2d_sdk.resolve()
         if args.target != "win-x64" or not args.bind_game or not args.live2d_sdk.is_file():
@@ -167,6 +172,8 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):
         parser.error("Use an empty output directory; existing files are preserved.")
+    if args.live2d_demo:
+        args.live2d_sdk = live2d_demo.download_sdk(repo / "output/live2d-sdk")
     logs = output / "logs"
     logs.mkdir()
     environment = dict(os.environ, DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1",
