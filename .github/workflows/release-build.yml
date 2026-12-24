@@ -136,6 +136,16 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libegl1 libgles2 clang zlib1g-dev
           python scripts/release/prepare-linux-media.py --work-directory out/media-work --output-directory out/media
+      - name: Download pinned Live2D SDK for Windows demo
+        if: matrix.rid == 'win-x64'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force output/live2d-ci | Out-Null
+          $sdk = 'output/live2d-ci/CubismSdkForNative-5-r.1.zip'
+          Invoke-WebRequest -Uri 'https://cubism.live2d.com/sdk-native/bin/CubismSdkForNative-5-r.1.zip' -OutFile $sdk
+          if ((Get-FileHash -LiteralPath $sdk -Algorithm SHA256).Hash -ne '073F623FC3FB06C192E68BB5287FDB9DAB1952164C2A956DEC6D4B45FD342FFB') { throw 'Unexpected Live2D SDK hash.' }
+          python scripts/ci/test-live2d-demo.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Publish and package Editor and bound sample demo
         shell: pwsh
         env:
@@ -143,8 +153,10 @@ jobs:
           RELEASE_RID: ${{ matrix.rid }}
         run: |
           $raw = 'out/raw/SelfContained'
-          python scripts/ci/publish-applications.py --target $env:RELEASE_RID --version $env:RELEASE_VERSION `
-            --output $raw --deployment SelfContained --package-apphosts --bind-game --flavors Player Bound
+          $publishArguments = @('scripts/ci/publish-applications.py', '--target', $env:RELEASE_RID, '--version', $env:RELEASE_VERSION,
+            '--output', $raw, '--deployment', 'SelfContained', '--package-apphosts', '--bind-game', '--flavors', 'Player', 'Bound')
+          if ($IsWindows) { $publishArguments += @('--live2d-sdk', 'output/live2d-ci/CubismSdkForNative-5-r.1.zip') }
+          python @publishArguments
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $packageArguments = @('desktop', '--raw', $raw, '--output', "out/bundles/$env:RELEASE_RID-SelfContained", '--demo-only')
           if (!$IsWindows) { $packageArguments += @('--media', 'out/media') }

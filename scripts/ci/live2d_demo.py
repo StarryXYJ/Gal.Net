@@ -53,9 +53,14 @@ def prepare(sdk, game, core):
         notices.mkdir(exist_ok=True)
         (notices / "SDK-LICENSE.md").write_bytes(archive.read(SDK_ROOT + "LICENSE.md"))
         (notices / "CORE-LICENSE.md").write_bytes(archive.read(SDK_ROOT + "Core/LICENSE.md"))
-        (notices / "README.txt").write_text(
+        (notices / "NOTICE.txt").write_text(
             "The demo includes the Haru sample model and Live2D Cubism Core.\n"
-            "Copyright Live2D Inc.\n"
+            "This content uses sample data owned and copyrighted by Live2D Inc. "
+            "The sample data are utilized in accordance with terms and conditions set by Live2D Inc. "
+            "This content itself is created at the author’s sole discretion.\n\n"
+            "本作品的角色在运用株式会社Live2D的著作物素材样本时依据了株式会社Live2D规定的协议。"
+            "本作品完全根据制作者的自我裁量制作而成。\n\n"
+            "Sample terms: https://www.live2d.com/en/learn/sample/model-terms/\n"
             "Model license: https://www.live2d.com/eula/live2d-free-material-license-agreement_en.html\n"
             "SDK licenses: https://www.live2d.com/en/sdk/download/native/\n",
             encoding="utf-8")

@@ -119,6 +119,7 @@ function Test-GitHubPayloadSet {
             }
         }
         'GalNet-CrossPlatform-Sample-GameTestCase-99.99.1-android-arm64.apk'
+        'GalNet-CrossPlatform-Sample-GameTestCase-99.99.1-win-x64-live2d.zip'
     )
     $crossFiles = @($crossNames | ForEach-Object {
         $path = Join-Path $crossAssets $_
@@ -135,7 +136,7 @@ function Test-GitHubPayloadSet {
     $payloadIndex | ConvertTo-Json -Depth 6 | Set-Content $crossIndex
     'fixture checksums' | Set-Content (Join-Path $crossRoot 'SHA256SUMS')
     & $fixturePush -Index $crossIndex -Destination GitHub
-    if ($uploadCalls.Count -ne 9) { throw 'Cross-platform publication did not upload the complete matrix.' }
+    if ($uploadCalls.Count -ne 10) { throw 'Cross-platform publication did not upload the complete matrix.' }
 }
 Test-GitHubPayloadSet
 if ($attempts.Count) { throw "Guard tests attempted external commands: $($attempts -join ', ')" }

@@ -41,6 +41,9 @@ class Live2DDemoTest(unittest.TestCase):
                     path.mkdir(parents=True)
                     (path / "intro.json").write_text("{}", encoding="utf-8")
                 live2d_demo.prepare(sdk, game, work / (name + ".dll"))
+                notice = (work / "notices/NOTICE.txt").read_text(encoding="utf-8")
+                self.assertIn("This content uses sample data owned and copyrighted by Live2D Inc.", notice)
+                self.assertIn("本作品的角色在运用株式会社Live2D的著作物素材样本", notice)
                 assets = game / "Assets/Live2D/Haru"
                 self.assertFalse(list(assets.rglob("*.wav")))
                 model = json.loads((assets / "Haru.model3.json").read_text(encoding="utf-8"))
