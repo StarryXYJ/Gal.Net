@@ -60,7 +60,7 @@
       "parameters": {
         "handleId": "live2d-haru",
         "assetId": "a1000000000000000000000000000d01",
-        "transform": { "x": 650, "y": 160 },
+        "transform": { "x": 650, "y": 160, "scaleX": 1.5, "scaleY": 1.5 },
         "z": 20,
         "opacity": 1
       }

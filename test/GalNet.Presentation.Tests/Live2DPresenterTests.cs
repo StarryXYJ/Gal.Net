@@ -42,6 +42,45 @@ public sealed class Live2DPresenterTests
         Assert.That(state.Layers.Single().FrameSource, Is.Null);
     }
 
+    [Test]
+    public async Task Synchronous_file_preparation_does_not_block_the_show_caller()
+    {
+        var state = new GamePresentationState();
+        var backend = new Backend();
+        using var files = new BlockingFiles();
+        await using var presenter = new AvaloniaLive2DPresenter(null!, state, backend, new Dispatcher(), files);
+        var returned = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var caller = new Thread(() =>
+        {
+            try { returned.TrySetResult(presenter.ShowAsync(Request("hero"), null)); }
+            catch (Exception error) { returned.TrySetException(error); }
+        }) { IsBackground = true };
+        caller.Start();
+        try
+        {
+            await files.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var show = await returned.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.That(show.IsCompleted, Is.False);
+            files.Continue.Set();
+            await show.WaitAsync(TimeSpan.FromSeconds(5));
+            state.HideLayer("hero");
+        }
+        finally { files.Continue.Set(); }
+    }
+
+    [Test]
+    public async Task Hiding_layer_cancels_background_file_preparation()
+    {
+        var state = new GamePresentationState();
+        using var files = new BlockingFiles();
+        await using var presenter = new AvaloniaLive2DPresenter(null!, state, new Backend(), new Dispatcher(), files);
+        var show = presenter.ShowAsync(Request("hero"), null);
+        await files.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        state.HideLayer("hero");
+        Assert.ThrowsAsync<TaskCanceledException>(async () => await show.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.That(state.Layers, Is.Empty);
+    }
+
     private static LayerRenderRequest Request(string id) => new(id, "model", new LayerTransform { X = 12 }, 3, LayerDisplayMode.Native, .5f);
 
     private sealed class Files : IAssetFileSetMaterializer
@@ -50,6 +89,19 @@ public sealed class Live2DPresenterTests
         public Task<AssetFileSetLease> AcquireAsync(string assetId, CancellationToken cancellationToken = default) =>
             Task.FromResult(new AssetFileSetLease(assetId, "model.model3.json", () => Released.TrySetResult()));
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+    private sealed class BlockingFiles : IAssetFileSetMaterializer, IDisposable
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public ManualResetEventSlim Continue { get; } = new(false);
+        public Task<AssetFileSetLease> AcquireAsync(string assetId, CancellationToken cancellationToken = default)
+        {
+            Started.TrySetResult();
+            Continue.Wait(cancellationToken);
+            return Task.FromResult(new AssetFileSetLease(assetId, "model.model3.json", () => { }));
+        }
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        public void Dispose() => Continue.Dispose();
     }
     private sealed class Backend : ILive2DBackend
     {

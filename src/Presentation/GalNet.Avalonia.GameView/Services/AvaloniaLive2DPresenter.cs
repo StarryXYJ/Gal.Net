@@ -69,7 +69,9 @@ public sealed class AvaloniaLive2DPresenter : ILive2DPresenter, IAsyncDisposable
                 return Task.CompletedTask;
             }).ConfigureAwait(false);
             scope.Token.ThrowIfCancellationRequested();
-            lease = await _files.AcquireAsync(playback.Layer.AssetId, scope.Token).ConfigureAwait(false);
+            // Providers may synchronously decompress and verify PAK resources before their
+            // first asynchronous wait. Keep that work off the UI thread on first show.
+            lease = await Task.Run(() => _files.AcquireAsync(playback.Layer.AssetId, scope.Token), scope.Token).ConfigureAwait(false);
             model = await _backend.LoadAsync(lease.EntryPath, playback.Frames.Publish, scope.Token).ConfigureAwait(false);
             if (expression is not null) await model.SetExpressionAsync(expression, scope.Token).ConfigureAwait(false);
             scope.Token.ThrowIfCancellationRequested();
