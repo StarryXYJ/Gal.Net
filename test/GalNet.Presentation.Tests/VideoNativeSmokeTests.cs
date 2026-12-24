@@ -42,6 +42,7 @@ public sealed class VideoNativeSmokeTests
                 using var frame = frames.AcquireFrame();
                 if (frame.Texture?.SkBitmap is { } bitmap)
                 {
+                    Assert.That(bitmap.IsImmutable, Is.True);
                     pixel = bitmap.GetPixel(bitmap.Width / 2, bitmap.Height / 2);
                     break;
                 }
