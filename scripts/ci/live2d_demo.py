@@ -15,6 +15,7 @@ SDK_URL = "https://cubism.live2d.com/sdk-native/bin/" + SDK_NAME
 SDK_ROOT = "CubismSdkForNative-5-r.1/"
 MODEL_ROOT = SDK_ROOT + "Samples/Resources/Haru/"
 CORE = SDK_ROOT + "Core/dll/windows/x86_64/Live2DCubismCore.dll"
+ANDROID_CORE = SDK_ROOT + "Core/dll/android/arm64-v8a/libLive2DCubismCore.so"
 MODEL_ID = "a1000000000000000000000000000d01"
 NAMESPACE = uuid.UUID("cc9a3fa9-d352-4b90-8f59-3e7b1efad492")
 
@@ -107,5 +108,9 @@ if __name__ == "__main__":
     sdk = download_sdk(repo / "output/live2d-sdk")
     core = repo / "output/live2d-sdk/Live2DCubismCore.dll"
     prepare_assets(sdk, repo / "GameTestCase", core)
+    android_core = repo / "output/live2d-sdk/android/arm64-v8a/libLive2DCubismCore.so"
+    android_core.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(sdk) as archive:
+        write_generated(android_core, archive.read(ANDROID_CORE))
     print("Live2D assets: " + str(repo / "GameTestCase/Assets/Live2D/Haru"))
     print("Live2D Core: " + str(core))

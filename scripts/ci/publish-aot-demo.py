@@ -49,7 +49,10 @@ def main():
         if args.android_ndk is None:
             parser.error('--android-ndk is required for Android')
         command += ['--msbuild-properties', json.dumps({'AndroidNdkDirectory': str(args.android_ndk.resolve()),
-                                                        'GalNetAndroidNdkDirectory': str(args.android_ndk.resolve())})]
+                                                        'GalNetAndroidNdkDirectory': str(args.android_ndk.resolve()),
+                                                        'EnableLive2D': 'true', 'GalNetLive2DAndroid': 'true',
+                                                        'Live2DCorePath': str((ROOT / 'output/live2d-sdk/android/arm64-v8a/libLive2DCubismCore.so').resolve()),
+                                                        'Live2DNoticesPath': str((ROOT / 'output/live2d-sdk/notices').resolve())})]
     else:
         suffix = '.exe' if args.rid == 'win-x64' else ''
         command += ['--entry-point', 'GalNet.Sample.CrossPlatform.Desktop' + suffix,
@@ -73,6 +76,11 @@ def main():
     if android:
         content = work / 'verified-game.galpak'
         with zipfile.ZipFile(args.output) as apk:
+            if 'lib/arm64-v8a/libLive2DCubismCore.so' not in apk.namelist():
+                raise ValueError('The Android APK is missing the Live2D Core library.')
+            for notice in ('SDK-LICENSE.md', 'CORE-LICENSE.md', 'NOTICE.txt'):
+                if 'assets/live2d-notices/' + notice not in apk.namelist():
+                    raise ValueError('The Android APK is missing Live2D notice: ' + notice)
             content.write_bytes(apk.read('assets/game.galpak'))
         verifier = ROOT / 'features/F-20261029-05-cross-platform-applications/probes/mobile/verify-android-package.py'
         subprocess.run([sys.executable, str(verifier), str(args.output.resolve()), str(content),
