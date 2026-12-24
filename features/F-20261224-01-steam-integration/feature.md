@@ -1,6 +1,6 @@
 # 可选 Steam 模块
 
-状态：P0、P1 in-progress（正在核实 SDK 接入；已实现部分项目配置，原语和 Steam 运行仍未完成）
+状态：P0 in-progress、P1 verified（作者侧配置、原语和校验已完成；Steam 运行与发行仍未实现）
 
 ## 目标
 
