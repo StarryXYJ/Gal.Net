@@ -60,6 +60,48 @@ public sealed class ProjectConfigurationPersistenceTests
         Assert.That(() => Persistence().Load(), Throws.TypeOf<InvalidDataException>());
     }
 
+    [Test]
+    public async Task SteamOptionsDefaultToDisabledAndRoundTripWithoutDiscardingUnknownFields()
+    {
+        var persistence = Persistence();
+        var document = persistence.Load();
+        var configuration = document.Configuration;
+        Assert.That(configuration.Read(SteamProjectOptions.Section).Enabled, Is.False);
+        Assert.That(configuration.Sections.ContainsKey(SteamProjectOptions.Section.Id), Is.False);
+        configuration.SetRaw(SteamProjectOptions.Section.Id, new(1,
+            JsonSerializer.SerializeToElement(new { enabled = false, future = "preserved" })));
+        configuration.Set(SteamProjectOptions.Section, new SteamProjectOptions
+        {
+            Enabled = true, AppId = 12345, Achievements = ["CHAPTER_1", "chapter_1"]
+        });
+        await persistence.SaveAsync(document);
+        var restored = Persistence().Load().Configuration;
+        var steam = restored.Read(SteamProjectOptions.Section);
+        Assert.That(steam.Enabled, Is.True);
+        Assert.That(steam.AppId, Is.EqualTo(12345));
+        Assert.That(steam.Achievements, Is.EqualTo(new[] { "CHAPTER_1", "chapter_1" }));
+        Assert.That(restored.Sections[SteamProjectOptions.Section.Id].Data.GetProperty("future").GetString(), Is.EqualTo("preserved"));
+    }
+
+    [Test]
+    public void SteamOptionsRejectInvalidIdsAndDoNotReplaceSavedValues()
+    {
+        var configuration = new ProjectConfiguration();
+        configuration.Set(SteamProjectOptions.Section, new SteamProjectOptions { AppId = 42 });
+        foreach (var invalid in new[]
+        {
+            new SteamProjectOptions { Enabled = true },
+            new SteamProjectOptions { AppId = -1 },
+            new SteamProjectOptions { AppId = (long)uint.MaxValue + 1 },
+            new SteamProjectOptions { Achievements = [" "] },
+            new SteamProjectOptions { Achievements = ["ONE", "ONE"] }
+        })
+        {
+            Assert.That(() => configuration.Set(SteamProjectOptions.Section, invalid), Throws.TypeOf<InvalidDataException>());
+            Assert.That(configuration.Read(SteamProjectOptions.Section).AppId, Is.EqualTo(42));
+        }
+    }
+
     private DirectProjectPersistence Persistence() => new(_root,
         new EditorDocumentRepository(new TargetProfileEntryCatalog(BuiltinSchemas.CreateAllModules())), DefaultProjectConfiguration.Schema);
 }

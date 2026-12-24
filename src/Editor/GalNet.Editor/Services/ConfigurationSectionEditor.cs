@@ -28,6 +28,7 @@ public sealed class ConfigurationSectionEditor : IDisposable
         "galnet.project" => "Settings.Project.Section.Project",
         "galnet.packaging" => "Settings.Project.Section.Packaging",
         "galnet.resourceOverrides" => "Settings.Project.Section.ResourceOverrides",
+        "galnet.steam" => "Settings.Project.Section.Steam",
         _ => _section.Id
     };
     public DtoEditorItem Item { get; }
@@ -107,6 +108,9 @@ public sealed class ConfigurationSectionEditor : IDisposable
         ("galnet.packaging", "videoProfile") => "Settings.Project.Packaging.VideoProfile",
         ("galnet.resourceOverrides", "packages") => "Settings.Project.ResourceOverrides.Packages",
         ("galnet.resourceOverrides", "additionalOriginals") => "Settings.Project.ResourceOverrides.AdditionalOriginals",
+        ("galnet.steam", "enabled") => "Settings.Project.Steam.Enabled",
+        ("galnet.steam", "appId") => "Settings.Project.Steam.AppId",
+        ("galnet.steam", "achievements") => "Settings.Project.Steam.Achievements",
         _ => null
     };
     public IReadOnlyList<(string Id, string Name)> AudioBuses()

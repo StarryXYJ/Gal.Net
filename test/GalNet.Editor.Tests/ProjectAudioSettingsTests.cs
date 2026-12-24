@@ -20,6 +20,41 @@ namespace GeneralTest.Editor;
 public sealed partial class ProjectWorkspaceLifecycleTests
 {
     [Test]
+    public async Task SteamSettingsCanBeEditedAndAppliedTogether()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EditorFormTestApplication).Assembly);
+        await session.Dispatch<bool>(async () =>
+        {
+            var configuration = new ProjectConfiguration();
+            var registry = EditorRegistry.CreateDefault();
+            using var editor = new ConfigurationSectionEditor(SteamProjectOptions.Section, configuration, registry,
+                new EditorLocalizationService(), () => true, () => { }, _ => true);
+            Assert.That(editor.DisplayNameKey, Is.EqualTo("Settings.Project.Section.Steam"));
+            foreach (var field in editor.Item.Fields)
+            {
+                using var context = new FieldEditorContext(field, editor.Binding(field), registry);
+                using var lease = registry.Resolve(field)(context);
+                Assert.That(lease.Control, Is.Not.Null, field.Id);
+                if (field.Id == "enabled") Assert.That(lease.Control, Is.TypeOf<CheckBox>());
+                if (field.Id == "achievements") Assert.That(lease.Control, Is.TypeOf<StructuredFieldEditor>());
+            }
+            foreach (var (id, value) in new (string, object)[]
+            {
+                ("enabled", true), ("appId", 12345L), ("achievements", new[] { "CHAPTER_1" })
+            })
+            {
+                var field = editor.Item.Fields.Single(item => item.Id == id);
+                Assert.That(await editor.Binding(field).CommitAsync(new(JsonSerializer.SerializeToElement(value)), CancellationToken.None), Is.Null);
+            }
+            var candidate = configuration.Clone();
+            editor.Apply(candidate);
+            Assert.That(candidate.Read(SteamProjectOptions.Section).Achievements, Is.EqualTo(new[] { "CHAPTER_1" }));
+            Assert.That(candidate.Read(SteamProjectOptions.Section).Enabled, Is.True);
+            return true;
+        }, TestContext.CurrentContext.CancellationToken);
+    }
+
+    [Test]
     public async Task PackagingVideoProfileUsesFourLocalizedChoicesAndDefaultsToFull()
     {
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(EditorFormTestApplication).Assembly);

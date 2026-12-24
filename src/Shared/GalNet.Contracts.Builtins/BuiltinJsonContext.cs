@@ -32,6 +32,7 @@ namespace GalNet.Contracts.Builtins;
 [JsonSerializable(typeof(global::GalNet.Contracts.Builtins.CrossFadeOptions))]
 [JsonSerializable(typeof(global::GalNet.Contracts.Builtins.CustomInvokeOptions))]
 [JsonSerializable(typeof(global::GalNet.Contracts.Builtins.DefaultProjectOptions))]
+[JsonSerializable(typeof(global::GalNet.Contracts.Builtins.SteamProjectOptions))]
 [JsonSerializable(typeof(global::GalNet.Contracts.Builtins.DialogueTextOptions))]
 [JsonSerializable(typeof(global::GalNet.Contracts.Builtins.EffectApplyOptions))]
 [JsonSerializable(typeof(global::GalNet.Contracts.Builtins.Gallery.GalleryConfiguration))]
