@@ -1,4 +1,5 @@
 # GalNet Agent Knowledge
+- [Steam 托管包与原生 SDK](lessons/L-20261224-02-steam-managed-package-is-not-native-sdk.md)：NuGet Steamworks.NET 2024.8.0 不含 Steam 原生 API，绑定 MIT 不覆盖 Valve SDK；分别核验版本、载荷及分发许可。
 - [Live2D SDK 下载请求头](lessons/L-20261224-01-live2d-download-agent.md)：官方 SDK 下载地址对 Python 默认 User-Agent 返回 403；使用浏览器 User-Agent 并校验固定哈希。
 - [dotnet 模板 C# 条件编译](lessons/L-20261204-02-dotnet-template-csharp-directives.md)：模板引擎会处理 C# `#if`；staging 包围禁用条件处理指令，生成后检查并运行消费者。
 - [契约来源与内容分发边界](lessons/L-20261204-01-contract-bytes-are-not-compatibility.md)：Editor 仅为读取 Entry 注册而加载 DLL；galpak 无契约身份清单，合包/发布不做契约哈希比较；IL/R2R 按普通依赖，AOT 仅为内容导出使用临时输入快照。
