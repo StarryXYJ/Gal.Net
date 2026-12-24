@@ -387,11 +387,17 @@ public class GameEnginePrimitiveDispatchTests
     }
 
     [Test]
-    public void MissingInstructionFailsBeforeStoryExecution()
+    public async Task MissingInstructionDoesNotPreventFollowingInstruction()
     {
-        using var view = View(Entry("test.mark", context => new ImmediatePrimitiveInstance(batchId: context.BatchId)));
-        Assert.That(() => new GameEngine(GraphWithGroup(Primitive("missing.run")), view),
-            Throws.InvalidOperationException.With.Message.Contains("missing.run"));
+        var dispatched = false;
+        using var view = View(Entry("test.mark", context =>
+        {
+            dispatched = true;
+            return new ImmediatePrimitiveInstance(batchId: context.BatchId);
+        }));
+        await using var engine = new GameEngine(GraphWithGroup(Primitive("missing.run"), Primitive("test.mark")), view);
+        await engine.AdvanceAsync();
+        Assert.That(dispatched, Is.True);
     }
 
     [Test]
