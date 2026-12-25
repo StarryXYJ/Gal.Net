@@ -22,6 +22,7 @@ public partial class ProjectSettingsPanelViewModel : ObservableObject, IDisposab
     private readonly IProjectContentSession _session;
     private readonly IDisposable _registration;
     private readonly SemaphoreSlim _commitGate = new(1, 1);
+    private readonly EditorVlcManager _vlc = new();
     private GalProject? _project;
     private string _originalName = "";
     private bool _loading, _disposed;
@@ -38,6 +39,7 @@ public partial class ProjectSettingsPanelViewModel : ObservableObject, IDisposab
     [ObservableProperty] private string _debugWorkingDirectory = "";
     [ObservableProperty] private string _debugConfigurationMessage = "";
     [ObservableProperty] private string _targetLocale = "";
+    [ObservableProperty] private string _videoProfileNotice = "";
 
     partial void OnDebugExecutableChanged(string value) => SaveDebugAutomatically();
     partial void OnDebugArgumentsChanged(string value) => SaveDebugAutomatically();
@@ -76,18 +78,28 @@ public partial class ProjectSettingsPanelViewModel : ObservableObject, IDisposab
         projects.CurrentChanged += OnProjectChanged;
         histories.Content.Changed += OnHistoryChanged;
         session.ExternalReloaded += LoadFromProject;
+        EditorVlcManager.StateChanged += OnVlcStateChanged;
         L.PropertyChanged += OnLocalizationChanged;
         LoadFromProject();
     }
 
     private bool IsCurrent => !_disposed && _project is not null && ReferenceEquals(_project, _projects.Current);
+    private void OnVlcStateChanged() => Avalonia.Threading.Dispatcher.UIThread.Post(RefreshDirty);
     private bool HasDraft => IsCurrent && (ProjectName != _originalName || Sections.Any(section => section.HasChanges));
     partial void OnProjectNameChanged(string value) => RefreshDirty();
     private void RefreshDirty()
     {
         if (_loading || _disposed) return;
+        UpdateVideoProfileNotice();
         UpdateStatus();
         _session.Refresh();
+    }
+    private void UpdateVideoProfileNotice()
+    {
+        var section = Sections.FirstOrDefault(item => item.Id == ContentPackagingOptions.Section.Id);
+        var field = section?.Item.Fields.FirstOrDefault(item => item.Id == "videoProfile");
+        var full = field is not null && section!.Binding(field).Read().Json is { ValueKind: JsonValueKind.String } value && value.GetString() == "full";
+        VideoProfileNotice = full && _vlc.Supported && !_vlc.Available ? L["Settings.Vlc.FullMissing"] : "";
     }
     private void UpdateStatus() => IsDirtyText = _validationError is { } error
         ? L.Format("Settings.Project.ApplyFailed", EditorText.Error(error).Render(L))
@@ -96,6 +108,7 @@ public partial class ProjectSettingsPanelViewModel : ObservableObject, IDisposab
     {
         if (args.PropertyName != "Item[]") return;
         foreach (var section in Sections) section.RefreshLocalization();
+        UpdateVideoProfileNotice();
         UpdateStatus();
     }
     private void OnProjectChanged(GalProject? _) => LoadFromProject();
@@ -194,6 +207,7 @@ public partial class ProjectSettingsPanelViewModel : ObservableObject, IDisposab
         _registration.Dispose(); _projects.CurrentChanged -= OnProjectChanged;
         _histories.Content.Changed -= OnHistoryChanged; _session.ExternalReloaded -= LoadFromProject;
         L.PropertyChanged -= OnLocalizationChanged;
+        EditorVlcManager.StateChanged -= OnVlcStateChanged;
         foreach (var section in Sections) section.Dispose();
         Sections.Clear(); _project = null;
         GC.SuppressFinalize(this);

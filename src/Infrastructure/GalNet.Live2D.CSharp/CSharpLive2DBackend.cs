@@ -8,13 +8,11 @@ using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Framework.Motion;
 using Live2DCSharpSDK.OpenGL;
 using OpenTK.Graphics.OpenGL4;
-using OpenTK.Mathematics;
-using OpenTK.Windowing.Common;
-using OpenTK.Windowing.Desktop;
+using OpenTK.Windowing.GraphicsLibraryFramework;
 
 namespace GalNet.Live2D.CSharp;
 
-/// <summary>Windows OpenGL backend using the independently installed Cubism 5 R1 Core.</summary>
+/// <summary>OpenGL backend using a compatible Cubism 5 R1 Core.</summary>
 public sealed class CSharpLive2DBackend : ILive2DBackend
 {
     private static readonly object CoreGate = new();
@@ -25,7 +23,7 @@ public sealed class CSharpLive2DBackend : ILive2DBackend
     private readonly BlockingCollection<Action<Exception?>> _commands = new();
     private readonly Dictionary<Model, LAppDelegateOpenGL> _models = [];
     private readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly NativeWindow _window;
+    private readonly GlfwContext? _window;
     private readonly int _width;
     private readonly int _height;
     private bool _closing;
@@ -36,7 +34,7 @@ public sealed class CSharpLive2DBackend : ILive2DBackend
     /// <summary>Creates the OpenGL window on the Avalonia UI thread and moves its context to a render thread.</summary>
     public CSharpLive2DBackend(string coreLibraryPath, int width = 512, int height = 512)
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The C# Live2D backend currently supports Windows.");
+        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsAndroid()) throw new PlatformNotSupportedException("The C# Live2D backend supports Windows and Android.");
         Dispatcher.UIThread.VerifyAccess();
         ArgumentException.ThrowIfNullOrWhiteSpace(coreLibraryPath);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
@@ -45,26 +43,17 @@ public sealed class CSharpLive2DBackend : ILive2DBackend
         if (Interlocked.CompareExchange(ref _activeBackend, 1, 0) != 0)
             throw new InvalidOperationException("Only one C# Live2D backend can use the process-wide Cubism framework at a time.");
 
-        NativeWindow? window = null;
+        GlfwContext? window = null;
         try
         {
-            InitializeCore(Path.GetFullPath(coreLibraryPath));
             _width = width;
             _height = height;
-            window = new NativeWindow(new NativeWindowSettings
+            if (OperatingSystem.IsWindows())
             {
-                ClientSize = new Vector2i(width, height),
-                StartVisible = false,
-                AlphaBits = 8,
-                TransparentFramebuffer = true,
-                Profile = ContextProfile.Compatability,
-                Flags = ContextFlags.Default,
-                APIVersion = new Version(3, 3)
-            });
-            if (!window.HasTransparentFramebuffer)
-                throw new InvalidOperationException("A transparent OpenGL framebuffer could not be created.");
+                InitializeCore(Path.GetFullPath(coreLibraryPath));
+                window = new GlfwContext(width, height);
+            }
             _window = window;
-            _window.Context.MakeNoneCurrent();
             new Thread(RenderLoop) { IsBackground = true, Name = "GalNet Live2D" }.Start();
         }
         catch
@@ -82,7 +71,8 @@ public sealed class CSharpLive2DBackend : ILive2DBackend
         var path = Path.GetFullPath(modelFile);
         return Enqueue<ILive2DModel>(() =>
         {
-            var app = new LAppDelegateOpenGL(new FixedSizeApi(_window, _width, _height));
+            OpenGLApi api = _window is null ? new GlesApi(_width, _height) : new OpenTKApi(_width, _height);
+            var app = new LAppDelegateOpenGL(api);
             try
             {
                 app.Live2dManager.LoadModel(Path.GetDirectoryName(path)!, Path.GetFileName(path));
@@ -115,7 +105,7 @@ public sealed class CSharpLive2DBackend : ILive2DBackend
         try
         {
             await _stopped.Task.ConfigureAwait(false);
-            await Dispatcher.UIThread.InvokeAsync(_window.Dispose);
+            if (_window is not null) await Dispatcher.UIThread.InvokeAsync(_window.Dispose);
         }
         finally
         {
@@ -153,9 +143,19 @@ public sealed class CSharpLive2DBackend : ILive2DBackend
     private void RenderLoop()
     {
         var frameworkStarted = false;
+        EglContext? egl = null;
         try
         {
-            _window.Context.MakeCurrent();
+            if (_window is null)
+            {
+                egl = new EglContext(_width, _height);
+                OpenTK.Graphics.ES30.GL.LoadBindings(egl);
+            }
+            else
+            {
+                _window.MakeCurrent();
+                GL.LoadBindings(new GLFWBindingsContext());
+            }
             if (CubismFramework.IsStarted)
                 throw new InvalidOperationException("The process-wide Cubism framework is already in use.");
             frameworkStarted = CubismFramework.StartUp(new LAppAllocator(), new CubismOption { LogFunction = message => Trace.WriteLine(message), LoggingLevel = LAppDefine.CubismLoggingLevel });
@@ -173,7 +173,9 @@ public sealed class CSharpLive2DBackend : ILive2DBackend
                 {
                     pair.Value.Run(delta);
                     var bottomUp = new byte[checked(_width * _height * 4)];
-                    GL.ReadPixels(0, 0, _width, _height, PixelFormat.Rgba, PixelType.UnsignedByte, bottomUp);
+                    if (_window is null)
+                        OpenTK.Graphics.ES30.GL.ReadPixels(0, 0, _width, _height, OpenTK.Graphics.ES30.PixelFormat.Rgba, OpenTK.Graphics.ES30.PixelType.UnsignedByte, bottomUp);
+                    else GL.ReadPixels(0, 0, _width, _height, PixelFormat.Rgba, PixelType.UnsignedByte, bottomUp);
                     var pixels = new byte[bottomUp.Length];
                     var rowBytes = _width * 4;
                     for (var row = 0; row < _height; row++)
@@ -211,7 +213,7 @@ public sealed class CSharpLive2DBackend : ILive2DBackend
             catch (Exception error) { _failure ??= error; }
             finally
             {
-                try { _window.Context.MakeNoneCurrent(); }
+                try { if (_window is null) egl?.Dispose(); else _window.MakeNoneCurrent(); }
                 catch (Exception error) { _failure ??= error; }
                 _stopped.TrySetResult();
             }
@@ -239,11 +241,6 @@ public sealed class CSharpLive2DBackend : ILive2DBackend
             }
             catch { NativeLibrary.Free(library); throw; }
         }
-    }
-
-    private sealed class FixedSizeApi(NativeWindow window, int width, int height) : OpenTKApi(window)
-    {
-        public override void GetWindowSize(out int w, out int h) { w = width; h = height; }
     }
 
     private sealed class Model(CSharpLive2DBackend owner, Action<Live2DFrame> onFrame) : ILive2DModel

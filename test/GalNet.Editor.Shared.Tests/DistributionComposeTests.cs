@@ -122,7 +122,7 @@ public sealed class DistributionComposeTests
         Directory.CreateDirectory(Path.Combine(Source, "Graph/groups"));
         File.WriteAllText(Path.Combine(Source, "Graph/graph.json"), """{"version":2,"name":"Compose","rootNodeId":"main","nodes":[{"id":"main","name":"Main","type":"Group","file":"groups/main.rawgalgroup"}],"edges":[],"playerVariables":[],"saveVariables":[]}""");
         File.WriteAllText(Path.Combine(Source, "Graph/groups/main.rawgalgroup"), """{"version":2,"kind":"Raw","entries":[]}""");
-        File.WriteAllText(Path.Combine(Source, "settings.json"), """{"version":1,"sections":{}}""");
+        File.WriteAllText(Path.Combine(Source, "settings.json"), """{"version":1,"sections":{"galnet.packaging":{"version":1,"data":{"videoProfile":"full"}}}}""");
         foreach (var (path, bytes) in GalNet.Editor.Shared.Visuals.DefaultVisualTemplate.Prepare(new()).Files)
         {
             var target = Path.Combine(Source, path);

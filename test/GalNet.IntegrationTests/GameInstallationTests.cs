@@ -250,7 +250,8 @@ public sealed class GameInstallationTests
             data[item.index] = (item.file.Path, PakBuilder.Build("assets", source.AssetIds.Select(id => source.GetAsset(id)!).ToArray(), types,
                 descriptor: new() { ProjectId = "test", BuildId = buildId, PartIndex = part, PartCount = paks.Length }));
         }
-        var languages = PackedGameDocuments.Build("test", buildId, []);
+        var languages = PackedGameDocuments.Build("test", buildId,
+            new Dictionary<string, byte[]> { ["resource-assets.json"] = """{"version":1,"entries":[]}"""u8.ToArray() });
         var languageEntry = new GalpakFileEntry(PackedGameDocuments.LocalizationFileName, Hash(languages), languages.LongLength);
         var content = new GameContentManifest
         {

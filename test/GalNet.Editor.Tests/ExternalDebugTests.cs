@@ -192,7 +192,9 @@ public sealed partial class ProjectWorkspaceLifecycleTests
                     Assert.That(hotReload.PublishedBuild, Is.Not.SameAs(directlyApplied));
                     Assert.That(revisions.ActivationCount, Is.EqualTo(2));
                 });
+                await Until(() => !panel.Busy);
                 await panel.SeekAsync(group.Id, entry.StableId);
+                Assert.That(panel.Error, Is.Empty);
                 Assert.That(engine.EntryIndex, Is.Zero);
                 Assert.That(engine.Runtime.GetVariable("score")!.AsInt(), Is.EqualTo(4),
                     "Returning to the Group entrance restores its cached initial state.");

@@ -30,7 +30,7 @@ Release workflow 监听 master 与版本 tag push；发现候选后调用 `relea
 
 NuGet 候选同时生成同版本的 `GalNet.Templates`，用候选包源安装模板、生成项目并构建 Desktop 消费者，加载生成项目的样式和本地化资源并检查默认契约。模板验证通过后才封存候选；发布前要求该验证结果与模板包均存在，并在引擎包之后推送模板。公开发布成功后可使用 `dotnet new install GalNet.Templates`；生成项目仍需取得对应版本的引擎包。
 
-公开应用矩阵为：Windows/Linux 各一份自包含 Editor 和包含 GameTestCase 的 Native AOT Sample Demo；Android 一份绑定 GameTestCase 的 ARM64 Native AOT APK；Windows 另提供一份带 Live2D Haru 演示的自包含 Sample，文件名以 `win-x64-live2d.zip` 结尾，共六个应用附件。Native AOT Demo 使用基础 VLC 视频档。桌面 Demo 是 Player 模式；Developer 与框架依赖版本不作为 Release 附件。Windows 使用 ZIP，Linux 使用保留权限的 tar.gz。NuGet 与独立 GameApp 模板构建并通过外部消费者校验；需要自己的游戏时，可按[游戏分发](game-distribution.md)从源码构建。
+公开应用矩阵为：Windows/Linux 各一份自包含 Editor 和包含 GameTestCase 的 Native AOT Sample Demo；Android 一份绑定 GameTestCase 的 ARM64 Native AOT APK，共五个应用附件，另有 Windows/Linux 各一份完整 VLC 附件。Editor 随包使用扩展 VLC，用户可在编辑器设置中下载并启用同版本的完整 VLC，切换后需重启。Windows 和 Android Demo 包含 Live2D Haru 演示；Native AOT Demo 使用基础 VLC 视频档。桌面 Demo 是 Player 模式；Developer 与框架依赖版本不作为 Release 附件。Windows 使用 ZIP，Linux 使用保留权限的 tar.gz。NuGet 与独立 GameApp 模板构建并通过外部消费者校验；需要自己的游戏时，可按[游戏分发](game-distribution.md)从源码构建。
 
 `cross-platform-release.py` 校验原始载荷、应用/内容完整性与归档内容；最终按来源 commit、版本、完整平台/部署矩阵和文件哈希封存 schemaVersion 2 索引，附件缺失或混入其他版本时拒绝发布。publish 下载同一候选的全部平台产物后封存并上传，不重新编译；ZIP/tar.gz/APK/nupkg artifact 不再重复压缩。`workflow_dispatch` 也完成完整矩阵封存，但只上传候选 artifact，不公开发布。
 
@@ -40,7 +40,7 @@ NuGet 候选同时生成同版本的 `GalNet.Templates`，用候选包源安装�
 pwsh -File scripts/release/Push.ps1 -Index out/release/1.2.3/release-index.json
 ```
 
-Push 先检查索引、全部文件哈希、版本和消费者验收状态；GitHub 目标在创建 draft 前检查 schemaVersion 2 的六个跨平台附件名称与数量。旧本地 Windows schemaVersion 1 索引仍使用七 ZIP 门禁。随后创建 GitHub draft，按依赖顺序上传 NuGet、上传附件，再公开 draft，preview 标记 prerelease。每个成功步骤记录在 `push-state.json`，失败时使用原文件和原 journal 恢复；不跳过未知重复版本，不覆盖公开包。NuGet/GitHub 之间没有事务，上传中断可能留下部分公开 NuGet 包。上传脚本本身不会创建或推送 tag。
+Push 先检查索引、全部文件哈希、版本和消费者验收状态；GitHub 目标在创建 draft 前检查 schemaVersion 2 的五个跨平台附件名称与数量，并兼容此前包含独立 Live2D 包的六附件索引。旧本地 Windows schemaVersion 1 索引仍使用七 ZIP 门禁。随后创建 GitHub draft，按依赖顺序上传 NuGet、上传附件，再公开 draft，preview 标记 prerelease。每个成功步骤记录在 `push-state.json`，失败时使用原文件和原 journal 恢复；不跳过未知重复版本，不覆盖公开包。NuGet/GitHub 之间没有事务，上传中断可能留下部分公开 NuGet 包。上传脚本本身不会创建或推送 tag。
 
 ### 可复用的玩家编译模式和游戏绑定
 

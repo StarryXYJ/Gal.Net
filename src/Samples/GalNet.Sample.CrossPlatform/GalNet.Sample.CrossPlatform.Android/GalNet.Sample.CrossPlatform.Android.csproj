@@ -29,6 +29,15 @@
     </AndroidResource>
   </ItemGroup>
 
+  <ItemGroup Condition="'$(GalNetLive2DAndroid)' == 'true'">
+    <AndroidNativeLibrary Include="$(Live2DCorePath)" Abi="arm64-v8a" />
+    <AndroidAsset Include="$(Live2DNoticesPath)/*" Link="live2d-notices/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Target Name="ValidateAndroidLive2DCore" BeforeTargets="PrepareForBuild" Condition="'$(GalNetLive2DAndroid)' == 'true'">
+    <Error Condition="'$(EnableLive2D)' != 'true' Or '$(RuntimeIdentifier)' != 'android-arm64' Or !Exists('$(Live2DCorePath)')" Text="Android Live2D requires EnableLive2D, android-arm64, and a compatible Live2DCorePath." />
+    <Error Condition="!Exists('$(Live2DNoticesPath)/SDK-LICENSE.md') Or !Exists('$(Live2DNoticesPath)/CORE-LICENSE.md') Or !Exists('$(Live2DNoticesPath)/NOTICE.txt')" Text="Android Live2D requires the SDK, Core and sample notices." />
+  </Target>
+
   <Target Name="ValidateBundledGamePackage" BeforeTargets="PrepareForBuild" Condition="'$(GalNetGamePackage)' != ''">
     <Error Condition="!Exists('$(GalNetGamePackage)')" Text="GalNetGamePackage must point to an exported complete .galpak." />
   </Target>

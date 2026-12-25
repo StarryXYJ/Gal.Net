@@ -9,7 +9,7 @@ public sealed class ContentPackagingOptions
     public List<string> IncludeResources { get; set; } = [];
     public List<string> DeclaredCompleteResources { get; set; } = [];
     /// <summary>Video playback capability selected for the game distribution.</summary>
-    public string VideoProfile { get; set; } = "full";
+    public string VideoProfile { get; set; } = "extended";
 
     public static ConfigurationSection<ContentPackagingOptions> Section { get; } = new("galnet.packaging",
     [new("maxPakBytes", new(typeof(long))), new("includeResources", new(typeof(List<string>))),

@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import sys
 import tarfile
@@ -67,20 +68,46 @@ def copy_tree(source, target):
         destination.chmod(0o644)
 
 
-def archive(root, output, linux):
+def archive(root, output, linux, deduplicate_media=False):
     files = inventory(root)
     if linux:
+        hashes = {root.name + "/" + item["path"]: item["sha256"] for item in files}
+        media_prefix = root.name + "/lib/native/vlc-bundle/"
+        originals = {}
+
+        def deduplicate(member):
+            if (deduplicate_media and member.isfile() and member.name.startswith(media_prefix)
+                    and ".so" in member.name.rsplit("/", 1)[-1]):
+                key = (member.size, hashes[member.name], member.mode, member.uid, member.gid)
+                if key in originals:
+                    member.type = tarfile.LNKTYPE
+                    member.linkname = originals[key]
+                    member.size = 0
+                else:
+                    originals[key] = member.name
+            return member
+
         with tarfile.open(output, "w:gz", compresslevel=3) as tar:
-            tar.add(root, arcname=root.name)
+            tar.add(root, arcname=root.name, filter=deduplicate)
         with tarfile.open(output) as tar:
-            members = {item.name: item for item in tar.getmembers()}
-            for item in files:
-                member = members[root.name + "/" + item["path"]]
-                with tar.extractfile(member) as stream:
-                    if hashlib.file_digest(stream, "sha256").hexdigest() != item["sha256"]:
-                        raise ValueError("Archive verification failed.")
-                if item["path"].startswith("GalNet.") and not member.mode & 0o111:
+            verified = {}
+            for member in tar.getmembers():
+                if member.isdir():
+                    continue
+                if member.name not in hashes or member.name in verified:
+                    raise ValueError("Archive verification failed.")
+                if member.islnk():
+                    actual = verified.get(member.linkname)
+                else:
+                    with tar.extractfile(member) as stream:
+                        actual = hashlib.file_digest(stream, "sha256").hexdigest()
+                if actual != hashes[member.name]:
+                    raise ValueError("Archive verification failed.")
+                verified[member.name] = actual
+                if member.name.removeprefix(root.name + "/").startswith("GalNet.") and not member.mode & 0o111:
                     raise ValueError("Launcher lost executable permissions.")
+            if len(verified) != len(files):
+                raise ValueError("Archive verification failed.")
     else:
         with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED, compresslevel=3) as zipped:
             for path in sorted(root.rglob("*")):
@@ -104,7 +131,49 @@ def expected_assets(version):
             for deployment in ("SelfContained",)
             for product in ("Editor", "CrossPlatform-Sample-GameTestCase")} | {
                 f"GalNet-CrossPlatform-Sample-GameTestCase-{version}-android-arm64.apk",
-                f"GalNet-CrossPlatform-Sample-GameTestCase-{version}-win-x64-live2d.zip"}
+                f"GalNet-VLC-Full-{version}-win-x64.zip",
+                f"GalNet-VLC-Full-{version}-linux-x64.zip"}
+
+
+def full_vlc_asset(raw, media, assets, version, rid):
+    source = media / "native" if rid == "linux-x64" else raw / "publish/Editor/libvlc/win-x64"
+    if not source.is_dir():
+        raise FileNotFoundError("Full VLC payload is missing: " + str(source))
+    name = f"GalNet-VLC-Full-{version}-{rid}.zip"
+    target = assets / name
+    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=3) as zipped:
+        sources = [(source, "native")]
+        if rid == "linux-x64":
+            sources.append((media / "licenses", "licenses"))
+            zipped.write(media / "media-manifest.json", "media-manifest.json")
+        else:
+            zipped.write(REPO / "src/Samples/GalNet.Sample.CrossPlatform/VideoProfiles/Notices/VLC-LGPL-2.1.txt", "licenses/VLC-LGPL-2.1.txt")
+            zipped.writestr("licenses/SOURCE.txt", "VideoLAN.LibVLC.Windows; https://code.videolan.org/videolan/libvlc-nuget\n")
+        for directory, prefix in sources:
+            for path in sorted(directory.rglob("*")):
+                if path.is_symlink():
+                    raise ValueError("VLC asset cannot contain symlinks.")
+                if path.is_file():
+                    zipped.write(path, prefix + "/" + path.relative_to(directory).as_posix())
+    return {"version": version, "runtime": rid, "asset": name, "sha256": digest(target)}
+
+
+def install_editor_extended(library, rid):
+    profile = REPO / "src/Samples/GalNet.Sample.CrossPlatform/VideoProfiles" / rid / "extended.zip"
+    expected = {"win-x64": "4f0d7b05c2e9334d9e645cddd1f452fb2893493ee96f036b7de030f13575332e",
+                "linux-x64": "1265efb505791ee0eeba3087840c9d5b20fd9aea9f185498eb7f281d314a8a80"}
+    if digest(profile) != expected[rid]:
+        raise ValueError("Editor extended VLC payload changed.")
+    target = library / ("native/vlc-bundle" if rid == "linux-x64" else "libvlc/win-x64")
+    if target.exists():
+        shutil.rmtree(target)
+    target.mkdir(parents=True)
+    with zipfile.ZipFile(profile) as zipped:
+        for item in zipped.infolist():
+            path = Path(item.filename)
+            if path.is_absolute() or ".." in path.parts or "\\" in item.filename:
+                raise ValueError("Invalid extended VLC payload path.")
+        zipped.extractall(target)
 
 
 def desktop(raw, output, media=None, demo_only=False, game_only=False):
@@ -114,6 +183,8 @@ def desktop(raw, output, media=None, demo_only=False, game_only=False):
     if output.exists():
         raise FileExistsError("Use a fresh package output.")
     rid, version, deployment = report["target"], report["version"], report["deployment"]
+    if rid not in ("win-x64", "linux-x64") or not re.fullmatch(r"\d+\.\d+\.\d+(?:-(?:dev|preview)\.\d+)?", version):
+        raise ValueError("Invalid desktop release target or version.")
     linux = rid == "linux-x64"
     if linux and (media is None or not (media / "media-manifest.json").is_file()):
         raise ValueError("Prepare the private Linux media closure first.")
@@ -124,6 +195,7 @@ def desktop(raw, output, media=None, demo_only=False, game_only=False):
         publisher.validate_publish(root, role, rid, deployment == "SelfContained")
     assets = output / "assets"
     assets.mkdir(parents=True)
+    full_vlc = None if game_only else full_vlc_asset(raw, media, assets, version, rid)
     if demo_only and game_only:
         raise ValueError("Choose either demo-only or game-only.")
     bound_role = "CrossPlatform-BoundDeveloper" if game_only and any(
@@ -142,6 +214,10 @@ def desktop(raw, output, media=None, demo_only=False, game_only=False):
         roles = (role, "CLI") if role == "Editor" else (role,)
         if role == "Editor":
             copy_tree(raw / "publish/CLI", library)
+            write(library / "vlc-release.json", full_vlc)
+            copy_tree(REPO / "src/Samples/GalNet.Sample.CrossPlatform/VideoProfiles/Notices", root / "docs/video-profile-notices")
+            if not linux:
+                install_editor_extended(library, rid)
             if (library / "Skills").exists():
                 shutil.move(str(library / "Skills"), root / "Skills")
             for filename in ("compose.sh", "compose.ps1", "build-compose.sh", "build-compose.ps1", "bind-game.ps1"):
@@ -155,10 +231,17 @@ def desktop(raw, output, media=None, demo_only=False, game_only=False):
             publisher.check_binary(library / executable, rid)
             if linux:
                 (library / executable).chmod(0o755)
+                selection = (
+                    f'vlc_full="${{XDG_CONFIG_HOME:-$HOME/.config}}/GalNet/vlc/{version}/{rid}"\n'
+                    'if [ -f "$vlc_full/enabled" ] && [ -f "$vlc_full/full/native/libvlc.so.5" ] && [ -f "$vlc_full/full/native/libvlccore.so.9" ] && [ -d "$vlc_full/full/native/vlc/plugins" ]; then\n'
+                    '  export LD_LIBRARY_PATH="$vlc_full/full/native:$vlc_full/full/native/vlc:$LD_LIBRARY_PATH"\n'
+                    '  export VLC_PLUGIN_PATH="$vlc_full/full/native/vlc/plugins"\n'
+                    'fi\n' if role == "Editor" and current == "Editor" else "")
                 (root / executable).write_text(
                     '#!/bin/sh\nset -eu\napp_root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\n'
                     'export LD_LIBRARY_PATH="$app_root/lib/native:$app_root/lib/native/vlc-bundle:$app_root/lib/native/vlc-bundle/vlc:$app_root/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\n'
                     'export VLC_PLUGIN_PATH="$app_root/lib/native/vlc-bundle/vlc/plugins"\n'
+                    + selection +
                     'if [ -e /dev/dxg ] && [ -z "${GALLIUM_DRIVER:-}" ]; then export GALLIUM_DRIVER=d3d12; fi\n'
                     f'exec "$app_root/lib/{executable}" "$@"\n', encoding="utf-8", newline="\n")
                 (root / executable).chmod(0o755)
@@ -172,7 +255,10 @@ def desktop(raw, output, media=None, demo_only=False, game_only=False):
             bundle = library / "native/vlc-bundle"
             if bundle.exists():
                 raise ValueError("Published application uses the reserved VLC bundle path.")
-            copy_tree(media / "native", bundle)
+            if role == "Editor":
+                install_editor_extended(library, rid)
+            else:
+                copy_tree(media / "native", bundle)
             write(root / "docs/vlc-bundle.json", {"schemaVersion": 1})
             copy_tree(media / "licenses", root / "docs/licenses")
             shutil.copyfile(media / "media-manifest.json", root / "docs/native-media.json")
@@ -214,7 +300,7 @@ def desktop(raw, output, media=None, demo_only=False, game_only=False):
               "selfContained": deployment == "SelfContained", "readyToRun": False,
               "boundProjectId": report["boundProjectId"] if role in ("CrossPlatform-Bound", "CrossPlatform-BoundDeveloper") else None,
               "sampleFlavor": role.partition("-")[2] or None, "files": inventory(root)})
-        archive(root, assets / name, linux)
+        archive(root, assets / name, linux, deduplicate_media=linux and role == "Editor")
     write(output / "bundle.json", {"passed": True, "version": version, "sourceCommit": report["sourceCommit"],
           "target": rid, "deployment": deployment,
           "live2dDemo": any(app["role"] == bound_role and app.get("live2dDemo") for app in report["applications"]),
@@ -267,6 +353,10 @@ def aot_demo(bundle, package, report, version, commit, rid):
     if rid == "win-x64":
         with zipfile.ZipFile(package) as archive:
             manifest = json.loads(archive.read("docs/release-manifest.json"))
+            for required in ("lib/live2d/Live2DCubismCore.dll", "docs/ThirdParty/Live2D/SDK-LICENSE.md",
+                             "docs/ThirdParty/Live2D/CORE-LICENSE.md", "docs/ThirdParty/Live2D/NOTICE.txt"):
+                if archive.namelist().count(required) != 1:
+                    raise ValueError("Windows AOT game archive is missing Live2D dependency: " + required)
     else:
         with tarfile.open(package) as archive:
             matches = [m for m in archive.getmembers() if m.name.endswith("/docs/release-manifest.json")]
@@ -279,13 +369,6 @@ def aot_demo(bundle, package, report, version, commit, rid):
     destination = bundle / "assets" / asset_name("CrossPlatform-Sample-GameTestCase", version, rid, "SelfContained")
     if not destination.is_file():
         raise ValueError("Desktop bundle is missing its game asset.")
-    if bundle_report.get("live2dDemo"):
-        if rid != "win-x64":
-            raise ValueError("The Live2D demo is only supported on Windows x64.")
-        live2d = bundle / "assets" / f"GalNet-CrossPlatform-Sample-GameTestCase-{version}-win-x64-live2d.zip"
-        if live2d.exists():
-            raise FileExistsError("The Live2D demo asset already exists.")
-        destination.rename(live2d)
     shutil.copyfile(package, destination)
     bundle_report["files"] = inventory(bundle / "assets")
     write(bundle / "bundle.json", bundle_report)
@@ -316,7 +399,7 @@ def seal(root, inputs, version, commit, tag):
     if {path.name for path in assets.iterdir()} != expected_assets(version):
         raise ValueError("Unexpected cross-platform release asset set.")
     index.update(schemaVersion=2, runtime="cross-platform", platforms=sorted(keys), files=inventory(root),
-                 sampleModes=["AOT", "SelfContained-Live2D"], sampleFlavor="Player")
+                 sampleModes=["AOT"], sampleFlavor="Player")
     index["files"] = [item for item in index["files"] if item["path"] not in ("release-index.json", "SHA256SUMS")]
     write(root / "release-index.json", index)
     (root / "SHA256SUMS").write_text("".join(f"{item['sha256']}  {item['path']}\n" for item in index["files"]), encoding="ascii")
