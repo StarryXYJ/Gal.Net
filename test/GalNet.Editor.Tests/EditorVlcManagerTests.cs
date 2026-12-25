@@ -63,6 +63,46 @@ public sealed class EditorVlcManagerTests
         Assert.That(File.Exists(Path.Combine(_work, "escape")), Is.False);
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task LinuxAliasesAreRestoredAndUnsafePathsRejected(bool unsafeAlias)
+    {
+        if (!OperatingSystem.IsLinux()) Assert.Ignore("Linux VLC aliases are only installed on Linux.");
+        var package = Package(false, unsafeAlias ? "native/../escape.so" : "native/libvlc.so.5.0");
+        using var http = new HttpClient(new FakeHandler(package));
+        var manager = Manager(package, http);
+        if (unsafeAlias)
+        {
+            Assert.ThrowsAsync<InvalidDataException>(async () => await manager.DownloadAsync());
+            Assert.That(manager.Available, Is.False);
+            return;
+        }
+        await manager.DownloadAsync();
+        var native = Path.Combine(_work, "GalNet", "vlc", "1.2.3-preview.1", "linux-x64", "full", "native");
+        Assert.That(manager.Available, Is.True);
+        Assert.That(File.ReadAllBytes(Path.Combine(native, "libvlc.so.5.0")), Is.EqualTo(File.ReadAllBytes(Path.Combine(native, "libvlc.so.5"))));
+    }
+
+    [Test, Explicit("Requires GALNET_VLC_DEDUP_FIXTURE and GALNET_VLC_ORIGINAL_FIXTURE on Linux.")]
+    public async Task RealLinuxDeduplicatedPackageRestoresEveryOriginalFile()
+    {
+        if (!OperatingSystem.IsLinux()) Assert.Ignore("Linux fixture required.");
+        _retainWork = true;
+        var package = await File.ReadAllBytesAsync(Environment.GetEnvironmentVariable("GALNET_VLC_DEDUP_FIXTURE")!);
+        using var http = new HttpClient(new FakeHandler(package));
+        var manager = Manager(package, http);
+        await manager.DownloadAsync();
+        Assert.That(manager.Available, Is.True);
+        var full = Path.Combine(_work, "GalNet", "vlc", "1.2.3-preview.1", "linux-x64", "full");
+        using var original = ZipFile.OpenRead(Environment.GetEnvironmentVariable("GALNET_VLC_ORIGINAL_FIXTURE")!);
+        foreach (var entry in original.Entries)
+        {
+            using var expected = entry.Open();
+            using var actual = File.OpenRead(Path.Combine(full, entry.FullName));
+            Assert.That(SHA256.HashData(actual), Is.EqualTo(SHA256.HashData(expected)), entry.FullName);
+        }
+    }
+
     [Test, Explicit("Requires GALNET_VLC_FULL_FIXTURE and loads a real Windows VLC payload.")]
     public async Task RealFullPackageCanBeDownloadedAndLoaded()
     {
@@ -96,7 +136,7 @@ public sealed class EditorVlcManagerTests
         return new EditorVlcManager(metadata, _work, http);
     }
 
-    private static byte[] Package(bool traversal)
+    private static byte[] Package(bool traversal, string? alias = null)
     {
         using var stream = new MemoryStream();
         using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
@@ -108,6 +148,11 @@ public sealed class EditorVlcManagerTests
             {
                 using var writer = new StreamWriter(archive.CreateEntry(name).Open());
                 writer.Write("payload");
+            }
+            if (alias is not null)
+            {
+                using var writer = new StreamWriter(archive.CreateEntry("vlc-aliases.json").Open());
+                writer.Write(JsonSerializer.Serialize(new Dictionary<string, string> { [alias] = "native/libvlc.so.5" }));
             }
         }
         return stream.ToArray();

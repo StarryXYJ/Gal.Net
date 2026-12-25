@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Net.Http;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -102,6 +103,7 @@ internal sealed class EditorVlcManager
             {
                 var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 long total = 0;
+                ZipArchiveEntry? aliases = null;
                 foreach (var entry in zip.Entries)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -111,12 +113,36 @@ internal sealed class EditorVlcManager
                         throw new InvalidDataException("Invalid VLC archive entry.");
                     total += entry.Length;
                     if (total > 1_000_000_000 || entry.Length > 500_000_000) throw new InvalidDataException("VLC archive is too large.");
+                    if (name == "vlc-aliases.json")
+                    {
+                        if (!OperatingSystem.IsLinux() || entry.Length > 1_000_000) throw new InvalidDataException("Invalid VLC aliases.");
+                        aliases = entry;
+                        continue;
+                    }
                     var target = Path.GetFullPath(Path.Combine(unpacked, name.Replace('/', Path.DirectorySeparatorChar)));
                     if (!target.StartsWith(unpacked + Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw new InvalidDataException("Invalid VLC archive path.");
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                     await using var source = entry.Open();
                     await using var output = new FileStream(target, FileMode.CreateNew, FileAccess.Write);
                     await source.CopyToAsync(output, cancellationToken);
+                }
+                if (aliases is not null)
+                {
+                    await using var input = aliases.Open();
+                    var links = await JsonSerializer.DeserializeAsync<Dictionary<string, string>>(input, cancellationToken: cancellationToken)
+                        ?? throw new InvalidDataException("Invalid VLC aliases.");
+                    foreach (var (alias, original) in links)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        if (!IsNativeLibraryPath(alias) || !IsNativeLibraryPath(original) || !paths.Contains(original) || !paths.Add(alias))
+                            throw new InvalidDataException("Invalid VLC alias path.");
+                        var source = Path.Combine(unpacked, original.Replace('/', Path.DirectorySeparatorChar));
+                        var target = Path.Combine(unpacked, alias.Replace('/', Path.DirectorySeparatorChar));
+                        total += new FileInfo(source).Length;
+                        if (total > 1_000_000_000) throw new InvalidDataException("VLC archive is too large.");
+                        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                        if (Link(source, target) != 0) File.Copy(source, target);
+                    }
                 }
             }
             var native = Path.Combine(unpacked, "native");
@@ -133,4 +159,11 @@ internal sealed class EditorVlcManager
             Gate.Release();
         }
     }
+
+    private static bool IsNativeLibraryPath(string? path) => path is not null && path.StartsWith("native/", StringComparison.Ordinal)
+        && Path.GetFileName(path).Contains(".so", StringComparison.Ordinal) && !path.Contains('\\') && !path.Contains(':')
+        && path.Split('/').All(part => part is not ("" or "." or ".."));
+
+    [DllImport("libc", EntryPoint = "link", SetLastError = true)]
+    private static extern int Link(string existing, string newPath);
 }

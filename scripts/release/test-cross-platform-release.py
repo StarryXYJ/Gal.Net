@@ -69,6 +69,7 @@ class ReleaseMatrixTests(unittest.TestCase):
         media = self.work / "media"
         (media / "native/vlc/plugins").mkdir(parents=True)
         (media / "native/libvlc.so.5").write_bytes(b"library")
+        (media / "native/libvlc.so.5.0").write_bytes(b"library")
         (media / "native/vlc/plugins/plugin.so").write_bytes(b"plugin")
         (media / "licenses").mkdir()
         (media / "licenses/license.txt").write_text("license")
@@ -80,6 +81,9 @@ class ReleaseMatrixTests(unittest.TestCase):
         self.assertEqual(info["sha256"], release.digest(path))
         with zipfile.ZipFile(path) as zipped:
             self.assertEqual(zipped.read("native/libvlc.so.5"), b"library")
+            self.assertNotIn("native/libvlc.so.5.0", zipped.namelist())
+            self.assertEqual(json.loads(zipped.read("vlc-aliases.json")),
+                             {"native/libvlc.so.5.0": "native/libvlc.so.5"})
             self.assertEqual(zipped.read("licenses/license.txt"), b"license")
 
     def setUp(self):

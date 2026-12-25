@@ -135,14 +135,11 @@ def expected_assets(version):
                 f"GalNet-VLC-Full-{version}-linux-x64.zip"}
 
 
-def full_vlc_asset(raw, media, assets, version, rid):
-    source = media / "native" if rid == "linux-x64" else raw / "publish/Editor/libvlc/win-x64"
-    if not source.is_dir():
-        raise FileNotFoundError("Full VLC payload is missing: " + str(source))
-    name = f"GalNet-VLC-Full-{version}-{rid}.zip"
-    target = assets / name
+def write_full_vlc_archive(source, media, target, rid):
+    """Store identical Linux libraries once and record their other required names."""
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=3) as zipped:
         sources = [(source, "native")]
+        originals, aliases = {}, {}
         if rid == "linux-x64":
             sources.append((media / "licenses", "licenses"))
             zipped.write(media / "media-manifest.json", "media-manifest.json")
@@ -154,7 +151,25 @@ def full_vlc_asset(raw, media, assets, version, rid):
                 if path.is_symlink():
                     raise ValueError("VLC asset cannot contain symlinks.")
                 if path.is_file():
-                    zipped.write(path, prefix + "/" + path.relative_to(directory).as_posix())
+                    name_in_zip = prefix + "/" + path.relative_to(directory).as_posix()
+                    if rid == "linux-x64" and prefix == "native" and ".so" in path.name:
+                        key = (path.stat().st_size, digest(path))
+                        if key in originals:
+                            aliases[name_in_zip] = originals[key]
+                            continue
+                        originals[key] = name_in_zip
+                    zipped.write(path, name_in_zip)
+        if aliases:
+            zipped.writestr("vlc-aliases.json", json.dumps(aliases, sort_keys=True))
+
+
+def full_vlc_asset(raw, media, assets, version, rid):
+    source = media / "native" if rid == "linux-x64" else raw / "publish/Editor/libvlc/win-x64"
+    if not source.is_dir():
+        raise FileNotFoundError("Full VLC payload is missing: " + str(source))
+    name = f"GalNet-VLC-Full-{version}-{rid}.zip"
+    target = assets / name
+    write_full_vlc_archive(source, media, target, rid)
     return {"version": version, "runtime": rid, "asset": name, "sha256": digest(target)}
 
 
