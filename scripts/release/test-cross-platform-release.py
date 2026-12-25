@@ -3,6 +3,7 @@ import importlib.util
 import json
 from pathlib import Path
 import shutil
+import tarfile
 import unittest
 import uuid
 import zipfile
@@ -21,6 +22,65 @@ class ReleaseMatrixTests(unittest.TestCase):
             "'http://archive.ubuntu.com/ubuntu/pool/a.deb' a_1_amd64.deb 123 MD5Sum:abc\n"
             "'mirror+file:/etc/apt/mirrors/ubuntu.list/pool/b.deb' b_2_amd64.deb 456 MD5Sum:def\n")
         self.assertEqual([row[1] for row in rows], ["a_1_amd64.deb", "b_2_amd64.deb"])
+
+    def test_linux_editor_archive_deduplicates_only_media_libraries(self):
+        root = self.work / "editor"
+        media_dir = root / "lib/native/vlc-bundle"
+        media_dir.mkdir(parents=True)
+        for name, content in (("libexample.so.1", b"same library"),
+                              ("libexample.so.1.2", b"same library"),
+                              ("libdifferent.so", b"different"),
+                              ("notice.txt", b"same library")):
+            (media_dir / name).write_bytes(content)
+        (root / "other.so").write_bytes(b"same library")
+        archive_path = self.work / "editor.tar.gz"
+        release.archive(root, archive_path, linux=True, deduplicate_media=True)
+        with tarfile.open(archive_path) as archive:
+            members = {member.name: member for member in archive.getmembers()}
+            prefix = "editor/lib/native/vlc-bundle/"
+            original, duplicate = members[prefix + "libexample.so.1"], members[prefix + "libexample.so.1.2"]
+            self.assertTrue(original.isfile())
+            self.assertTrue(duplicate.islnk())
+            self.assertEqual(duplicate.linkname, original.name)
+            self.assertEqual(archive.extractfile(duplicate).read(), b"same library")
+            for name in (prefix + "libdifferent.so", prefix + "notice.txt", "editor/other.so"):
+                self.assertTrue(members[name].isfile())
+            archive.extractall(self.work / "extracted", filter="data")
+        extracted = self.work / "extracted" / prefix
+        self.assertEqual((extracted / "libexample.so.1").read_bytes(), b"same library")
+        self.assertEqual((extracted / "libexample.so.1.2").read_bytes(), b"same library")
+        release.archive(root, archive_path, linux=True)
+        with tarfile.open(archive_path) as archive:
+            self.assertTrue(archive.getmember(prefix + "libexample.so.1.2").isfile())
+
+    def test_editor_installs_pinned_extended_payload_on_both_platforms(self):
+        for rid, native, marker in (
+                ("win-x64", "libvlc/win-x64", "libvlc.dll"),
+                ("linux-x64", "native/vlc-bundle", "libvlc.so.5")):
+            library = self.work / rid / "lib"
+            destination = library / native
+            destination.mkdir(parents=True)
+            (destination / "old-full-payload").write_text("remove me")
+            release.install_editor_extended(library, rid)
+            self.assertTrue((destination / marker).is_file())
+            self.assertFalse((destination / "old-full-payload").exists())
+
+    def test_full_linux_asset_keeps_native_files_and_licenses(self):
+        media = self.work / "media"
+        (media / "native/vlc/plugins").mkdir(parents=True)
+        (media / "native/libvlc.so.5").write_bytes(b"library")
+        (media / "native/vlc/plugins/plugin.so").write_bytes(b"plugin")
+        (media / "licenses").mkdir()
+        (media / "licenses/license.txt").write_text("license")
+        (media / "media-manifest.json").write_text("{}")
+        assets = self.work / "assets"
+        assets.mkdir()
+        info = release.full_vlc_asset(self.work, media, assets, self.version, "linux-x64")
+        path = assets / info["asset"]
+        self.assertEqual(info["sha256"], release.digest(path))
+        with zipfile.ZipFile(path) as zipped:
+            self.assertEqual(zipped.read("native/libvlc.so.5"), b"library")
+            self.assertEqual(zipped.read("licenses/license.txt"), b"license")
 
     def setUp(self):
         self.work = release.REPO / "output" / (".release-matrix-" + uuid.uuid4().hex)
@@ -56,13 +116,13 @@ class ReleaseMatrixTests(unittest.TestCase):
         release.seal(self.root, self.inputs, self.version, self.commit, "v" + self.version)
 
     def test_complete_matrix_is_sealed_with_every_hash(self):
-        self.assertEqual(len(self.names), 5)
+        self.assertEqual(len(self.names), 7)
         self.seal()
         index = release.read(self.root / "release-index.json")
         self.assertEqual(index["schemaVersion"], 2)
         self.assertEqual({path.name for path in (self.root / "assets").iterdir()}, self.names)
         release.verify_files(self.root, index["files"])
-        self.assertEqual(len((self.root / "SHA256SUMS").read_text().splitlines()), 5)
+        self.assertEqual(len((self.root / "SHA256SUMS").read_text().splitlines()), 7)
 
     def test_missing_platform_fails_before_sealing(self):
         (self.inputs / "android-arm64-AOT/bundle.json").unlink()

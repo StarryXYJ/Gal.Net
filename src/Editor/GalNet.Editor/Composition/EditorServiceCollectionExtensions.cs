@@ -34,7 +34,8 @@ public static class EditorServiceCollectionExtensions
 {
     public static IServiceCollection AddEditorServices(this IServiceCollection services)
     {
-        services.TryAddSingleton(_ => LibVlcFactory.Default);
+        services.AddSingleton<EditorVlcManager>();
+        services.TryAddSingleton(sp => sp.GetRequiredService<EditorVlcManager>().CreateFactory());
         services.AddScoped<ProjectSchemaSession>();
         services.AddScoped<ExternalGameDebugClient>();
         services.AddScoped<ProjectDebugPreparation>();

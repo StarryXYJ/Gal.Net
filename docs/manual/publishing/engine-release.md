@@ -30,7 +30,7 @@ Release workflow 监听 master 与版本 tag push；发现候选后调用 `relea
 
 NuGet 候选同时生成同版本的 `GalNet.Templates`，用候选包源安装模板、生成项目并构建 Desktop 消费者，加载生成项目的样式和本地化资源并检查默认契约。模板验证通过后才封存候选；发布前要求该验证结果与模板包均存在，并在引擎包之后推送模板。公开发布成功后可使用 `dotnet new install GalNet.Templates`；生成项目仍需取得对应版本的引擎包。
 
-公开应用矩阵为：Windows/Linux 各一份自包含 Editor 和包含 GameTestCase 的 Native AOT Sample Demo；Android 一份绑定 GameTestCase 的 ARM64 Native AOT APK，共五个应用附件。Windows 和 Android Demo 包含 Live2D Haru 演示；Native AOT Demo 使用基础 VLC 视频档。桌面 Demo 是 Player 模式；Developer 与框架依赖版本不作为 Release 附件。Windows 使用 ZIP，Linux 使用保留权限的 tar.gz。NuGet 与独立 GameApp 模板构建并通过外部消费者校验；需要自己的游戏时，可按[游戏分发](game-distribution.md)从源码构建。
+公开应用矩阵为：Windows/Linux 各一份自包含 Editor 和包含 GameTestCase 的 Native AOT Sample Demo；Android 一份绑定 GameTestCase 的 ARM64 Native AOT APK，共五个应用附件，另有 Windows/Linux 各一份完整 VLC 附件。Editor 随包使用扩展 VLC，用户可在编辑器设置中下载并启用同版本的完整 VLC，切换后需重启。Windows 和 Android Demo 包含 Live2D Haru 演示；Native AOT Demo 使用基础 VLC 视频档。桌面 Demo 是 Player 模式；Developer 与框架依赖版本不作为 Release 附件。Windows 使用 ZIP，Linux 使用保留权限的 tar.gz。NuGet 与独立 GameApp 模板构建并通过外部消费者校验；需要自己的游戏时，可按[游戏分发](game-distribution.md)从源码构建。
 
 `cross-platform-release.py` 校验原始载荷、应用/内容完整性与归档内容；最终按来源 commit、版本、完整平台/部署矩阵和文件哈希封存 schemaVersion 2 索引，附件缺失或混入其他版本时拒绝发布。publish 下载同一候选的全部平台产物后封存并上传，不重新编译；ZIP/tar.gz/APK/nupkg artifact 不再重复压缩。`workflow_dispatch` 也完成完整矩阵封存，但只上传候选 artifact，不公开发布。
 

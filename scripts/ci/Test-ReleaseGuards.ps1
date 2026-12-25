@@ -137,6 +137,26 @@ function Test-GitHubPayloadSet {
     & $fixturePush -Index $crossIndex -Destination GitHub
     if ($uploadCalls.Count -ne 9) { throw 'Cross-platform publication did not upload the complete matrix.' }
     $uploadCalls.Clear()
+    $currentRoot = Join-Path $refRepo 'out/cross-platform-current'
+    $currentAssets = Join-Path $currentRoot 'assets'
+    New-Item -ItemType Directory -Path $currentAssets -Force | Out-Null
+    $currentNames = @($crossNames) + @('GalNet-VLC-Full-99.99.1-win-x64.zip', 'GalNet-VLC-Full-99.99.1-linux-x64.zip')
+    $currentFiles = @($currentNames | ForEach-Object {
+        $path = Join-Path $currentAssets $_
+        'fixture' | Set-Content $path
+        @{ path = "assets/$_"; size = (Get-Item $path).Length; sha256 = (Get-FileHash $path).Hash.ToLowerInvariant() }
+    })
+    $currentIndex = Join-Path $currentRoot 'release-index.json'
+    $payloadIndex.files = @($currentFiles[0..5])
+    $payloadIndex | ConvertTo-Json -Depth 6 | Set-Content $currentIndex
+    Expect-Failure { & $fixturePush -Index $currentIndex -Destination GitHub } 'complete cross-platform'
+    if ($uploadCalls.Count) { throw 'Incomplete VLC asset matrix reached publication.' }
+    $payloadIndex.files = $currentFiles
+    $payloadIndex | ConvertTo-Json -Depth 6 | Set-Content $currentIndex
+    'fixture checksums' | Set-Content (Join-Path $currentRoot 'SHA256SUMS')
+    & $fixturePush -Index $currentIndex -Destination GitHub
+    if ($uploadCalls.Count -ne 11) { throw 'Cross-platform publication did not upload the VLC assets.' }
+    $uploadCalls.Clear()
     $legacyRoot = Join-Path $refRepo 'out/cross-platform-legacy'
     $legacyAssets = Join-Path $legacyRoot 'assets'
     New-Item -ItemType Directory -Path $legacyAssets -Force | Out-Null
@@ -155,5 +175,5 @@ function Test-GitHubPayloadSet {
 }
 Test-GitHubPayloadSet
 if ($attempts.Count) { throw "Guard tests attempted external commands: $($attempts -join ', ')" }
-[ordered]@{ passed = $true; cases = 21; externalCommands = 0; releaseRefCases = 8; payloadCases = 5 } | ConvertTo-Json | Set-Content (Join-Path $OutputRoot 'guard-results.json')
-Write-Host 'Release guard tests passed (21 cases, no builds or uploads).'
+[ordered]@{ passed = $true; cases = 23; externalCommands = 0; releaseRefCases = 8; payloadCases = 7 } | ConvertTo-Json | Set-Content (Join-Path $OutputRoot 'guard-results.json')
+Write-Host 'Release guard tests passed (23 cases, no builds or uploads).'

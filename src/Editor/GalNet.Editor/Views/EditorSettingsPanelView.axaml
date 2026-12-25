@@ -55,6 +55,12 @@
                   <forms:FieldEditorRow.Editor><Grid ColumnDefinitions="*,Auto" ColumnSpacing="8"><TextBox Text="{Binding DefaultContractsDirectory}"/><Button Grid.Column="1" Content="{loc:Localize Common.Browse}" Command="{Binding BrowseDefaultContractsCommand}"/></Grid></forms:FieldEditorRow.Editor>
                 </forms:FieldEditorRow>
                 <CheckBox Name="ExpandNewEntries" Content="{loc:Localize Settings.ExpandNewEntries}" IsChecked="{Binding ExpandNewEntries,Mode=TwoWay}"/>
+                <StackPanel IsVisible="{Binding VlcSupported}" Spacing="6">
+                  <TextBlock Text="{loc:Localize Settings.Vlc.Title}" FontWeight="SemiBold"/>
+                  <CheckBox Content="{loc:Localize Settings.Vlc.Enable}" IsChecked="{Binding VlcEnabled,Mode=TwoWay}" IsEnabled="{Binding VlcAvailable}"/>
+                  <Button Content="{loc:Localize Settings.Vlc.Download}" Command="{Binding DownloadVlcCommand}" IsEnabled="{Binding !VlcBusy}" HorizontalAlignment="Left"/>
+                  <TextBlock Text="{Binding VlcStatus}" TextWrapping="Wrap"/>
+                </StackPanel>
                 <!-- Auto-save is intentionally forced on for the current editor experience. -->
 
             </StackPanel>
