@@ -37,6 +37,7 @@
   </ItemGroup>
   <ItemGroup Condition="'$(EnableLive2D)' == 'true' And '$(GalNetLive2DAndroid)' != 'true'">
     <Content Include="$(Live2DCorePath)" Link="live2d/Live2DCubismCore.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(Live2DNoticesPath)/*" Link="ThirdParty/Live2D/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="'$(Live2DNoticesPath)' != ''" />
   </ItemGroup>
   <Target Name="ValidateLive2DCore" BeforeTargets="PrepareForBuild" Condition="'$(EnableLive2D)' == 'true' And '$(GalNetLive2DAndroid)' != 'true'">
     <Error Condition="'$(Live2DCorePath)' == '' Or !Exists('$(Live2DCorePath)')" Text="Set Live2DCorePath to a compatible Windows x64 Live2DCubismCore.dll." />

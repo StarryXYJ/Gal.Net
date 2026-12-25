@@ -22,13 +22,11 @@
  */
 using Live2DCSharpSDK.OpenGL;
 using OpenTK.Graphics.OpenGL4;
-using OpenTK.Windowing.Desktop;
 
 namespace GalNet.Live2D.CSharp;
 
-internal class OpenTKApi : OpenGLApi
+internal sealed class OpenTKApi(int width, int height) : OpenGLApi
 {
-    private readonly NativeWindow Window;
 
     public override bool IsES2 => false;
 
@@ -36,15 +34,10 @@ internal class OpenTKApi : OpenGLApi
 
     public override bool AlwaysClear => false;
 
-    public OpenTKApi(NativeWindow window)
-    {
-        Window = window;
-    }
-
     public override void GetWindowSize(out int w, out int h)
     {
-        w = Window.ClientSize.X;
-        h = Window.ClientSize.Y;
+        w = width;
+        h = height;
     }
 
     public override void ActiveTexture(int bit)

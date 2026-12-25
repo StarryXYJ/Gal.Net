@@ -153,7 +153,6 @@ jobs:
           $raw = 'out/raw/SelfContained'
           $publishArguments = @('scripts/ci/publish-applications.py', '--target', $env:RELEASE_RID, '--version', $env:RELEASE_VERSION,
             '--output', $raw, '--deployment', 'SelfContained', '--package-apphosts', '--bind-game', '--flavors', 'Player', 'Bound')
-          if ($IsWindows) { $publishArguments += '--live2d-demo' }
           python @publishArguments
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $packageArguments = @('desktop', '--raw', $raw, '--output', "out/bundles/$env:RELEASE_RID-SelfContained", '--demo-only')

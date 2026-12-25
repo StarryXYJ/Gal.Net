@@ -103,8 +103,7 @@ def expected_assets(version):
             for rid in ("win-x64", "linux-x64")
             for deployment in ("SelfContained",)
             for product in ("Editor", "CrossPlatform-Sample-GameTestCase")} | {
-                f"GalNet-CrossPlatform-Sample-GameTestCase-{version}-android-arm64.apk",
-                f"GalNet-CrossPlatform-Sample-GameTestCase-{version}-win-x64-live2d.zip"}
+                f"GalNet-CrossPlatform-Sample-GameTestCase-{version}-android-arm64.apk"}
 
 
 def desktop(raw, output, media=None, demo_only=False, game_only=False):
@@ -267,6 +266,10 @@ def aot_demo(bundle, package, report, version, commit, rid):
     if rid == "win-x64":
         with zipfile.ZipFile(package) as archive:
             manifest = json.loads(archive.read("docs/release-manifest.json"))
+            for required in ("lib/live2d/Live2DCubismCore.dll", "docs/ThirdParty/Live2D/SDK-LICENSE.md",
+                             "docs/ThirdParty/Live2D/CORE-LICENSE.md", "docs/ThirdParty/Live2D/NOTICE.txt"):
+                if archive.namelist().count(required) != 1:
+                    raise ValueError("Windows AOT game archive is missing Live2D dependency: " + required)
     else:
         with tarfile.open(package) as archive:
             matches = [m for m in archive.getmembers() if m.name.endswith("/docs/release-manifest.json")]
@@ -279,13 +282,6 @@ def aot_demo(bundle, package, report, version, commit, rid):
     destination = bundle / "assets" / asset_name("CrossPlatform-Sample-GameTestCase", version, rid, "SelfContained")
     if not destination.is_file():
         raise ValueError("Desktop bundle is missing its game asset.")
-    if bundle_report.get("live2dDemo"):
-        if rid != "win-x64":
-            raise ValueError("The Live2D demo is only supported on Windows x64.")
-        live2d = bundle / "assets" / f"GalNet-CrossPlatform-Sample-GameTestCase-{version}-win-x64-live2d.zip"
-        if live2d.exists():
-            raise FileExistsError("The Live2D demo asset already exists.")
-        destination.rename(live2d)
     shutil.copyfile(package, destination)
     bundle_report["files"] = inventory(bundle / "assets")
     write(bundle / "bundle.json", bundle_report)
@@ -316,7 +312,7 @@ def seal(root, inputs, version, commit, tag):
     if {path.name for path in assets.iterdir()} != expected_assets(version):
         raise ValueError("Unexpected cross-platform release asset set.")
     index.update(schemaVersion=2, runtime="cross-platform", platforms=sorted(keys), files=inventory(root),
-                 sampleModes=["AOT", "SelfContained-Live2D"], sampleFlavor="Player")
+                 sampleModes=["AOT"], sampleFlavor="Player")
     index["files"] = [item for item in index["files"] if item["path"] not in ("release-index.json", "SHA256SUMS")]
     write(root / "release-index.json", index)
     (root / "SHA256SUMS").write_text("".join(f"{item['sha256']}  {item['path']}\n" for item in index["files"]), encoding="ascii")
