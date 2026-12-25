@@ -49,11 +49,16 @@ if ($Destination -contains 'GitHub') {
                 }
             }
             "GalNet-CrossPlatform-Sample-GameTestCase-$($release.version)-android-arm64.apk"
-            "GalNet-CrossPlatform-Sample-GameTestCase-$($release.version)-win-x64-live2d.zip"
         )
         $actualAssets = @($assets | ForEach-Object { [IO.Path]::GetFileName($_) })
-        if ($actualAssets.Count -ne $expectedAssets.Count -or @(Compare-Object $expectedAssets $actualAssets).Count) {
-            throw 'Expected the complete cross-platform release matrix (six application assets).'
+        $legacyAssets = @($expectedAssets) + @("GalNet-CrossPlatform-Sample-GameTestCase-$($release.version)-win-x64-live2d.zip")
+        $previousAssets = @($expectedAssets)
+        $expectedAssets += @("GalNet-VLC-Full-$($release.version)-win-x64.zip", "GalNet-VLC-Full-$($release.version)-linux-x64.zip")
+        $isCurrent = $actualAssets.Count -eq $expectedAssets.Count -and @(Compare-Object $expectedAssets $actualAssets).Count -eq 0
+        $isPrevious = $actualAssets.Count -eq $previousAssets.Count -and @(Compare-Object $previousAssets $actualAssets).Count -eq 0
+        $isLegacy = @($release.sampleModes) -contains 'SelfContained-Live2D' -and $actualAssets.Count -eq $legacyAssets.Count -and @(Compare-Object $legacyAssets $actualAssets).Count -eq 0
+        if (!$isCurrent -and !$isPrevious -and !$isLegacy) {
+            throw 'Expected the complete cross-platform release matrix.'
         }
     }
 }

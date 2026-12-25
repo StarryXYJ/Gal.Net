@@ -24,6 +24,7 @@ public partial class EditorSettingsPanelViewModel : ObservableObject, IDisposabl
     private readonly IThemeService _themeService;
     private readonly EditorShortcutService _shortcutService;
     private readonly IFileDialogService _dialogs;
+    private readonly EditorVlcManager _vlc = new();
     private bool _loading;
     private string _autoContracts = "";
     [ObservableProperty] private string _defaultApplicationPath = "";
@@ -51,6 +52,12 @@ public partial class EditorSettingsPanelViewModel : ObservableObject, IDisposabl
 
     [ObservableProperty]
     private double _fontSize = EditorTypography.DefaultSize;
+
+    [ObservableProperty] private bool _vlcSupported;
+    [ObservableProperty] private bool _vlcAvailable;
+    [ObservableProperty] private bool _vlcEnabled;
+    [ObservableProperty] private bool _vlcBusy;
+    [ObservableProperty] private string _vlcStatus = "";
 
     public ObservableCollection<ThemeSelectionItem> AvailableThemes { get; } = [];
     public ObservableCollection<CultureInfo> AvailableCultures { get; } = [];
@@ -115,8 +122,44 @@ public partial class EditorSettingsPanelViewModel : ObservableObject, IDisposabl
         FontSize = EditorTypography.Normalize(settings.FontSize);
         DefaultContractsDirectory = settings.DefaultContractsDirectory ?? "";
         DefaultApplicationPath = settings.DefaultApplicationPath ?? "";
+        VlcSupported = _vlc.Supported;
+        VlcAvailable = _vlc.Available;
+        VlcEnabled = _vlc.Enabled;
+        VlcStatus = L[VlcAvailable ? "Settings.Vlc.Downloaded" : "Settings.Vlc.NotDownloaded"];
         _loading = false;
         try { if (!string.IsNullOrWhiteSpace(DefaultApplicationPath) && ProjectContractSource.FindForApplication(DefaultApplicationPath) == DefaultContractsDirectory) _autoContracts = DefaultContractsDirectory; } catch (Exception) { }
+    }
+
+    partial void OnVlcEnabledChanged(bool value)
+    {
+        if (_loading) return;
+        try
+        {
+            _vlc.SetEnabled(value);
+            VlcStatus = L["Settings.Vlc.Restart"];
+        }
+        catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            _loading = true; VlcEnabled = _vlc.Enabled; _loading = false;
+            VlcStatus = L.Format("Settings.Vlc.Error", error.Message);
+        }
+    }
+
+    [RelayCommand]
+    private async System.Threading.Tasks.Task DownloadVlcAsync()
+    {
+        VlcBusy = true;
+        VlcStatus = L["Settings.Vlc.Downloading"];
+        try
+        {
+            await _vlc.DownloadAsync();
+            VlcAvailable = _vlc.Available;
+            VlcStatus = L["Settings.Vlc.Downloaded"];
+        }
+        catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException or InvalidOperationException
+            or System.Net.Http.HttpRequestException or System.Threading.Tasks.TaskCanceledException)
+        { VlcStatus = L.Format("Settings.Vlc.Error", error.Message); }
+        finally { VlcBusy = false; }
     }
 
     private void ReloadDisplayNames()

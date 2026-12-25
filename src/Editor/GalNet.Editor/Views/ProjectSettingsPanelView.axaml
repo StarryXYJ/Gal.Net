@@ -74,6 +74,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                <TextBlock Text="{Binding VideoProfileNotice}" TextWrapping="Wrap"/>
             </StackPanel>
         </ScrollViewer>
           </TabItem>

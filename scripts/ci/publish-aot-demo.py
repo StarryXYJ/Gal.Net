@@ -57,6 +57,11 @@ def main():
         suffix = '.exe' if args.rid == 'win-x64' else ''
         command += ['--entry-point', 'GalNet.Sample.CrossPlatform.Desktop' + suffix,
                     '--publish-profile', 'Desktop']
+        if args.rid == 'win-x64':
+            command += ['--msbuild-properties', json.dumps({
+                'EnableLive2D': 'true',
+                'Live2DCorePath': str((ROOT / 'output/live2d-sdk/Live2DCubismCore.dll').resolve()),
+                'Live2DNoticesPath': str((ROOT / 'output/live2d-sdk/notices').resolve())})]
         if args.media_directory:
             command += ['--media-directory', str(args.media_directory.resolve())]
         if args.miniaudio_native:

@@ -7,11 +7,11 @@ namespace GeneralTest.Configuration;
 public sealed class ProjectConfigurationTests
 {
     [Test]
-    public void VideoProfileDefaultsToFullForExistingProjectsAndAcceptsOnlyKnownProfiles()
+    public void VideoProfileDefaultsToExtendedAndAcceptsOnlyKnownProfiles()
     {
         var configuration = new ProjectConfiguration();
         configuration.SetRaw("galnet.packaging", new(1, JsonSerializer.SerializeToElement(new { maxPakBytes = 4096 })));
-        Assert.That(configuration.Read(ContentPackagingOptions.Section).VideoProfile, Is.EqualTo("full"));
+        Assert.That(configuration.Read(ContentPackagingOptions.Section).VideoProfile, Is.EqualTo("extended"));
         foreach (var profile in new[] { "none", "basic", "extended", "full" })
         {
             configuration.Patch(ContentPackagingOptions.Section, new Dictionary<string, JsonElement>

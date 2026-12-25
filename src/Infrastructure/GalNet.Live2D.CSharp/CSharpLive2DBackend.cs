@@ -8,9 +8,6 @@ using Live2DCSharpSDK.Framework;
 using Live2DCSharpSDK.Framework.Motion;
 using Live2DCSharpSDK.OpenGL;
 using OpenTK.Graphics.OpenGL4;
-using OpenTK.Mathematics;
-using OpenTK.Windowing.Common;
-using OpenTK.Windowing.Desktop;
 using OpenTK.Windowing.GraphicsLibraryFramework;
 
 namespace GalNet.Live2D.CSharp;
@@ -26,7 +23,7 @@ public sealed class CSharpLive2DBackend : ILive2DBackend
     private readonly BlockingCollection<Action<Exception?>> _commands = new();
     private readonly Dictionary<Model, LAppDelegateOpenGL> _models = [];
     private readonly TaskCompletionSource _stopped = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly NativeWindow? _window;
+    private readonly GlfwContext? _window;
     private readonly int _width;
     private readonly int _height;
     private bool _closing;
@@ -46,7 +43,7 @@ public sealed class CSharpLive2DBackend : ILive2DBackend
         if (Interlocked.CompareExchange(ref _activeBackend, 1, 0) != 0)
             throw new InvalidOperationException("Only one C# Live2D backend can use the process-wide Cubism framework at a time.");
 
-        NativeWindow? window = null;
+        GlfwContext? window = null;
         try
         {
             _width = width;
@@ -54,15 +51,7 @@ public sealed class CSharpLive2DBackend : ILive2DBackend
             if (OperatingSystem.IsWindows())
             {
                 InitializeCore(Path.GetFullPath(coreLibraryPath));
-                window = new NativeWindow(new NativeWindowSettings
-                {
-                    ClientSize = new Vector2i(width, height), StartVisible = false, AutoLoadBindings = false,
-                    AlphaBits = 8, TransparentFramebuffer = true, Profile = ContextProfile.Compatability,
-                    Flags = ContextFlags.Default, APIVersion = new Version(3, 3)
-                });
-                if (!window.HasTransparentFramebuffer)
-                    throw new InvalidOperationException("A transparent OpenGL framebuffer could not be created.");
-                window.Context.MakeNoneCurrent();
+                window = new GlfwContext(width, height);
             }
             _window = window;
             new Thread(RenderLoop) { IsBackground = true, Name = "GalNet Live2D" }.Start();
@@ -82,7 +71,7 @@ public sealed class CSharpLive2DBackend : ILive2DBackend
         var path = Path.GetFullPath(modelFile);
         return Enqueue<ILive2DModel>(() =>
         {
-            OpenGLApi api = _window is null ? new GlesApi(_width, _height) : new FixedSizeApi(_window, _width, _height);
+            OpenGLApi api = _window is null ? new GlesApi(_width, _height) : new OpenTKApi(_width, _height);
             var app = new LAppDelegateOpenGL(api);
             try
             {
@@ -164,7 +153,7 @@ public sealed class CSharpLive2DBackend : ILive2DBackend
             }
             else
             {
-                _window.Context.MakeCurrent();
+                _window.MakeCurrent();
                 GL.LoadBindings(new GLFWBindingsContext());
             }
             if (CubismFramework.IsStarted)
@@ -224,7 +213,7 @@ public sealed class CSharpLive2DBackend : ILive2DBackend
             catch (Exception error) { _failure ??= error; }
             finally
             {
-                try { if (_window is null) egl?.Dispose(); else _window.Context.MakeNoneCurrent(); }
+                try { if (_window is null) egl?.Dispose(); else _window.MakeNoneCurrent(); }
                 catch (Exception error) { _failure ??= error; }
                 _stopped.TrySetResult();
             }
@@ -252,11 +241,6 @@ public sealed class CSharpLive2DBackend : ILive2DBackend
             }
             catch { NativeLibrary.Free(library); throw; }
         }
-    }
-
-    private sealed class FixedSizeApi(NativeWindow window, int width, int height) : OpenTKApi(window)
-    {
-        public override void GetWindowSize(out int w, out int h) { w = width; h = height; }
     }
 
     private sealed class Model(CSharpLive2DBackend owner, Action<Live2DFrame> onFrame) : ILive2DModel

@@ -207,7 +207,7 @@ public static partial class GameDistributionComposer
             ? (JsonSerializer.Deserialize<GalNet.Core.Configuration.ProjectConfiguration>(settings.RootElement, Options)
                 ?? throw new InvalidDataException("Invalid project configuration in the game content."))
                 .Read(GalNet.Core.Configuration.ContentPackagingOptions.Section).VideoProfile
-            : "full";
+            : "extended";
     }
 
     private static async Task VerifyVideosAsync(string root, PackedGamePackage packed, string profile, string stage, CancellationToken ct)
