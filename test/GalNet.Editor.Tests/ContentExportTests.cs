@@ -74,6 +74,13 @@ public sealed partial class ProjectWorkspaceLifecycleTests
                 if (changeContract) File.AppendAllText(Path.Combine(output, "GalNet.Project.Contracts.dll"), "different build");
                 File.Copy(Environment.ProcessPath!, Path.Combine(output, "Player.exe"));
                 File.WriteAllText(Path.Combine(output, "coreclr.dll"), "test fixture");
+                var repo = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+                while (repo is not null && !File.Exists(Path.Combine(repo.FullName, "GalNet.slnx"))) repo = repo.Parent;
+                if (repo is null) throw new DirectoryNotFoundException("Cannot locate the repository's video profile.");
+                var profiles = Path.Combine(output, "video-profiles", "win-x64");
+                Directory.CreateDirectory(profiles);
+                File.Copy(Path.Combine(repo.FullName, "src/Samples/GalNet.Sample.CrossPlatform/VideoProfiles/win-x64/extended.zip"),
+                    Path.Combine(profiles, "extended.zip"));
             }
             return Task.FromResult(new BuildProcessResult(0, "", ""));
         }
